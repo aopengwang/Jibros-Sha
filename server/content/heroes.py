@@ -1539,7 +1539,7 @@ class TheIsland(ActiveSkill):
     """Once per turn, in your play phase: invite another player to the island (they get an
     Island marker). You can't send the same player twice in a row. At the start of their next
     turn they choose: recover 1 HP but skip that turn, or stay away: until the start of their
-    following turn, their distance to everyone is +99."""
+    following turn, their distance to everyone and everyone's distance to them is +99."""
 
     name = "the_island"
     min_targets = max_targets = 1
@@ -1557,7 +1557,8 @@ class TheIsland(ActiveSkill):
 
 class OnTheIsland(Skill):
     """Island marker. At the start of your turn, choose: recover 1 HP but skip this turn, or
-    stay away: until the start of your next turn, your distance to everyone is +99."""
+    stay away: until the start of your next turn, your distance to everyone and everyone's
+    distance to you is +99."""
 
     name = "island"
     events = (Event.TURN_START,)
@@ -1577,7 +1578,8 @@ class OnTheIsland(Skill):
 
 
 class AwayOnTheIsland(Skill):
-    """Away on the island: until the start of your next turn, your distance to everyone is +99."""
+    """Away on the island: until the start of your next turn, your distance to everyone and
+    everyone's distance to you is +99."""
 
     name = "island_away"
     events = (Event.TURN_START,)
@@ -1590,6 +1592,9 @@ class AwayOnTheIsland(Skill):
         yield from ()
 
     def distance_out(self, game, owner):
+        return 99 if owner.tokens.get("island_away") else 0
+
+    def distance_in(self, game, owner):
         return 99 if owner.tokens.get("island_away") else 0
 
 
@@ -1735,7 +1740,7 @@ HEROES: list[Hero] = [
     Hero("diddy", "Diddy", Q, 3, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
-    Hero("sam_altman", "Sam Altman", Q, 4, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
+    Hero("sam_altman", "Sam Altman", Q, 3, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
     Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenReset()), custom=True),
     Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller()), custom=True),
     Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),

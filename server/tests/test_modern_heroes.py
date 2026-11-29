@@ -514,7 +514,7 @@ def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
     assert [names[h] for h in MODERN] == [
-        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁先生", "奥特曼", "达里奥", "黄仁勋", "杰弗里",
+        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁武锋", "奥特曼", "达里奥", "黄仁勋", "杰弗里",
     ]
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]

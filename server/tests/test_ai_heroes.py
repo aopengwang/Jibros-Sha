@@ -23,15 +23,17 @@ def end_phase(g):
 def test_ram_overflow_counts_every_weapon_on_the_table_up_to_three():
     g = heroes("sam_altman", None, None, None)
     me = g.players[0]
-    assert g.hand_limit(me) == 4
+    assert g.hand_limit(me) == 3
     equip(g, 1, "crossbow")
+    assert g.hand_limit(me) == 4  # anyone's weapons count
     equip(g, 2, "stone_axe")
-    assert g.hand_limit(me) == 6  # anyone's weapons count
-    equip(g, 3, "halberd")
-    equip(g, 0, "kirin_bow")
-    assert g.hand_limit(me) == 7  # at most +3
+    assert g.hand_limit(me) == 5
+    equip(g, 0, "halberd")
+    assert g.hand_limit(me) == 6
+    equip(g, 3, "kirin_bow")
+    assert g.hand_limit(me) == 6  # at most +3
     equip(g, 1, "plus_horse")  # (horses and armor don't)
-    assert g.hand_limit(me) == 7
+    assert g.hand_limit(me) == 6
 
 
 def _stack(g, *preds):
