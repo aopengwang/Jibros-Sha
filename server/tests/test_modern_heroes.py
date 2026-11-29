@@ -142,68 +142,82 @@ def test_sharing_the_most_gives_the_fewest_a_random_card():
 # ================================================================= Donald
 
 
-def test_tariff_cashed_in_as_two_discards():
+def _tariff(g, target=1):
+    heart = give_where(g, 0, lambda c: c.suit == Suit.HEART)
+    drive(g.phase_play(g.players[0]), script(Play(skill="tariffs", cards=(heart,), targets=(target,))))
+    return heart
+
+
+def _first(req):
+    return req.options[0] if req.options else None
+
+
+def test_tariff_costs_a_heart_and_one_marker_per_player():
     g = heroes("donald", None, None, None)
-    a, b = give(g, 0, "dodge", "strike")
-    drive(g.phase_play(g.players[0]), script(Play(skill="tariffs", targets=(1,))))
-    assert g.players[1].tokens == {"tariff": 1}
-    peach, kept = give(g, 1, "peach", "dodge")
-    horse = equip(g, 1, "plus_horse")
-    paid = []
-
-    def discard(req):
-        paid.append((req.seat, req.count, req.reason))
-        return [a] if req.seat == 0 else [peach, horse]  # Donald pays one, then they pay two
-
-    drive(
-        g.trigger(Event.TURN_START, g.players[1]),
-        script(confirm=True, discard=discard, choose_option="tariff_discard"),
-    )
-    assert paid == [(0, 1, "tariffs"), (1, 2, "tariff_penalty")]
-    assert hand_ids(g, 1) == [kept] and g.players[1].equips == [] and g.players[1].judge == []
-    assert hand_ids(g, 0) == [b] and g.players[1].tokens == {}
+    give_where(g, 0, lambda c: c.suit == Suit.SPADE)
+    assert "tariffs" not in [o.skill for o in g.active_options(g.players[0])]  # Hearts only
+    heart = _tariff(g, 1)
+    assert g.players[1].tokens == {"tariff": 1} and g.cards[heart] in g.discard_pile
+    give_where(g, 0, lambda c: c.suit == Suit.HEART)
+    assert skill_option(g, 0, "tariffs").candidates == (2, 3)  # no second marker on seat 1; no turn limit
     assert_cards_conserved(g)
 
 
-def test_tariff_offers_two_discards_only_with_two_cards():
+def test_tariff_needs_two_dodges_against_a_strike_then_goes():
     g = heroes("donald", None, None, None)
-    a, _ = give(g, 0, "dodge", "strike")
-    drive(g.phase_play(g.players[0]), script(Play(skill="tariffs", targets=(1,))))
-    give(g, 1, "peach")
+    _tariff(g, 1)
+    give(g, 1, "dodge", "dodge")
     asked = []
+    drive(g.use_card(0, give(g, 0, "strike")[0], [1]), script(respond=lambda r: asked.append(r.context) or _first(r)))
+    assert g.players[1].hp == 4 and g.players[1].hand == [] and g.players[1].tokens == {}
+    assert [(c["need"], c["got"]) for c in asked] == [(2, 0), (2, 1)]
+    # next time it's one Dodge again
+    give(g, 1, "dodge")
+    g.players[0].strikes_used = 0
+    drive(g.use_card(0, give(g, 0, "strike")[0], [1]), script(respond=_first))
+    assert g.players[1].hp == 4
 
-    def choose(req):
-        asked.append(req.choices)
-        return "tariff_give"
 
-    drive(g.trigger(Event.TURN_START, g.players[1]), script(confirm=True, discard=[a], choose_option=choose))
-    assert asked == [["tariff_give"]]
-
-
-def test_tariff_cashed_in_as_a_random_card():
+def test_tariff_with_one_dodge_the_strike_hits():
     g = heroes("donald", None, None, None)
-    a, b = give(g, 0, "dodge", "strike")
-    drive(g.phase_play(g.players[0]), script(Play(skill="tariffs", targets=(2,))))
-    p, q = give(g, 2, "peach", "peach")
-    asked = []
-
-    def choose(req):
-        asked.append(req.choices)
-        return "tariff_give"
-
-    drive(g.trigger(Event.TURN_START, g.players[2]), script(confirm=True, discard=[a], choose_option=choose))
-    assert asked == [["tariff_give", "tariff_discard"]]
-    assert len(g.players[2].hand) == 1 and set(hand_ids(g, 0)) in ({b, p}, {b, q})
+    _tariff(g, 1)
+    give(g, 1, "dodge")
+    drive(g.use_card(0, give(g, 0, "strike")[0], [1]), script(respond=_first))
+    assert g.players[1].hp == 3 and g.players[1].hand == [] and g.players[1].tokens == {}
 
 
-def test_a_declined_tariff_stays():
+def test_tariff_stays_until_they_actually_respond():
     g = heroes("donald", None, None, None)
-    give(g, 0, "dodge")
-    drive(g.phase_play(g.players[0]), script(Play(skill="tariffs", targets=(1,))))
-    give(g, 1, "peach")
-    drive(g.trigger(Event.TURN_START, g.players[1]), script(confirm=False))
-    assert g.players[1].tokens == {"tariff": 1} and len(g.players[0].hand) == 1
+    _tariff(g, 1)
+    drive(g.use_card(0, give(g, 0, "strike")[0], [1]), script(respond=_first))  # no Dodge to play
+    assert g.players[1].hp == 3 and g.players[1].tokens == {"tariff": 1}
 
+
+def test_tariff_doubles_nullify_and_strikes_in_a_duel():
+    g = heroes("donald", None, None, None)
+    _tariff(g, 1)
+    (nul,) = give(g, 1, "nullify")
+    victim = equip(g, 2, "crossbow")
+    (dis,) = give(g, 0, "dismantle")
+    drive(g.use_card(0, dis, [2]), script(respond=lambda r: nul if nul in r.options else None, choose_card=victim))
+    assert g.cards[victim] in g.discard_pile  # one Nullify wasn't enough
+    assert g.cards[nul] in g.discard_pile and g.players[1].tokens == {}
+    g = heroes("donald", None, None, None)
+    _tariff(g, 1)
+    give(g, 1, "strike", "strike")
+    drive(g.use_card(0, give(g, 0, "duel")[0], [1]), script(respond=_first))
+    assert g.players[0].hp == 3  # their two Strikes answered the first round; Donald had none
+    assert g.players[1].hand == []
+
+
+def test_tax_takes_a_hand_card_from_up_to_two_players_instead_of_drawing():
+    g = heroes("donald", None, None, None)
+    (a,) = give(g, 1, "peach")
+    (b,) = give(g, 2, "dodge")
+    picks = iter([1, 2])
+    drive(g.phase_draw(g.players[0]), script(choose_player=lambda r: next(picks), choose_card="hand"))
+    assert sorted(hand_ids(g, 0)) == sorted([a, b]) and not any(e["type"] == "draw" for e in g.log)
+    assert any(e["type"] == "skill" and e["skill"] == "tax" for e in g.log)
 
 def test_dodged_a_bullet_once_per_game_for_the_lord():
     g = heroes("donald", None, None, None)
@@ -271,6 +285,34 @@ def test_baby_oil_marks_whoever_hurts_diddy():
 
 
 # ================================================================= Yilong Ma
+
+
+def _gigafactory(g, cid, horse):
+    asked = []
+    drive(
+        g.phase_play(g.players[0]),
+        script(Play(skill="gigafactory", cards=(cid,)), choose_option=lambda r: asked.append(r) or horse),
+    )
+    return asked
+
+
+def test_gigafactory_equips_a_club_as_the_chosen_horse():
+    g = heroes("yilong_ma", None, None, None)
+    give_where(g, 0, lambda c: c.suit == Suit.HEART)
+    assert "gigafactory" not in [o.skill for o in g.active_options(g.players[0])]  # Clubs only
+    d1 = give_where(g, 0, lambda c: c.suit == Suit.CLUB and c.name != "minus_horse")
+    (req,) = _gigafactory(g, d1, "minus_horse")
+    assert req.choices == ["minus_horse", "plus_horse"]
+    assert g.equip_name(g.cards[d1]) == "minus_horse" and g.distance(0, 2) == 1  # 2 seats, -1
+    seen = view_for(g, 1)["players"][0]["equips"]
+    assert [(e["name"], e["real"], e["via"]) for e in seen] == [("minus_horse", g.cards[d1].name, "gigafactory")]
+    d2 = give_where(g, 0, lambda c: c.suit == Suit.CLUB and c.name != "plus_horse")
+    _gigafactory(g, d2, "plus_horse")  # again the same turn: the other slot
+    assert g.distance(1, 0) == 2 and len(g.players[0].equips) == 2
+    d3 = give_where(g, 0, lambda c: c.suit == Suit.CLUB)
+    _gigafactory(g, d3, "minus_horse")  # replaces the first: discarded, its own card again
+    assert g.cards[d1] in g.discard_pile and d1 not in g.equip_as and d1 not in g.equip_via
+    assert_cards_conserved(g)
 
 
 def test_live_by_the_sword_turns_weapons_into_peaches_and_duels():
@@ -472,9 +514,8 @@ def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
     assert [names[h] for h in MODERN] == [
-        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁先生", "奥特曼", "达里奥", "黄仁勋", "苏姿丰",
+        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁先生", "奥特曼", "达里奥", "黄仁勋", "杰弗里",
     ]
-    assert en["skills"]["on_top"]["title"] == "On Top" and zh["skills"]["on_top"]["title"] == "登顶"
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]
     assert zh["skills"]["slippery"]["title"] == "润滑"  # the status a Baby Oil marker gives

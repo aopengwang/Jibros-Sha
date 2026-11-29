@@ -1,4 +1,4 @@
-"""The AI founders: Sam Altman, Dario, Jensen Huang, Lisa Su."""
+"""The AI founders: Sam Altman, Dario, Jensen Huang."""
 import pytest
 
 from bots import SimpleBot, SmartBot
@@ -20,38 +20,48 @@ def end_phase(g):
 # ================================================================= Sam Altman
 
 
-def test_burn_rate_loses_hp_then_draws_more_the_lower_he_is():
+def test_ram_overflow_counts_every_weapon_on_the_table_up_to_three():
     g = heroes("sam_altman", None, None, None)
     me = g.players[0]
-    drive(g.phase_play(me), script(Play(skill="burn_rate")))
-    assert me.hp == 3 and len(me.hand) == 2
-    assert "burn_rate" not in active(g, 0)  # once per turn
-    me.turn_usage.clear()
-    me.hp = 2
-    drive(g.phase_play(me), script(Play(skill="burn_rate")))
-    assert me.hp == 1 and len(me.hand) == 2 + 4  # 1 + 3 missing
-    assert_cards_conserved(g)
+    assert g.hand_limit(me) == 4
+    equip(g, 1, "crossbow")
+    equip(g, 2, "stone_axe")
+    assert g.hand_limit(me) == 6  # anyone's weapons count
+    equip(g, 3, "halberd")
+    equip(g, 0, "kirin_bow")
+    assert g.hand_limit(me) == 7  # at most +3
+    equip(g, 1, "plus_horse")  # (horses and armor don't)
+    assert g.hand_limit(me) == 7
 
 
-def test_funding_round_trades_a_card_for_healing_and_a_draw():
+def _stack(g, *preds):
+    """Put cards matching `preds` on top of the deck, the first one on top."""
+    ids = []
+    for pred in reversed(preds):
+        ids.append(stack_top(g, lambda c, pred=pred: pred(c) and c.id not in ids))
+    return list(reversed(ids))
+
+
+def test_probabilistic_model_takes_the_top_card_then_alternating_judgments():
     g = heroes("sam_altman", None, None, None)
-    g.players[0].hp = 2
-    (c,) = give(g, 2, "dodge")
-    drive(end_phase(g), script(choose_player=2, choose_card=c))
-    assert g.players[0].hp == 3 and hand_ids(g, 0) == [c]
-    assert len(g.players[2].hand) == 1 and drawn(g, "funding_round") == 1
-    assert_cards_conserved(g)
-
-
-def test_funding_round_can_be_refused_and_needs_low_hp():
-    g = heroes("sam_altman", None, None, None)
-    (c,) = give(g, 2, "dodge")
+    red, black, black2 = _stack(g, lambda c: c.is_red, lambda c: c.is_black, lambda c: c.is_black)
     asked = []
-    drive(end_phase(g), script(choose_player=lambda r: asked.append(r) or 2))
-    assert asked == []  # 4 HP: nobody to ask yet
-    g.players[0].hp = 1
-    drive(end_phase(g), script(choose_player=2, choose_card=lambda r: None))
-    assert g.players[0].hp == 1 and hand_ids(g, 2) == [c]
+    drive(g.trigger(Event.PHASE_START, Phase.PLAY), lambda r: asked.append(r.reason) or True)
+    assert hand_ids(g, 0) == [red, black]  # the card on top, then a black judgment after a red
+    assert g.cards[black2] in g.discard_pile  # black after black: the run ends
+    assert [e["hit"] for e in g.log if e["type"] == "judge_result"] == [True, False]
+    assert asked == ["probabilistic_model"]  # (locked: only "judge again?" is asked)
+    draw = next(e for e in g.log if e["type"] == "draw" and e["reason"] == "probabilistic_model")
+    assert draw["cards"][0]["id"] == red  # face up for everyone
+    assert_cards_conserved(g)
+
+
+def test_probabilistic_model_repeat_is_optional():
+    g = heroes("sam_altman", None, None, None)
+    red, black, _ = _stack(g, lambda c: c.is_red, lambda c: c.is_black, lambda c: c.is_red)
+    drive(g.trigger(Event.PHASE_START, Phase.PLAY), script(confirm=False))
+    assert hand_ids(g, 0) == [red, black]
+    assert len([e for e in g.log if e["type"] == "judge_result"]) == 1
 
 
 # ================================================================= Dario
@@ -153,15 +163,22 @@ def test_safety_never_answers_equipment_or_delayed_tricks():
     assert asked == []
 
 
-def test_safety_has_no_limit_and_his_strikes_are_free():
+def test_safety_strikes_once_a_round_other_cards_without_limit():
     g = dario()
     g.players[1].strikes_used = 1  # spent his own Strike already: Safety's don't count
     mine = give(g, 1, "strike", "strike")
-    for i in range(2):
+    asked = []
+    for _ in range(2):
         (theirs,) = give(g, 0, "strike")
-        drive(g.use_card(0, theirs, [2]), safety(Play(mine[i], (2,))))
-    assert g.players[2].hp == 2 and g.players[1].hand == []
-    assert sum(1 for e in g.log if e["type"] == "voided" and e["reason"] == "safety") == 2
+        drive(g.use_card(0, theirs, [2]), safety(Play(mine[0], (2,)), asked))
+    assert len(asked) == 1 and g.players[2].hp == 2  # the second Strike went through
+    nihil = give(g, 1, "ex_nihilo", "ex_nihilo")
+    for i in range(2):
+        drive(g.use_card(0, give(g, 0, "ex_nihilo")[0], []), safety(Play(nihil[i])))
+    assert sum(1 for e in g.log if e["type"] == "voided" and e["reason"] == "safety") == 3
+    drive(g.trigger(Event.TURN_START, g.players[1]), pass_all)  # his turn: a new round
+    drive(g.use_card(0, give(g, 0, "strike")[0], [2]), safety(Play(mine[1], (2,)), asked))
+    assert len(asked) == 2
 
 
 def test_safety_offer_is_sent_to_clients_with_its_reason():
@@ -174,18 +191,18 @@ def test_safety_offer_is_sent_to_clients_with_its_reason():
     assert (d["kind"], d["reason"], d["about"]) == ("play", "safety", 0) and d["context"]["card"]["name"] == "strike"
 
 
-def test_token_set_draws_one_at_the_start_of_his_end_phase_if_he_wants():
+def test_token_reset_draws_one_at_the_start_of_his_end_phase_if_he_wants():
     g = dario()
     g.current = 1
     drive(end_phase(g), script(confirm=True))
-    assert drawn(g, "token_set") == 1 and len(g.players[1].hand) == 1
-    assert any(e["type"] == "skill" and e["skill"] == "token_set" for e in g.log)
+    assert drawn(g, "token_reset") == 1 and len(g.players[1].hand) == 1
+    assert any(e["type"] == "skill" and e["skill"] == "token_reset" for e in g.log)
     drive(end_phase(g), script(confirm=False))
-    assert drawn(g, "token_set") == 1  # declined
+    assert drawn(g, "token_reset") == 1  # declined
     g.current = 0  # someone else's end phase: nothing
     asked = []
     drive(end_phase(g), lambda r: asked.append(r) or r.default())
-    assert asked == [] and drawn(g, "token_set") == 1
+    assert asked == [] and drawn(g, "token_reset") == 1
 
 
 def test_bots_use_safety_on_enemies_only():
@@ -425,20 +442,11 @@ def test_shovel_seller_frost_blade_and_kirin_bow():
     assert g.cards[horse] in g.discard_pile and drawn(g, "shovel_seller") == 1
 
 
-def test_shovel_seller_tit_for_tat_and_benchmark_take_his_equipment():
+def test_shovel_seller_tit_for_tat_takes_his_equipment():
     g = jensen("sima_yi")
     armor = equip(g, 0, "eight_trigrams")
     drive(g.damage(0, 1, 1), script(confirm=True, choose_card=armor))
     assert armor in hand_ids(g, 1) and drawn(g, "shovel_seller") == 1
-    g = jensen("lisa_su")
-    horse = equip(g, 0, "plus_horse")
-    high = give_where(g, 1, lambda c: c.rank == 13)
-    low = give_where(g, 0, lambda c: c.rank == 2)
-    drive(
-        g.phase_play(g.players[1]),
-        script(Play(skill="benchmark", targets=(0,)), discard=lambda r: [high] if r.seat == 1 else [low], choose_card=horse),
-    )
-    assert horse in hand_ids(g, 1) and drawn(g, "shovel_seller") == 1
 
 
 def test_shovel_seller_ignores_his_own_replacements_discards_and_costs():
@@ -509,7 +517,7 @@ def test_smart_bot_swaps_at_most_once_a_turn_for_a_better_armor():
 @pytest.mark.parametrize("battle", [False, True])
 @pytest.mark.parametrize("seed", range(12))
 def test_whole_bot_games_with_jensen(seed, battle):
-    others = ["sima_yi", "lisa_su", "gan_ning", "diddy", "donald", "chairman"]
+    others = ["sima_yi", "zhou_yu", "gan_ning", "diddy", "donald", "chairman"]
     ids = ["jensen_huang", *[others[(seed + i) % len(others)] for i in range(4)]]
     ids = ids[seed % 5:] + ids[: seed % 5]
     g = new_game(5, seed, heroes=ids, battle=battle)
@@ -518,65 +526,3 @@ def test_whole_bot_games_with_jensen(seed, battle):
     assert result.side in ("lord", "rebel", "spy", "draw")
     assert_cards_conserved(g)
     assert all(g.location[cid][0] == Zone.EQUIP for cid in g.equip_as)  # nothing stays converted off the table
-
-
-# ================================================================= Lisa Su
-
-
-def _duel_cards(g):
-    high = give_where(g, 0, lambda c: c.rank == 13)
-    low = give_where(g, 1, lambda c: c.rank == 2)
-    spare = give_where(g, 1, lambda c: c.rank == 5)
-    return high, low, spare
-
-
-def test_benchmark_winner_takes_a_card():
-    g = heroes("lisa_su", None, None, None)
-    high, low, spare = _duel_cards(g)
-    drive(
-        g.phase_play(g.players[0]),
-        script(
-            Play(skill="benchmark", targets=(1,)),
-            discard=lambda r: [high] if r.seat == 0 else [low],
-            choose_card="hand",
-        ),
-    )
-    assert hand_ids(g, 0) == [spare] and g.players[1].hand == []
-    assert g.cards[high] in g.discard_pile and g.cards[low] in g.discard_pile
-    assert "benchmark" not in active(g, 0)
-    assert_cards_conserved(g)
-
-
-def test_benchmark_loser_or_tie_gives_them_a_draw():
-    g = heroes("lisa_su", None, None, None)
-    mine = give_where(g, 0, lambda c: c.rank == 7)
-    theirs = give_where(g, 1, lambda c: c.rank == 7)
-    drive(
-        g.phase_play(g.players[0]),
-        script(Play(skill="benchmark", targets=(1,)), discard=lambda r: [mine] if r.seat == 0 else [theirs]),
-    )
-    assert drawn(g, "benchmark") == 1 and len(g.players[1].hand) == 1 and g.players[0].hand == []
-    assert_cards_conserved(g)
-
-
-def test_turnaround_awakens_once_and_grants_an_extra_draw():
-    g = heroes("lisa_su", None, None, None)
-    me = g.players[0]
-    me.hp = 2
-    drive(g.trigger(Event.PHASE_START, Phase.START), pass_all)
-    assert (me.max_hp, me.hp) == (3, 3) and drawn(g, "turnaround") == 2
-    assert "on_top" in skill_names(g, 0)
-    me.hp = 1
-    drive(g.trigger(Event.PHASE_START, Phase.START), pass_all)
-    assert (me.max_hp, me.hp) == (3, 1)  # once per game
-    before = len(me.hand)
-    drive(g.phase_draw(me), pass_all)
-    assert len(me.hand) == before + 3
-
-
-def test_turnaround_waits_until_she_is_lowest():
-    g = heroes("lisa_su", None, None, None)
-    g.players[0].hp = 2
-    g.players[1].hp = 1
-    drive(g.trigger(Event.PHASE_START, Phase.START), pass_all)
-    assert g.players[0].max_hp == 4 and "on_top" not in skill_names(g, 0)

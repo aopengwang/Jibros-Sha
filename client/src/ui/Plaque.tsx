@@ -77,7 +77,7 @@ function EquipSlots({ equips, pick }: { equips: CardData[]; pick?: EquipPick }) 
         }
         const range = cardInfo(card.name)?.range;
         // a card worn as other equipment (Leather Jacket) shows as that, and says what it really is
-        const worn = card.real ? t("slot.wornAs", { card: cardTitle(card.real) }) : "";
+        const worn = card.real ? t("slot.wornAs", { card: cardTitle(card.real), via: card.via ? skillTitle(card.via) : "" }) : "";
         const label = `${slotName}: ${cardTitle(card.name)}${worn ? ` (${worn})` : ""}`;
         const tip = (
           <>

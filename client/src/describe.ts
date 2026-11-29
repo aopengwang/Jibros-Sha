@@ -153,8 +153,6 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
           ? t("log.reducedBy", { reason: reasonTitle(e.reason), n: e.by })
           : t("log.reduced", { reason: reasonTitle(e.reason) }),
       );
-    case "benchmark":
-      return line(t(e.won ? "log.benchmarkWon" : "log.benchmarkLost", { name: name(e.seat), target: name(e.target) }), "skill");
     case "lose_hp":
       return line(t("log.loseHp", { name: name(e.seat), n: e.amount, hp: e.hp }), "damage");
     case "redirect":

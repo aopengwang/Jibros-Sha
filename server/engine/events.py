@@ -88,6 +88,13 @@ class SkillBase:
         other side must play 2 Strikes each time."""
         return False
 
+    def copies_needed(self, game: Game, owner: Player, card_name: str) -> int:
+        """How many `card_name`s the owner must play to make one response (a Tariff: 2)."""
+        return 1
+
+    def copies_paid(self, game: Game, owner: Player, card_name: str) -> None:
+        """The owner just played the first of several required copies (a Tariff is used up)."""
+
     def unjudged(self, game: Game, owner: Player, trick: str) -> bool:
         """True: the delayed trick `trick` in the owner's judgment area simply takes effect: no
         judgment, and it can't be Nullified."""

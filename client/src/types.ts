@@ -11,6 +11,8 @@ export interface Card {
   color?: "red" | "black" | "none";
   /** In a judgment area: the card's own name when it sits there *as* `name` (e.g. a Diamond as Indulgence). */
   real?: string;
+  /** the skill that put it in as something else (Leather Jacket, Gigafactory) */
+  via?: string;
   /** Damage nature of a Strike: "fire" / "thunder" (absent = ordinary). */
   nature?: string;
 }

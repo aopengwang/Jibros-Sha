@@ -1124,66 +1124,51 @@ class Sharing(ActiveSkill):
             yield from _give(game, giver.seat, taker.seat, game.rng.choice(giver.hand).id, self.name)
 
 
-TARIFF_CHOICES = ("tariff_give", "tariff_discard")
+class Tax(NightRaid):
+    """At the start of your draw phase, you may draw nothing and instead take a hand card from
+    each of up to 2 other players."""
+
+    name = "tax"
 
 
-class Tariffs(ActiveSkill, Skill):
-    """Once per turn, in your play phase: put a Tariff on another player who has none. At the
-    start of their turn, you may remove it and discard a card (hand or equipment). They then
-    choose: give you a random hand card, or discard two cards (hand or equipment)."""
+TARIFFED = ("strike", "dodge", "nullify")
+
+
+class Tariffs(ActiveSkill):
+    """In your play phase: discard a Heart card to put a Tariff on another player who has none.
+    The next time they play a Strike, a Dodge or a Nullify in response to a card, they must
+    play 2 of them instead of 1, or the response fails; the Tariff then goes."""
 
     name = "tariffs"
+    per_turn = None
+    min_cards = max_cards = 1
     min_targets = max_targets = 1
-    events = (Event.TURN_START,)
+
+    def card_options(self, game, owner):
+        return [c.id for c in owner.hand if c.suit == Suit.HEART]
 
     def target_options(self, game, owner):
         return [s for s in _others(game, owner) if not game.players[s].tokens.get("tariff")]
 
     def activate(self, game, owner, cards, targets) -> Gen:
         (t,) = targets
-        game.players[t].marks["tariff_by"] = owner.seat
-        game.set_token(t, "tariff", 1)
-        yield from ()
+        yield from game.discard(owner.seat, list(cards), reason=self.name)
+        if game.players[t].alive:
+            game.set_token(t, "tariff", 1)
 
-    @staticmethod
-    def _choices(game, p) -> list[str]:
-        out = []
-        if p.hand:
-            out.append("tariff_give")
-        if len(_owned(p)) >= 2:
-            out.append("tariff_discard")
-        return out
 
-    def can_trigger(self, game, owner, event, p):
-        return (
-            p is not owner and bool(p.tokens.get("tariff")) and p.marks.get("tariff_by") == owner.seat
-            and bool(_owned(owner)) and bool(self._choices(game, p))
-        )
+class TariffMarker(Skill):
+    """Tariff: the next time you play a Strike, a Dodge or a Nullify in response to a card, you
+    must play 2 of them instead of 1, or the response fails."""
 
-    def on_trigger(self, game, owner, event, p) -> Gen:
-        if not (yield from _ask_yes(game, owner, self, about=p.seat)):
-            return  # the Tariff stays for later
-        _announce(game, owner, self)
-        game.set_token(p.seat, "tariff", 0)
-        p.marks.pop("tariff_by", None)
-        (cid,) = yield from game.ask(
-            DiscardRequest(seat=owner.seat, count=1, options=_owned(owner), reason=self.name, about=p.seat)
-        )
-        yield from game.discard(owner.seat, [cid], reason=self.name)
-        choices = self._choices(game, p)
-        if not choices or not p.alive:
-            return
-        pick = yield from game.ask(ChooseOptionRequest(seat=p.seat, reason=self.name, about=owner.seat, choices=choices))
-        game._log("chose", seat=p.seat, choice=pick, reason=self.name)
-        if pick == "tariff_give":
-            if p.hand and owner.alive:
-                yield from _give(game, p.seat, owner.seat, game.rng.choice(p.hand).id, self.name)
-        else:
-            ids = yield from game.ask(
-                DiscardRequest(seat=p.seat, count=2, options=_owned(p), reason="tariff_penalty", about=owner.seat)
-            )
-            yield from game.discard(p.seat, list(ids), reason=self.name)
+    name = "tariff"
 
+    def copies_needed(self, game, owner, card_name):
+        return 2 if owner.tokens.get("tariff") and card_name in TARIFFED else 1
+
+    def copies_paid(self, game, owner, card_name):
+        if card_name in TARIFFED:
+            game.set_token(owner.seat, "tariff", 0)
 
 class DodgedABullet(Skill):
     """Lord, limited. When you are dying and nobody saves you, you may go back to 1 HP and draw
@@ -1324,6 +1309,28 @@ class SpaceX(Skill):
         return owner.turn_usage.get("_launch_gear", 0) if owner.turn_usage.get("_launch") == 1 else 0
 
 
+class Gigafactory(ActiveSkill):
+    """In your play phase, any number of times: put a Club card from your hand into your
+    equipment area as a +1 horse or a -1 horse (your choice). It replaces the horse in that
+    slot, and it is that horse for as long as it stays equipped."""
+
+    name = "gigafactory"
+    per_turn = None
+    harmful = False
+    min_cards = max_cards = 1
+
+    def card_options(self, game, owner):
+        return [c.id for c in owner.hand if c.suit == Suit.CLUB]
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (cid,) = cards
+        horse = yield from game.ask(
+            ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=["minus_horse", "plus_horse"])
+        )
+        if owner.alive and game.location[cid] == (Zone.HAND, owner.seat):
+            yield from game.put_equip(owner.seat, cid, as_name=horse, via=self.name)
+
+
 class DeepSeek(ActiveSkill):
     """Once per turn, in your play phase: discard a card (hand or equipment) to reveal the top
     3 cards of the deck. Take 1 of them into your hand and put the rest on the bottom of the
@@ -1410,70 +1417,53 @@ class Distillation(Skill):
 # ----------------------------------------------------------------- the AI founders
 
 
-class BurnRate(ActiveSkill):
-    """Once per turn, in your play phase: lose 1 HP, then draw 1 card plus 1 for each HP you're
-    missing (at most 4 cards)."""
+class RamOverflow(Skill):
+    """Locked. Your hand limit is +1 for each weapon in play on the table (anyone's), at most
+    +3."""
 
-    name = "burn_rate"
-    harmful = False
+    name = "ram_overflow"
+    locked = True
 
-    def can_activate(self, game, owner):
-        return owner.hp > 0
-
-    def activate(self, game, owner, cards, targets) -> Gen:
-        yield from game.lose_hp(owner.seat, 1, reason=self.name)
-        if owner.alive:
-            n = min(4, 1 + owner.max_hp - owner.hp)
-            yield from game.draw(owner.seat, n, reason=self.name)
+    def hand_limit_bonus(self, game, owner):
+        weapons = sum(1 for p in game.alive_players() if game.equip_in(p, EquipSlot.WEAPON) is not None)
+        return min(3, weapons)
 
 
-class FundingRound(Skill):
-    """At the start of your end phase, if you have 2 HP or less, you may ask another player to
-    invest. They may give you 1 hand card: if they do, you recover 1 HP and they draw 1
-    card."""
+class ProbabilisticModel(Skill):
+    """Locked. At the start of your play phase, reveal the top card of the deck and take it.
+    Then judge: if the judgment card is the other colour from the card you just took, take it
+    too, and you may judge again (each time against the card you took last)."""
 
-    name = "funding_round"
+    name = "probabilistic_model"
+    locked = True
     events = (Event.PHASE_START,)
 
-    def _investors(self, game, owner) -> list[int]:
-        return [s for s in _others(game, owner) if game.players[s].hand]
-
     def can_trigger(self, game, owner, event, data):
-        return (
-            _my_phase(game, owner, event, data, Phase.END) and owner.hp <= 2 and owner.is_wounded
-            and bool(self._investors(game, owner))
-        )
+        return _my_phase(game, owner, event, data, Phase.PLAY)
 
     def on_trigger(self, game, owner, event, data) -> Gen:
-        t = yield from game.ask(
-            ChoosePlayerRequest(seat=owner.seat, reason=self.name, options=self._investors(game, owner), optional=True)
-        )
-        if t is None:
-            return
-        game._log("skill", seat=owner.seat, skill=self.name, targets=[t])
-        investor = game.players[t]
-        cid = yield from game.ask(
-            ChooseCardRequest(
-                seat=t, reason=self.name, about=owner.seat, options=[c.id for c in investor.hand], optional=True,
-            )
-        )
-        if cid is None:
-            game._log("chose", seat=t, choice="funding_decline", reason=self.name)
-            return
-        yield from _give(game, t, owner.seat, cid, self.name)
-        yield from game.recover(owner.seat, 1, source=t)
-        if investor.alive:
-            yield from game.draw(t, 1, reason=self.name)
-
+        (cid,) = game._take_from_pile(1)
+        game._log("draw", seat=owner.seat, count=1, reason=self.name, cards=[game.cards[cid].to_dict()])  # face up
+        yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
+        last_red = game.cards[cid].is_red
+        while owner.alive:
+            j = yield from game.judge(owner.seat, self.name, lambda c, red=last_red: c.is_red != red)
+            if not j.hit or game.location[j.card.id][0] != Zone.DISCARD_PILE:
+                return
+            yield from _take_loose(game, owner.seat, [j.card.id], self.name)
+            last_red = j.card.is_red
+            if not (yield from _ask_yes(game, owner, self, context={"again": True})):
+                return
 
 class Safety(Skill):
     """Whenever another player uses a basic card or a trick (not a delayed one) during their
     turn, if you have a card of the same name in your hand, you may cancel theirs (it has no
-    effect) and use yours instead, choosing your own targets. A Strike you use this way doesn't
-    count towards your Strike limit."""
+    effect) and use yours instead, choosing your own targets. Strikes only once per round (from
+    the start of your turn to the start of your next); other cards any number of times. A
+    Strike you use this way doesn't count towards your Strike limit."""
 
     name = "safety"
-    events = (Event.CARD_USED, Event.CARD_FINISHED)
+    events = (Event.CARD_USED, Event.CARD_FINISHED, Event.TURN_START)
 
     @staticmethod
     def answerable(game, use) -> bool:
@@ -1485,14 +1475,21 @@ class Safety(Skill):
         return game.play_options(owner, only=lambda c: c.name == name, free=True)
 
     def can_trigger(self, game, owner, event, use):
+        if event == Event.TURN_START:  # a new round: his Strike answer is ready again
+            return use is owner and bool(owner.marks.get("_safety_strike"))
         if event == Event.CARD_FINISHED:
             return use.data.get("safety_by") == owner.seat
+        if use.card.name == "strike" and owner.marks.get("_safety_strike"):
+            return False  # already answered a Strike this round
         return (
             use.source != owner.seat and game.current == use.source and not use.data.get("void")
             and self.answerable(game, use) and bool(self.options(game, owner, use.card.name))
         )
 
     def on_trigger(self, game, owner, event, use) -> Gen:
+        if event == Event.TURN_START:
+            owner.marks.pop("_safety_strike", None)
+            return
         if event == Event.CARD_FINISHED:  # theirs is done (and gone): now ours
             cid, targets = use.data.pop("safety_play")
             opt = self.options(game, owner, use.card.name).get(cid)
@@ -1513,14 +1510,17 @@ class Safety(Skill):
         use.data["void"] = self.name
         use.data["safety_by"] = owner.seat
         use.data["safety_play"] = (answer.card_id, list(answer.targets))
-        if use.card.name == "strike" and not use.data.get("free"):
-            game.players[use.source].strikes_used += 1  # a cancelled Strike still counts as used
+        if use.card.name == "strike":
+            owner.marks["_safety_strike"] = True  # (once per round for Strikes)
+            if not use.data.get("free"):
+                game.players[use.source].strikes_used += 1  # a cancelled Strike still counts as used
         game._log("skill", seat=owner.seat, skill=self.name, targets=[use.source])
 
-class TokenSet(Skill):
+
+class TokenReset(Skill):
     """At the start of your end phase, you may draw 1 card."""
 
-    name = "token_set"
+    name = "token_reset"
     events = (Event.PHASE_START,)
 
     def can_trigger(self, game, owner, event, data):
@@ -1651,7 +1651,7 @@ class LeatherJacket(ActiveSkill):
         (cid,) = cards
         armor = yield from game.ask(ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=jacket_armors(game)))
         if owner.alive and game.location[cid] == (Zone.HAND, owner.seat):
-            yield from game.put_equip(owner.seat, cid, as_name=armor)
+            yield from game.put_equip(owner.seat, cid, as_name=armor, via=self.name)
 
 
 class Honeypot(Skill):
@@ -1690,86 +1690,6 @@ class ShovelSeller(Skill):
 
     def on_trigger(self, game, owner, event, moved) -> Gen:
         yield from game.draw(owner.seat, len(self.lost(owner, moved)), reason=self.name)
-
-
-class Benchmark(ActiveSkill):
-    """Once per turn, in your play phase: choose another player with hand cards. You each pick a
-    hand card, then reveal and discard both. If yours has the higher rank (A is low), take 1 of
-    their cards (hand or equipment). Otherwise they draw 1 card."""
-
-    name = "benchmark"
-    min_targets = max_targets = 1
-
-    def can_activate(self, game, owner):
-        return bool(owner.hand)
-
-    def target_options(self, game, owner):
-        return [s for s in _others(game, owner) if game.players[s].hand]
-
-    def activate(self, game, owner, cards, targets) -> Gen:
-        (t,) = targets
-        other = game.players[t]
-        picks = []
-        for p, about in ((owner, t), (other, owner.seat)):  # nothing is shown until both have picked
-            (cid,) = yield from game.ask(
-                DiscardRequest(
-                    seat=p.seat, count=1, options=[c.id for c in p.hand], reason=self.name,
-                    about=about, context={},
-                )
-            )
-            picks.append(cid)
-        mine, theirs = picks
-        won = game.cards[mine].rank > game.cards[theirs].rank
-        yield from game.discard(owner.seat, [mine], reason=self.name)
-        yield from game.discard(t, [theirs], reason=self.name)
-        game._log("benchmark", seat=owner.seat, target=t, won=won)
-        if not owner.alive or not other.alive:
-            return
-        if not won:
-            yield from game.draw(t, 1, reason=self.name)
-            return
-        cid = yield from game.choose_card_from(owner.seat, t, reason=self.name, include_judge=False)
-        if cid is not None:
-            yield from _take(game, owner.seat, t, cid, self.name)
-
-
-class OnTop(Skill):
-    """Locked. You draw 1 extra card in your draw phase."""
-
-    name = "on_top"
-    locked = True
-    events = (Event.DRAW_PHASE,)
-
-    def can_trigger(self, game, owner, event, data):
-        return data.seat == owner.seat
-
-    def on_trigger(self, game, owner, event, data) -> Gen:
-        data.count += 1
-        yield from ()
-
-
-class Turnaround(Skill):
-    """Awakening. At the start of your start phase, if you have 2 HP or less and nobody has less
-    HP than you: lose 1 max HP, recover 1 HP, draw 2 cards and gain On Top (draw 1 extra card in
-    your draw phase)."""
-
-    name = "turnaround"
-    awakening = True
-    events = (Event.PHASE_START,)
-
-    def can_trigger(self, game, owner, event, data):
-        return (
-            _my_phase(game, owner, event, data, Phase.START) and owner.hp <= 2
-            and owner.hp <= min(p.hp for p in game.alive_players())
-        )
-
-    def on_trigger(self, game, owner, event, data) -> Gen:
-        yield from game.change_max_hp(owner.seat, -1)
-        if not owner.alive:
-            return
-        game.add_skill(owner, OnTop())
-        yield from game.recover(owner.seat, 1, source=owner.seat)
-        yield from game.draw(owner.seat, 2, reason=self.name)
 
 
 # ================================================================= roster
@@ -1811,30 +1731,30 @@ HEROES: list[Hero] = [
     # modern heroes: designed at our table
     Hero("chairman", "The Chairman", Q, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
     Hero("marks", "Marks", Q, 3, "male", (Communism(), Sharing()), custom=True),
-    Hero("donald", "Donald", Q, 4, "male", (Tariffs(), DodgedABullet()), custom=True),
+    Hero("donald", "Donald", Q, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
     Hero("diddy", "Diddy", Q, 3, "male", (BabyOil(),), custom=True),
-    Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX()), custom=True),
+    Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
-    Hero("sam_altman", "Sam Altman", Q, 4, "male", (BurnRate(), FundingRound()), custom=True),
-    Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenSet()), custom=True),
+    Hero("sam_altman", "Sam Altman", Q, 4, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
+    Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenReset()), custom=True),
     Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller()), custom=True),
-    Hero("lisa_su", "Lisa Su", Q, 4, "female", (Benchmark(), Turnaround()), custom=True),
     Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),
 ]
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
 MODERN = (
     "chairman", "marks", "donald", "diddy", "yilong_ma", "mr_liang",
-    "sam_altman", "dario", "jensen_huang", "lisa_su", "jeffery",
+    "sam_altman", "dario", "jensen_huang", "jeffery",
 )
 
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).
 STATUSES = {
     "slippery": Slippery(),
+    "tariff": TariffMarker(),
     "island": OnTheIsland(),
     "island_away": AwayOnTheIsland(),
     "playing_dead": PlayingDead(),
 }
 
 # Skills a hero can gain during play (not on any starting kit), listed for clients.
-GAINED_SKILLS: list = [*STATUSES.values(), OnTop()]
+GAINED_SKILLS: list = [*STATUSES.values()]

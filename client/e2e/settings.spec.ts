@@ -106,7 +106,7 @@ test("host chooses the heroes in the draft; guests see it; the hero pick only of
   await guest.getByRole("button", { name: "Join" }).click();
 
   const heroes = host.locator(".hero-pool button.pool-hero");
-  const total = 38; // the standard 25 + our 2 extras + 11 modern heroes
+  const total = 37; // the standard 25 + our 2 extras + 10 modern heroes
   await expect(heroes).toHaveCount(total);
   await expect(host.locator(".hero-pool button.pool-hero[aria-pressed=false]")).toHaveCount(0);
   const ids = await heroes.evaluateAll((els) => els.map((el) => el.getAttribute("data-hero")!));
@@ -169,7 +169,7 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   const classic = page.locator('.hero-group[data-group="classic"]');
   const custom = page.locator('.hero-group[data-group="custom"]');
   await expect(classic.locator(".pool-hero")).toHaveCount(27);
-  await expect(custom.locator(".pool-hero")).toHaveCount(11);
+  await expect(custom.locator(".pool-hero")).toHaveCount(10);
   await expect(custom).toContainText("Custom heroes");
   // each card shows the hero's health: one bead per HP
   await expect(page.locator('.hero-pool [data-hero="dario"] .pool-hp')).toHaveAttribute("data-hp", "3");
@@ -179,7 +179,7 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   // Only the custom heroes...
   await custom.getByRole("button", { name: "Only these" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(11);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
   await expect(custom.getByRole("button", { name: "Only these" })).toHaveCount(0); // already just these
   // ...then only the classic ones...
   await classic.getByRole("button", { name: "Only these" }).click();
@@ -187,10 +187,10 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
   // ...then add the custom group back, and remove the classic one.
   await custom.getByRole("button", { name: "Add all" }).click();
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(11);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
   await classic.getByRole("button", { name: "Remove all" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(page.locator(".hero-pool h2")).toContainText("11 of 38");
+  await expect(page.locator(".hero-pool h2")).toContainText("10 of 37");
   expect(errors).toEqual([]);
 });
 

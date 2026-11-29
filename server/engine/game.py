@@ -175,6 +175,7 @@ class Game:
         # Likewise a physical card put into an equipment area *as* a piece of equipment (e.g.
         # a black hand card worn as Eight Trigrams): card id -> equipment name, while it stays.
         self.equip_as: dict[int, str] = {}
+        self.equip_via: dict[int, str] = {}  # ...and the skill that put it there
         # Cards a skill is looking at on top of the draw pile: draws pass over them.
         self.held: set[int] = set()
         self.draft = draft
@@ -306,6 +307,8 @@ class Game:
         d = card.to_dict()
         if card.id in self.equip_as:
             d["name"], d["real"] = self.equip_as[card.id], card.name
+            if card.id in self.equip_via:
+                d["via"] = self.equip_via[card.id]
         return d
 
     def equip_defs(self, p: Player) -> list[tuple[Card, EquipDef]]:
@@ -318,7 +321,7 @@ class Game:
         w = self.equip_in(p, EquipSlot.WEAPON)
         return self.equip_def(w) if w is not None else None
 
-    def put_equip(self, seat: int, card_id: int, as_name: str | None = None) -> Gen:
+    def put_equip(self, seat: int, card_id: int, as_name: str | None = None, via: str | None = None) -> Gen:
         """Put a card into `seat`'s equipment area, replacing whatever is in that slot. With
         `as_name` the card goes in as that equipment (it acts as it while it stays there)."""
         p, card = self.players[seat], self.cards[card_id]
@@ -331,6 +334,8 @@ class Game:
             return
         if as_name is not None and as_name != card.name:
             self.equip_as[card_id] = as_name
+            if via is not None:
+                self.equip_via[card_id] = via
         self._log("equip", seat=seat, card=self.equip_view(card), slot=str(d.slot))
         yield from self.move_cards([card_id], Zone.EQUIP, seat, reason="equip")
 
@@ -585,6 +590,7 @@ class Game:
             self.judge_as.pop(card_id, None)  # out of the judgment area: an ordinary card again
         if frm == Zone.EQUIP and (to, owner) != (frm, frm_owner):
             self.equip_as.pop(card_id, None)  # out of the equipment area: likewise
+            self.equip_via.pop(card_id, None)
 
     def move_cards(self, card_ids: Iterable[int], to: Zone, owner: int | None = None, reason: str = "") -> Gen:
         ids = list(card_ids)
@@ -864,8 +870,35 @@ class Game:
         """Ask `seat` to play a `card_name` (e.g. Dodge against `use`). Returns the Card or None.
 
         Equipment that can stand in for the card (armor providing a Dodge) is
-        offered first; then a real or converted card is asked for.
+        offered first; then a real or converted card is asked for. A skill may demand several
+        copies for the one response (a Tariff: 2); then all must be played, or it fails.
         """
+        p = self.players[seat]
+        if not p.alive:
+            return None
+        need = max((s.copies_needed(self, p, card_name) for s in self.skills_of(p)), default=1)
+        if need <= 1:
+            return (yield from self._respond_once(seat, card_name, reason, about, context, use))
+        card = None
+        for got in range(need):
+            ctx = {**(context or {}), "need": need, "got": got, "copies": True}
+            card = yield from self._respond_once(seat, card_name, reason, about, ctx, use)
+            if card is None:
+                return None
+            if got == 0:
+                for s in self.skills_of(p):
+                    s.copies_paid(self, p, card_name)
+        return card
+
+    def _respond_once(
+        self,
+        seat: int,
+        card_name: str,
+        reason: str,
+        about: int | None,
+        context: dict[str, Any] | None,
+        use: CardUse | None,
+    ) -> Gen:
         p = self.players[seat]
         if not p.alive:
             return None

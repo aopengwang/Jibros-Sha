@@ -115,6 +115,8 @@ class SimpleBot:
         for opt in req.skills:
             if opt.skill in SKIP_SKILLS or (opt.skill == "bitter_gambit" and me.hp < 3):
                 continue
+            if opt.skill == "gigafactory" and game.equip_in(me, EquipSlot.MINUS_HORSE) is not None:
+                continue  # (it always picks the -1 horse: only when that slot is empty)
             if opt.skill == "leather_jacket" and game.equip_in(me, EquipSlot.ARMOR) is not None:
                 continue  # one armor is enough: don't keep swapping
 

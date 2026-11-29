@@ -16,7 +16,14 @@ type NameFn = (seat: number | null | undefined) => string;
 /** A choice's label: its own text, or a card's name (Leather Jacket picks an armor). */
 export const optionLabel = (c: string): string => tMaybe(`opt.${c}`) ?? (cardInfo(c) ? cardTitle(c) : c);
 
+/** A response prompt; when a Tariff demands 2 copies, it says which one this is. */
 export function respondText(r: RespondReq, name: NameFn, you: number): string {
+  const ctx = r.context as { copies?: boolean; need?: number; got?: number };
+  const base = respondBase(r, name, you);
+  return ctx.copies ? `${base} ${t("resp.copies", { n: (ctx.got ?? 0) + 1, need: ctx.need ?? 2 })}` : base;
+}
+
+function respondBase(r: RespondReq, name: NameFn, you: number): string {
   const by = name(r.about);
   const ctx = r.context as {
     card?: Card; target?: number; cancelled?: boolean; victim?: number; source?: number; need?: number; got?: number;
