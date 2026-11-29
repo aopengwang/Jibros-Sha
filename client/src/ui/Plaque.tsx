@@ -209,6 +209,7 @@ export function SkillsTip({ skills, spent = [] }: { skills: PlayerView["skills"]
  */
 export function HeroFace({
   hero,
+  portrait,
   kingdom,
   role,
   title,
@@ -219,6 +220,8 @@ export function HeroFace({
   className,
 }: {
   hero: string;
+  /** an alternate portrait a skill switched to (see Portrait) */
+  portrait?: string | null;
   kingdom: string;
   role?: string | null;
   title: ReactNode;
@@ -230,7 +233,7 @@ export function HeroFace({
 }) {
   return (
     <span className={`${s.face} ${s[kingdom] ?? ""} ${className ?? ""} hero-face`}>
-      <Portrait hero={hero} width="100%" height="100%" charSize="58cqw" />
+      <Portrait hero={hero} variant={portrait} width="100%" height="100%" charSize="58cqw" />
       {kingdom && <span className={s.faction}>{kingdomName(kingdom)}</span>}
       {role !== undefined && (
         <span className={s.role}>
@@ -285,6 +288,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
   const face = (
     <HeroFace
       hero={p.hero}
+      portrait={p.portrait}
       kingdom={p.kingdom}
       role={p.role}
       judge={p.judge}

@@ -27,6 +27,7 @@ def view_for(game: Game, seat: int) -> dict[str, Any]:
             {
                 "seat": p.seat,
                 "hero": p.hero,
+                "portrait": p.portrait,  # an alternate hero card image (see Game.set_portrait)
                 "kingdom": p.kingdom,
                 "gender": p.gender,
                 "skills": [skill_info(s) for s in p.skills if not s.lord or p.role == Role.LORD],

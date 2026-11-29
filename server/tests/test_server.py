@@ -679,6 +679,10 @@ def test_art_manifest_lists_dropped_in_images(tmp_path):
         # a new file shows up on the next request (no restart)
         (art / "cards" / "peach.jpg").write_bytes(b"\xff\xd8")
         assert "peach" in client.get("/api/art").json()["cards"]
+        # an alternate portrait (hero@variant) is listed and served like any other
+        (art / "heroes" / "donald@dodged_a_bullet.png").write_bytes(b"\x89PNG2")
+        alt = client.get("/api/art").json()["heroes"]["donald@dodged_a_bullet"]
+        assert client.get(alt).content == b"\x89PNG2"
 
 
 def test_music_manifest_lists_dropped_in_tracks(tmp_path):

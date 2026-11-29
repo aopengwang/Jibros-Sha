@@ -28,6 +28,8 @@ export interface SkillInfo {
 export interface PlayerView {
   seat: number;
   hero: string;
+  /** An alternate portrait the hero switched to (art: heroes/<hero>@<portrait>.png), or null. */
+  portrait?: string | null;
   kingdom: string;
   gender: string;
   skills: SkillInfo[];

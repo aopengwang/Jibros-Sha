@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { heroInfo, roleName, sealChar, useContent } from "../content";
 import { getLang, t } from "../i18n";
 import { Art } from "../components/Art";
+import { useArtUrl } from "../art";
 import { Tip } from "./Tip";
 import s from "./Bits.module.css";
 
@@ -105,20 +106,29 @@ export function TimerRing({ deadline, total, size = 42 }: { deadline: number; to
 
 // ---------------------------------------------------------------- portraits
 
-/** Hero portrait: /art/heroes/<id>.png if present, else a brush character on ink-wash paper. */
+/**
+ * Hero portrait: /art/heroes/<id>.png if present, else a brush character on ink-wash paper.
+ * `variant`: an alternate portrait a skill switched to (heroes/<id>@<variant>.png), used when
+ * that image exists; the new image fades in.
+ */
 export function Portrait({
   hero,
+  variant,
   width,
   height,
   charSize,
 }: {
   hero: string;
+  variant?: string | null;
   width: number | string;
   height: number | string;
   /** px, or any CSS length (e.g. "55cqw" to scale with a container). */
   charSize?: number | string;
 }) {
   useContent();
+  const altId = variant ? `${hero}@${variant}` : "";
+  const alt = useArtUrl("heroes", altId);
+  const artId = alt ? altId : hero;
   const known = !!heroInfo(hero);
   const char = known ? sealChar("hero", hero) : "?";
   return (
@@ -130,7 +140,9 @@ export function Portrait({
       <span className={s.brushChar} style={{ fontSize: charSize ?? (typeof height === "number" ? Math.round(height * 0.6) : 48) }} lang="zh-CN">
         {char}
       </span>
-      {known && <Art kind="heroes" id={hero} fallback={null} />}
+      {known && (
+        <Art key={artId} kind="heroes" id={artId} fallback={null} className={alt ? `${s.portraitSwap} portrait-alt` : undefined} />
+      )}
     </div>
   );
 }

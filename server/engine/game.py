@@ -81,6 +81,9 @@ class Player:
     skip_phases: set[Phase] = field(default_factory=set)
     turn_usage: dict[str, int] = field(default_factory=dict)  # reset at the start of every turn
     marks: dict[str, Any] = field(default_factory=dict)  # whole-game state: limited used, awakened...
+    # An alternate portrait the hero has switched to (art: heroes/<hero>@<portrait>.png), or
+    # None for the usual one. Set by skills through Game.set_portrait.
+    portrait: str | None = None
     # Public counters and markers on the player (aura tokens, a Tariff...), shown at the
     # seat. A token the ruleset lists in `statuses` brings that status skill with it.
     tokens: dict[str, int] = field(default_factory=dict)
@@ -203,6 +206,7 @@ class Game:
         hero = self.ruleset.heroes[hero_id]
         p = self.players[seat]
         p.hero, p.kingdom, p.gender = hero.id, str(hero.kingdom), hero.gender
+        p.portrait = None  # (a new hero starts with its usual art)
         p.max_hp = p.hp = hero.max_hp
         p.skills = list(hero.skills)
         if seat == self.lord_seat:
@@ -248,6 +252,14 @@ class Game:
         else:
             p.tokens.pop(token, None)
         self._log("token", seat=seat, token=token, count=max(count, 0), delta=max(count, 0) - old)
+
+    def set_portrait(self, seat: int, variant: str | None) -> None:
+        """Switch seat's hero card to an alternate portrait (None: back to the usual one).
+        Clients show heroes/<hero>@<variant>.png if that image exists, else the usual art."""
+        p = self.players[seat]
+        if p.portrait != variant:
+            p.portrait = variant
+            self._log("portrait", seat=seat, hero=p.hero, portrait=variant)
 
     def has_skill(self, p: Player, name: str) -> bool:
         return any(s.name == name for s in self.skills_of(p))

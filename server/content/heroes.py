@@ -1187,6 +1187,7 @@ class DodgedABullet(Skill):
         game.note_skill_used(owner, self)
         _announce(game, owner, self)
         yield from game.recover(owner.seat, 1 - owner.hp, source=owner.seat)
+        game.set_portrait(owner.seat, self.name)  # his hero card changes: heroes/donald@dodged_a_bullet.png
         yield from game.draw(owner.seat, 1, reason=self.name)
 
 
@@ -1361,8 +1362,7 @@ class DeepSeek(ActiveSkill):
 
 class Distillation(Skill):
     """Once per turn, after another player uses a trick in their play phase, you may discard
-    any 2 cards (hand or equipment) to use a copy of that trick yourself (you choose its
-    targets)."""
+    any card (hand or equipment) to use a copy of that trick yourself (you choose its targets)."""
 
     name = "distillation"
     per_turn = 1
@@ -1377,7 +1377,7 @@ class Distillation(Skill):
     def can_trigger(self, game, owner, event, use):
         return (
             use.source != owner.seat and game.current == use.source and game.phase == Phase.PLAY
-            and game.skill_ready(owner, self) and len(_owned(owner)) >= 2
+            and game.skill_ready(owner, self) and len(_owned(owner)) >= 1
             and self._spec(game, owner, use) is not None
         )
 
@@ -1387,7 +1387,7 @@ class Distillation(Skill):
         if not (yield from game.ask(ConfirmRequest(seat=owner.seat, reason=self.name, about=use.source, context=context))):
             return
         paid = yield from game.ask(
-            DiscardRequest(seat=owner.seat, count=2, options=_owned(owner), reason=self.name,
+            DiscardRequest(seat=owner.seat, count=1, options=_owned(owner), reason=self.name,
                            about=use.source, context=context)
         )
         paid = list(paid)

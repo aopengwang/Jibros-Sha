@@ -224,6 +224,9 @@ def test_dodged_a_bullet_once_per_game_for_the_lord():
     g.players[0].hp = 1
     drive(g.damage(1, 0, 2), script(confirm=True))
     assert g.players[0].alive and g.players[0].hp == 1 and drawn(g, "dodged_a_bullet") == 1
+    # his hero card switches to the alternate portrait, for everyone
+    assert view_for(g, 2)["players"][0]["portrait"] == "dodged_a_bullet"
+    assert any(e["type"] == "portrait" and e["portrait"] == "dodged_a_bullet" for e in g.log)
     with pytest.raises(GameOver):  # spent: this time the Lord falls
         drive(g.damage(1, 0, 1), script(confirm=True))
 
@@ -231,6 +234,14 @@ def test_dodged_a_bullet_once_per_game_for_the_lord():
     g.players[1].hp = 1
     drive(g.damage(2, 1, 1), script(confirm=True))
     assert not g.players[1].alive
+
+
+def test_a_new_hero_starts_with_its_usual_portrait():
+    g = heroes("donald", None, None, None)
+    g.set_portrait(0, "dodged_a_bullet")
+    assert view_for(g, 0)["players"][0]["portrait"] == "dodged_a_bullet"
+    g.assign_hero(0, "chairman")  # (e.g. the test room switching heroes)
+    assert view_for(g, 0)["players"][0]["portrait"] is None
 
 
 # ================================================================= Diddy
@@ -441,14 +452,15 @@ def test_deepseek_reveals_three_keeps_one_and_buries_the_rest():
     assert_cards_conserved(g)
 
 
-def test_distillation_copies_another_players_trick_for_any_two_cards():
+def test_distillation_copies_another_players_trick_for_any_card():
     g = heroes(None, "mr_liang", None, None)
     (a,) = give(g, 1, "nullify")
     horse = equip(g, 1, "plus_horse")
     (x,) = give(g, 0, "ex_nihilo")
     g.phase = Phase.PLAY
-    drive(g.use_card(0, x, []), script(confirm=True, discard=[a, horse]))
-    assert drawn(g, "ex_nihilo") == 4 and len(g.players[1].hand) == 2 and g.players[1].equips == []
+    drive(g.use_card(0, x, []), script(confirm=True, discard=[horse]))
+    assert drawn(g, "ex_nihilo") == 4 and len(g.players[1].hand) == 3 and g.players[1].equips == []
+    assert a in hand_ids(g, 1)  # (one card paid: the Nullify is kept)
     copy = [e for e in g.log if e["type"] == "use"][1]
     assert copy["seat"] == 1 and copy["card"]["name"] == "ex_nihilo" and copy["via"] == "distillation"
     (x,) = give(g, 0, "ex_nihilo")  # once per turn
@@ -458,24 +470,27 @@ def test_distillation_copies_another_players_trick_for_any_two_cards():
     assert_cards_conserved(g)
 
 
-def test_distillation_needs_two_cards():
+def test_distillation_needs_a_card():
     g = heroes(None, "mr_liang", None, None)
-    give(g, 1, "dodge")
     (x,) = give(g, 0, "ex_nihilo")
     g.phase = Phase.PLAY
     asked = []
-    drive(g.use_card(0, x, []), script(confirm=lambda r: asked.append(r) or True))
-    assert asked == []
+    drive(g.use_card(0, x, []), script(confirm=lambda r: asked.append(r) or False))
+    assert asked == []  # nothing to pay with
+    give(g, 1, "dodge")
+    (x,) = give(g, 0, "ex_nihilo")
+    drive(g.use_card(0, x, []), script(confirm=lambda r: asked.append(r) or False))
+    assert len(asked) == 1  # one card is enough
 
 
-def test_distillation_of_a_delayed_trick_places_one_card_and_discards_the_other():
+def test_distillation_of_a_delayed_trick_places_the_paid_card():
     g = heroes(None, "mr_liang", None, None)
     a, b = give(g, 1, "dodge", "strike")
     (x,) = give(g, 0, "indulgence")
     g.phase = Phase.PLAY
-    drive(g.use_card(0, x, [2]), script(confirm=True, discard=[a, b], choose_player=lambda r: 3))
+    drive(g.use_card(0, x, [2]), script(confirm=True, discard=[a], choose_player=lambda r: 3))
     assert [c.id for c in g.players[3].judge] == [a] and g.judge_name(g.cards[a]) == "indulgence"
-    assert g.cards[b] in g.discard_pile
+    assert hand_ids(g, 1) == [b]
     assert_cards_conserved(g)
 
 
@@ -492,9 +507,9 @@ def test_distillation_picks_its_own_targets():
         players.append(req.options)
         return 2
 
-    drive(g.use_card(0, sn, [3]), script(confirm=True, discard=[a, b], choose_player=player))
+    drive(g.use_card(0, sn, [3]), script(confirm=True, discard=[a], choose_player=player))
     assert players == [[2, 0]]  # within Liang's own reach (seat 3 has nothing left)
-    assert hand_ids(g, 1) == [d] and g.players[2].hand == []
+    assert hand_ids(g, 1) == [b, d] and g.players[2].hand == []
 
 
 def test_distillation_only_in_the_users_play_phase():

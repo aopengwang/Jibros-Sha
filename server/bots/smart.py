@@ -869,7 +869,7 @@ class SmartBot:
         return (tuple(top + keep), tuple(i for i in left if i not in keep))
 
     def _distill(self, game: Game, me: int, req: ConfirmRequest) -> bool:
-        """Copy another player's trick when the copy would help us (paying two spare cards)."""
+        """Copy another player's trick when the copy would help us (paying a spare card)."""
         name = req.context.get("card")
         others = [s for s in self._alive(game) if s != me]
         if name == "ex_nihilo":
@@ -885,8 +885,8 @@ class SmartBot:
         else:  # aimed at someone: only with an enemy to aim it at
             worth = bool(self._enemies(game, me, others))
         p = game.players[me]
-        pair = self._lowest(game, me, [c.id for c in (*p.hand, *p.equips)], 2)
-        return bool(worth) and sum(self._value(game, me, c) for c in pair) <= 8
+        cheapest = self._lowest(game, me, [c.id for c in (*p.hand, *p.equips)], 1)
+        return bool(worth) and bool(cheapest) and self._value(game, me, cheapest[0]) <= 5
 
     def _choose_card(self, game: Game, me: int, req: ChooseCardRequest) -> Any:
         if req.reason == "bend_fate":

@@ -189,6 +189,19 @@
   height: 100%;
 }
 
+/* an alternate portrait (a skill changed the hero's look): it bursts in over the old one */
+.portraitSwap {
+  animation: portraitSwap calc(700ms * var(--fx-slow, 1)) var(--ik-ease-out) both;
+}
+
+@keyframes portraitSwap {
+  from {
+    opacity: 0;
+    filter: brightness(2.2) saturate(0.4);
+    transform: scale(1.08);
+  }
+}
+
 .brushChar {
   position: relative;
   font-family: var(--ik-font-brush);
@@ -199,7 +212,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lost,
-  .gained {
+  .gained,
+  .portraitSwap {
     animation: none;
   }
 }
