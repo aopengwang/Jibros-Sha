@@ -8,7 +8,7 @@
   box-sizing: border-box;
   border-radius: var(--ik-radius-md);
   border: 1px solid var(--ik-gold-line-strong);
-  background: rgba(36, 19, 15, 0.92);
+  background: var(--ik-glass);
   color: var(--ik-text-strong);
   font: 600 var(--ik-text-md) var(--ik-font-body);
   cursor: pointer;
@@ -55,7 +55,7 @@
 }
 
 .ghost:hover:not(:disabled) {
-  background: rgba(239, 230, 210, 0.06);
+  background: var(--ik-tint);
   color: var(--ik-text-strong);
 }
 

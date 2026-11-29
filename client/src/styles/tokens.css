@@ -105,6 +105,61 @@
 
   /* ---- table backdrop */
   --ik-table-bg: radial-gradient(ellipse 70% 60% at 50% 44%, #3b1e17 0%, #26130f 50%, #130908 100%);
+
+  /* ---- chrome surfaces (panels, bars, badges) and log tones: what a theme repaints */
+  --ik-panel-grad: linear-gradient(180deg, rgba(46, 24, 19, 0.96), rgba(36, 19, 15, 0.96));
+  --ik-glass: rgba(36, 19, 15, 0.8);
+  --ik-float: rgba(20, 10, 8, 0.92);
+  --ik-sunken: rgba(12, 6, 5, 0.5);
+  --ik-sunken-soft: rgba(0, 0, 0, 0.18);
+  --ik-tint: rgba(239, 230, 210, 0.05);
+  --ik-slot-text: rgba(239, 230, 210, 0.28);
+  --ik-log-heal: #8fd8b8;
+  --ik-log-skill: #e8c98e;
+  color-scheme: dark;
+}
+
+/*
+ * Light theme (Settings > Theme): the same lacquer and paper, by daylight. A pale
+ * paper-and-wood table with ink text; the cards, portraits and animations stay as they are.
+ */
+:root[data-theme="light"] {
+  --ik-lacquer: #ece2cc;
+  --ik-ember: #f4ecdb;
+  --ik-panel: #f8f2e4;
+  --ik-panel-raised: #fffaf0;
+  --ik-scrim: rgba(70, 50, 30, 0.35);
+
+  --ik-text: #2a1d16;
+  --ik-text-strong: #1c1410;
+  --ik-text-muted: #5b4836;
+  --ik-text-faint: #6e5a45;
+
+  --ik-gold: #80581a;
+  --ik-gold-muted: #8f6a2c;
+  --ik-gold-line: rgba(128, 88, 26, 0.3);
+  --ik-gold-line-strong: rgba(128, 88, 26, 0.55);
+  --ik-jade-light: #1f6b50;
+  --ik-bead-empty: #c9b8a2;
+  --ik-danger-text: #a3271b;
+
+  --ik-shadow-card: 0 6px 14px rgba(70, 45, 20, 0.28);
+  --ik-shadow-raised: 0 8px 20px rgba(70, 45, 20, 0.25);
+  --ik-shadow-modal: 0 14px 34px rgba(70, 45, 20, 0.3);
+  --ik-glow-turn: 0 0 0 4px rgba(176, 125, 40, 0.25), 0 0 26px rgba(176, 125, 40, 0.45);
+
+  --ik-table-bg: radial-gradient(ellipse 70% 60% at 50% 44%, #f3e8d0 0%, #e4d3b0 55%, #d2bb92 100%);
+
+  --ik-panel-grad: linear-gradient(180deg, rgba(255, 250, 240, 0.97), rgba(246, 238, 222, 0.97));
+  --ik-glass: rgba(255, 250, 240, 0.88);
+  --ik-float: rgba(255, 250, 240, 0.95);
+  --ik-sunken: rgba(120, 90, 50, 0.1);
+  --ik-sunken-soft: rgba(120, 90, 50, 0.08);
+  --ik-tint: rgba(120, 90, 50, 0.06);
+  --ik-slot-text: rgba(42, 29, 22, 0.35);
+  --ik-log-heal: #1f6b50;
+  --ik-log-skill: #7a5414;
+  color-scheme: light;
 }
 
 /* Chinese pages: Noto Serif SC headings, Noto Sans SC body (Latin falls back sensibly). */

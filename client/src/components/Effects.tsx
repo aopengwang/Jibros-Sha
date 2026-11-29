@@ -12,7 +12,7 @@ import { hammer } from "../fx/hammer";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
-import { play, playAll, playStreak, type SoundName } from "../sound";
+import { play, playAll, playSfx, playStreak, type SoundName } from "../sound";
 import type { Card as CardData, LogEntry } from "../types";
 import { Card, CardBack } from "../ui/Card";
 import s from "./Effects.module.css";
@@ -247,6 +247,8 @@ export function Effects({
     // Sounds play even with reduced motion (that setting is about movement, not audio).
     // A killing blow sounds its own gong when it lands; a kill streak its own fanfare.
     playAll(soundsFor(log.slice(start), you).filter((n) => !(motion && deaths.length && n === "death")));
+    // the Chairman's What's up Beijing!: client/public/sfx/whats_up_beijing.* if present
+    if (log.slice(start).some((e) => e.type === "skill" && e.skill === "whats_up_beijing")) playSfx("whats_up_beijing", "beijing", 0.1);
     // Cards shown to everyone (Fire Attack, What's up Beijing!) go up in the middle of the
     // table for a few seconds, motion or not: it's information, not decoration.
     for (let i = start; i < log.length; i++) {

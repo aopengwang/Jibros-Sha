@@ -190,7 +190,10 @@ test("test room: the Chairman's aura tokens show on the seat and Do Nothing, Win
   await page.getByRole("button", { name: /What's up Beijing/ }).click();
   await page.getByRole("button", { name: "Use", exact: true }).click();
   await expect(page.locator('.dock-self .token[data-token="beijing"]')).toBeVisible();
+  await expect(page.locator(".dock-self .beijing-wall")).toBeVisible(); // a little Great Wall under the card
   await expect(page.locator(".log-panel")).toContainText("Tester shows their hand");
+  // ...with its sound (the built-in one: the tests have no sound files)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sgsSounds?: string[] }).__sgsSounds ?? [])).toContain("beijing");
   // ...held up in the middle of the table for everyone, for a few seconds
   const reveal = page.locator(".card-reveal");
   await expect(reveal.locator(".reveal-title")).toContainText("shows their hand (What's up Beijing!)");

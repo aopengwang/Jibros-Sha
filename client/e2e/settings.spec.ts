@@ -106,7 +106,7 @@ test("host chooses the heroes in the draft; guests see it; the hero pick only of
   await guest.getByRole("button", { name: "Join" }).click();
 
   const heroes = host.locator(".hero-pool button.pool-hero");
-  const total = 33; // the standard 25 + our 2 extras + 6 modern heroes
+  const total = 37; // the standard 25 + our 2 extras + 10 modern heroes
   await expect(heroes).toHaveCount(total);
   await expect(host.locator(".hero-pool button.pool-hero[aria-pressed=false]")).toHaveCount(0);
   const ids = await heroes.evaluateAll((els) => els.map((el) => el.getAttribute("data-hero")!));
@@ -169,13 +169,13 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   const classic = page.locator('.hero-group[data-group="classic"]');
   const custom = page.locator('.hero-group[data-group="custom"]');
   await expect(classic.locator(".pool-hero")).toHaveCount(27);
-  await expect(custom.locator(".pool-hero")).toHaveCount(6);
+  await expect(custom.locator(".pool-hero")).toHaveCount(10);
   await expect(custom).toContainText("Custom heroes");
 
   // Only the custom heroes...
   await custom.getByRole("button", { name: "Only these" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(6);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
   await expect(custom.getByRole("button", { name: "Only these" })).toHaveCount(0); // already just these
   // ...then only the classic ones...
   await classic.getByRole("button", { name: "Only these" }).click();
@@ -183,10 +183,10 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
   // ...then add the custom group back, and remove the classic one.
   await custom.getByRole("button", { name: "Add all" }).click();
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(6);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
   await classic.getByRole("button", { name: "Remove all" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(page.locator(".hero-pool h2")).toContainText("6 of 33");
+  await expect(page.locator(".hero-pool h2")).toContainText("10 of 37");
   expect(errors).toEqual([]);
 });
 
@@ -291,4 +291,21 @@ test("background music: pick a track, mute silences it, and the choice is rememb
   await page.locator(".bgm-settings").getByRole("button", { name: "Off", exact: true }).click();
   await expect.poll(state).toMatchObject({ track: null, paused: true });
   expect(errors).toEqual([]);
+});
+
+test("theme: light repaints the table, and the choice is remembered", async ({ page }) => {
+  await page.goto("/?gallery=play_strike&lang=en");
+  await page.locator(".table-screen").waitFor();
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await theme()).toBe("dark"); // the default
+  const dark = await bg();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator(".theme-settings").getByRole("button", { name: "Light" }).click();
+  expect(await theme()).toBe("light");
+  expect(await bg()).not.toBe(dark);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.reload();
+  await page.locator(".table-screen").waitFor();
+  expect(await theme()).toBe("light");
 });

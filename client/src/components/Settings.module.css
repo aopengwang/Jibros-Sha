@@ -90,7 +90,7 @@
   padding: 1px 7px;
   border-radius: 4px;
   border: 1px solid var(--ik-gold-line-strong);
-  background: rgba(12, 6, 5, 0.5);
+  background: var(--ik-sunken);
   font: 600 var(--ik-text-xs) var(--ik-font-body);
   color: var(--ik-text-strong);
 }

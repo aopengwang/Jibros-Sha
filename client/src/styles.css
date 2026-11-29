@@ -23,7 +23,7 @@ select {
   padding: 0 12px;
   border-radius: var(--ik-radius-md);
   border: 1px solid var(--ik-gold-line-strong);
-  background: rgba(12, 6, 5, 0.55);
+  background: var(--ik-sunken);
   color: var(--ik-text-strong);
 }
 input::placeholder { color: var(--ik-text-faint); }
@@ -40,7 +40,7 @@ select:focus-visible {
   padding: 3px 12px;
   border-radius: var(--ik-radius-pill);
   border: 1px solid var(--ik-gold-line-strong);
-  background: rgba(36, 19, 15, 0.7);
+  background: var(--ik-glass);
   color: var(--ik-text);
   font-size: var(--ik-text-sm);
   white-space: nowrap;
@@ -125,7 +125,7 @@ select:focus-visible {
   inset: 40px 12px 12px;
   border-radius: 50% / 40%;
   border: 1px solid rgba(201, 163, 90, 0.12);
-  background: radial-gradient(ellipse at 50% 55%, rgba(239, 230, 210, 0.05), transparent 70%);
+  background: radial-gradient(ellipse at 50% 55%, var(--ik-tint), transparent 70%);
   pointer-events: none;
 }
 .arena.placed .seat-slot { position: absolute; left: var(--seat-l); top: var(--seat-t); width: var(--seat-w); }
@@ -156,7 +156,7 @@ select:focus-visible {
   overflow: clip;
   border-radius: var(--ik-radius-xl);
   border: 1px solid var(--ik-gold-line);
-  background: rgba(239, 230, 210, 0.04);
+  background: var(--ik-tint);
 }
 .piles { flex: none; display: flex; gap: var(--ik-space-3); }
 .pile {
@@ -204,7 +204,7 @@ select:focus-visible {
   display: none;
   min-height: 0;
   border-left: 1px solid var(--ik-gold-line);
-  background: rgba(12, 6, 5, 0.45);
+  background: var(--ik-sunken);
 }
 .log-open .log-panel { display: flex; }
 @media (max-width: 1099px) {
@@ -215,7 +215,7 @@ select:focus-visible {
     bottom: 0;
     width: min(320px, 90%);
     z-index: 20;
-    background: rgba(20, 10, 8, 0.97);
+    background: var(--ik-float);
     box-shadow: var(--ik-shadow-modal);
   }
 }
@@ -294,9 +294,9 @@ select:focus-visible {
 .log-line { padding: 1px 0; }
 .log-line.tone-turn { margin-top: var(--ik-space-2); font: 700 var(--ik-text-md) var(--ik-font-display); color: var(--ik-gold); }
 .log-line.tone-damage { color: var(--ik-danger-text); }
-.log-line.tone-heal { color: #8fd8b8; }
+.log-line.tone-heal { color: var(--ik-log-heal); }
 .log-line.tone-death { color: var(--ik-vermilion-bright); font-weight: 700; }
-.log-line.tone-skill { color: #e8c98e; }
+.log-line.tone-skill { color: var(--ik-log-skill); }
 .log-line.tone-end { font-weight: 700; color: var(--ik-gold); }
 
 /* Dock: your plaque, the prompt bar (fixed height) and your fanned hand (fixed height). */
@@ -308,7 +308,7 @@ select:focus-visible {
   padding: 10px var(--ik-space-4);
   overflow: clip;
   border-top: 1px solid var(--ik-gold-line);
-  background: rgba(12, 6, 5, 0.5);
+  background: var(--ik-sunken);
 }
 /* your hero card: as wide as fits the dock's height (5:7 card + 52px of rows, 20px padding) */
 .dock-self { width: calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7); }
@@ -370,7 +370,7 @@ select:focus-visible {
   padding: 8px 14px;
   border-radius: var(--ik-radius-md);
   border: 1px solid var(--ik-gold-line-strong);
-  background: rgba(20, 10, 8, 0.92);
+  background: var(--ik-float);
   color: var(--ik-text-strong);
   box-shadow: var(--ik-shadow-raised);
   animation: slide-in var(--ik-dur-card) var(--ik-ease-out);
@@ -412,7 +412,7 @@ select:focus-visible {
     z-index: 30;
     border: 1px solid var(--ik-gold-line-strong);
     border-radius: var(--ik-radius-lg);
-    background: rgba(20, 10, 8, 0.97);
+    background: var(--ik-float);
     box-shadow: var(--ik-shadow-modal);
   }
   .dock { grid-template-columns: 1fr; padding: var(--ik-space-2); }

@@ -224,7 +224,7 @@ def test_dodged_a_bullet_once_per_game_for_the_lord():
 
 def test_baby_oil_makes_a_player_slippery_and_a_black_judgment_voids_their_card():
     g = heroes("diddy", None, None, None)
-    (c,) = give(g, 0, "dodge")
+    c = give_where(g, 0, lambda c: c.is_black)
     drive(g.phase_play(g.players[0]), script(Play(skill="baby_oil", cards=(c,), targets=(1,))))
     assert g.players[1].tokens == {"slippery": 1} and "slippery" in skill_names(g, 1)
     g.current = 1  # seat 1's turn: their Strike slips
@@ -235,6 +235,16 @@ def test_baby_oil_makes_a_player_slippery_and_a_black_judgment_voids_their_card(
     assert g.players[1].tokens == {} and g.players[1].strikes_used == 1
     assert any(e["type"] == "voided" and e["reason"] == "slippery" for e in g.log)
     assert_cards_conserved(g)
+
+
+def test_baby_oil_costs_a_black_card():
+    g = heroes("diddy", None, None, None)
+    for c in list(g.players[0].hand):
+        g._raw_move(c.id, Zone.DISCARD, None)
+    give(g, 0, "dodge", "peach")  # red only: nothing to pay with
+    assert "baby_oil" not in active(g, 0)
+    black = give_where(g, 0, lambda c: c.is_black)
+    assert skill_option(g, 0, "baby_oil").cards == (black,)
 
 
 def test_slippery_red_judgment_keeps_the_marker_until_the_turn_ends():
@@ -461,7 +471,10 @@ def test_distillation_only_in_the_users_play_phase():
 def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
-    assert [names[h] for h in MODERN] == ["主席", "马克思", "川建国", "滴滴", "马一龙", "梁先生"]
+    assert [names[h] for h in MODERN] == [
+        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁先生", "奥特曼", "达里奥", "黄仁勋", "苏姿丰",
+    ]
+    assert en["skills"]["on_top"]["title"] == "On Top" and zh["skills"]["on_top"]["title"] == "登顶"
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]
     assert zh["skills"]["slippery"]["title"] == "润滑"  # the status a Baby Oil marker gives
@@ -488,9 +501,10 @@ def test_test_room_sets_aura_tokens():
         set_tokens(g, 0, "tariff", 1)
 
 
-@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("seed", range(40))
 def test_whole_games_with_the_modern_heroes(seed):
-    heroes_ = [*MODERN[seed % 6:], *MODERN[: seed % 6]][:5]
+    start = seed % len(MODERN)
+    heroes_ = [*MODERN[start:], *MODERN[:start]][:5]
     g = new_game(5, seed, heroes=heroes_, battle=seed % 2 == 1)
     bots = [SmartBot(seed + i) if (i + seed) % 3 else SimpleBot(seed + i) for i in range(5)]
     result = play_game(g, bots)

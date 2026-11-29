@@ -152,6 +152,21 @@ function Tokens({ tokens }: { tokens?: Record<string, number> }) {
   );
 }
 
+/**
+ * What's up Beijing!: a little Great Wall along the bottom edge of the card while the
+ * marker lasts. It builds left to right when it appears; its towers fly red flags.
+ */
+function BeijingWall() {
+  return (
+    <span className={`${s.wall} beijing-wall`} aria-hidden="true">
+      <span className={s.wallHaze} />
+      <span className={s.wallBody} />
+      <span className={`${s.tower} ${s.towerL}`} />
+      <span className={`${s.tower} ${s.towerR}`} />
+    </span>
+  );
+}
+
 /** Screen-reader name for a seat's card: the skills, since they're no longer printed. */
 const skillsLabel = (p: PlayerView) => `${t("seat.skills")}: ${p.skills.map((sk) => skillTitle(sk.id)).join(", ")}`;
 
@@ -247,12 +262,14 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
     p.alive ? "" : "dead",
   ].join(" ");
 
+  const wall = p.alive && (p.tokens?.beijing ?? 0) > 0 ? <BeijingWall /> : null;
   const face = (
     <HeroFace
       hero={p.hero}
       kingdom={p.kingdom}
       role={p.role}
       judge={p.judge}
+      className={wall ? s.walled : undefined}
       title={name}
       subtitle={hero ? hero.name : t("seat.choosing")}
       badges={
@@ -288,10 +305,14 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
         <Tip content={<SkillsTip skills={p.skills} spent={p.spent} />} side="right">
           <span className={s.faceWrap} tabIndex={clickable ? undefined : 0} role="group" aria-label={skillsLabel(p)}>
             {face}
+            {wall}
           </span>
         </Tip>
       ) : (
-        <span className={s.faceWrap}>{face}</span>
+        <span className={s.faceWrap}>
+          {face}
+          {wall}
+        </span>
       )}
       <div className={s.info}>
         <div className={s.stats}>

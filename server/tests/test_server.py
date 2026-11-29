@@ -701,6 +701,21 @@ def test_music_manifest_lists_dropped_in_tracks(tmp_path):
         assert client.get("/api/music").json() == []
 
 
+def test_sfx_manifest_maps_skills_to_dropped_in_sounds(tmp_path):
+    sfx = tmp_path / "sfx"
+    sfx.mkdir()
+    (sfx / "whats_up_beijing.mp3").write_bytes(b"ID3....")
+    (sfx / "README.md").write_text("not a sound")
+    app = create_app(Settings(**FAST), client_dist=tmp_path / "nodist", sfx_dir=sfx)
+    with TestClient(app) as client:
+        sounds = client.get("/api/sfx").json()
+        assert list(sounds) == ["whats_up_beijing"]
+        assert client.get(sounds["whats_up_beijing"]).content == b"ID3...."
+    app = create_app(Settings(**FAST), client_dist=tmp_path / "nodist", sfx_dir=tmp_path / "missing")
+    with TestClient(app) as client:
+        assert client.get("/api/sfx").json() == {}
+
+
 def test_serves_built_client_when_present(tmp_path):
     (tmp_path / "index.html").write_text("<html>built client</html>")
     (tmp_path / "art").mkdir()

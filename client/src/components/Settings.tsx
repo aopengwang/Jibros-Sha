@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { play, setMuted, setVolume, useSoundPrefs } from "../sound";
 import { ALL, OFF, loadMusic, setMusicVolume, setTrack, useMusic } from "../music";
+import { setTheme, useTheme, type ThemeChoice } from "../theme";
 import { SCALE, autoScale, setScaleChoice, useScaleChoice, useUiScale } from "../uiScale";
 import { LangToggle } from "./LangToggle";
 import { KEY } from "./shortcuts";
@@ -128,6 +129,23 @@ function MusicSettings() {
   );
 }
 
+function ThemeSettings() {
+  const theme = useTheme();
+  const choices: ThemeChoice[] = ["dark", "light", "system"];
+  return (
+    <section className={`${s.section} theme-settings`}>
+      <h3 className={s.label}>{t("settings.theme")}</h3>
+      <div className={s.presets} role="group" aria-label={t("settings.theme")}>
+        {choices.map((c) => (
+          <Button key={c} shape="small" aria-pressed={theme === c} className={theme === c ? s.on : ""} onClick={() => setTheme(c)}>
+            {t(`settings.theme.${c}`)}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Gear button (top bar, home, lobby) that opens the Settings dialog. */
 export function SettingsButton() {
   useLang();
@@ -198,6 +216,8 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <SoundSettings />
 
       <MusicSettings />
+
+      <ThemeSettings />
 
       <section className={s.section}>
         <h3 className={s.label}>{t("settings.language")}</h3>

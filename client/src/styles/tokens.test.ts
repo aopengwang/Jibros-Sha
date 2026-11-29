@@ -42,14 +42,27 @@ describe("Ink & Lacquer tokens", () => {
     ["ink-muted", "paper", 4.5],
     ["on-vermilion", "vermilion", 4.5],
     ["on-vermilion", "role-loyalist", 4.5],
-    ["text", "role-rebel", 4.5],
-    ["text", "role-spy", 4.5],
+    ["paper", "role-rebel", 4.5],
+    ["paper", "role-spy", 4.5],
   ];
 
   it.each(pairs)("%s on %s has enough contrast", (fg, bg, min) => {
     const ratio = contrast(token(fg), token(bg));
     expect(ratio, `${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(min);
   });
+
+  // Light theme: its own overrides, falling back to the shared tokens (paper, accents...).
+  const lightStart = css.indexOf(':root[data-theme="light"] {');
+  const lightBlock = css.slice(lightStart, css.indexOf("}", lightStart));
+  const light = (name: string) => lightBlock.match(new RegExp(`--ik-${name}:\\s*([^;]+);`))?.[1].trim() ?? token(name);
+
+  it.each(pairs.filter(([, bg]) => !bg.startsWith("role-") && bg !== "vermilion"))(
+    "light theme: %s on %s has enough contrast",
+    (fg, bg, min) => {
+      const ratio = contrast(light(fg), light(bg));
+      expect(ratio, `${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(min);
+    },
+  );
 
   it("kingdom colors are distinguishable by lightness, not hue alone", () => {
     const ls = ["wei", "shu", "wu", "qun"].map((k) => luminance(token(k)));

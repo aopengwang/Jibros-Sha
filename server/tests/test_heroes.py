@@ -68,7 +68,7 @@ def start_phase(g):
 
 
 def test_roster_is_the_standard_set_plus_extras():
-    assert len({h.id for h in HEROES}) == len(HEROES) == 33
+    assert len({h.id for h in HEROES}) == len(HEROES) == 37
     names = [s.name for h in HEROES for s in h.skills]
     assert len(names) == len(set(names))
     assert all((type(s).__doc__ or "").strip() for h in HEROES for s in h.skills)
@@ -76,7 +76,9 @@ def test_roster_is_the_standard_set_plus_extras():
     assert sorted(h.id for h in HEROES if h.has_lord_skill) == lords
     standard = [h for h in HEROES if h.id not in ("wei_lie", "yu_ji", *MODERN)]
     assert Counter(str(h.kingdom) for h in standard) == {"wei": 7, "shu": 7, "wu": 8, "qun": 3}
-    assert {h.id for h in HEROES if h.gender == "female"} == {"zhen_ji", "huang_yueying", "da_qiao", "sun_shangxiang", "diaochan"}
+    assert {h.id for h in HEROES if h.gender == "female"} == {
+        "zhen_ji", "huang_yueying", "da_qiao", "sun_shangxiang", "diaochan", "lisa_su",
+    }
 
 
 def test_draft_lord_picks_first_then_others_from_untaken():

@@ -54,7 +54,7 @@
   padding: 0 10px;
   border: 1px solid var(--ik-gold-line);
   border-radius: var(--ik-radius-sm);
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--ik-sunken-soft);
   color: var(--ik-text);
   font: inherit;
   font-size: 13px;

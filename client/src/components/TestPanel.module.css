@@ -18,7 +18,7 @@
   padding: 12px 14px 14px;
   border: 1px solid var(--ik-gold-line-strong);
   border-radius: var(--ik-radius-lg);
-  background: rgba(20, 10, 8, 0.97);
+  background: var(--ik-float);
   box-shadow: var(--ik-shadow-modal);
   color: var(--ik-text);
   font: 13px / 1.4 var(--ik-font-body);
@@ -42,7 +42,7 @@
 .close {
   border: 0;
   background: none;
-  color: var(--ik-text-dim, #bba);
+  color: var(--ik-text-muted);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
@@ -67,7 +67,7 @@
 }
 
 .field > span {
-  color: var(--ik-text-dim, #bba);
+  color: var(--ik-text-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -108,7 +108,7 @@
 
 .note {
   margin: 0;
-  color: var(--ik-text-dim, #bba);
+  color: var(--ik-text-muted);
   font-size: 12px;
 }
 

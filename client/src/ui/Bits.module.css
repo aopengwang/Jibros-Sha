@@ -104,13 +104,13 @@
 
 .rebel {
   background: var(--ik-role-rebel);
-  color: var(--ik-text);
+  color: var(--ik-paper); /* (the seal stays dark in either theme) */
   border: 1px solid rgba(239, 230, 210, 0.25);
 }
 
 .spy {
   background: var(--ik-role-spy);
-  color: var(--ik-text);
+  color: var(--ik-paper);
 }
 
 .hidden {
@@ -121,7 +121,7 @@
 }
 
 .onDark.hidden {
-  border-color: rgba(239, 230, 210, 0.45);
+  border-color: var(--ik-gold-line-strong);
   background: transparent;
   color: var(--ik-text-muted);
 }

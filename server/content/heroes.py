@@ -1,10 +1,12 @@
 """Hero roster: the 25 heroes of the standard set (Wei 7, Shu 7, Wu 8, Qun 3), plus two
-extras of our own (Wei Lie, Yu Ji) and six modern parody heroes designed at our table (Qun).
+extras of our own (Wei Lie, Yu Ji) and ten modern parody heroes designed at our table (Qun).
 
 Each skill plays like its counterpart in the classic game, under our own name and rules
 text (the docstring, sent to clients as-is; Chinese in content/i18n.py).
 """
 from __future__ import annotations
+
+from dataclasses import replace
 
 from engine import (
     ActiveSkill,
@@ -1204,7 +1206,7 @@ class DodgedABullet(Skill):
 
 
 class BabyOil(ActiveSkill, Skill):
-    """Once per turn, in your play phase: discard a card (hand or equipment) to put a Slippery
+    """Once per turn, in your play phase: discard a black card (hand or equipment) to put a Slippery
     marker on another player. After you take damage, you may also put one on the player who
     dealt it (at most 1 marker per player). Slippery: whenever the marked player uses a card
     during their turn, they must judge. If it's black, that card has no effect (it goes to the
@@ -1217,7 +1219,7 @@ class BabyOil(ActiveSkill, Skill):
     events = (Event.DAMAGED,)
 
     def card_options(self, game, owner):
-        return _owned(owner)
+        return [c for c in _owned(owner) if game.cards[c].is_black]
 
     def target_options(self, game, owner):
         return [s for s in _others(game, owner) if not game.players[s].tokens.get("slippery")]
@@ -1406,6 +1408,256 @@ class Distillation(Skill):
         yield from game.use_card(owner.seat, card, targets, subcards=paid)
 
 
+# ----------------------------------------------------------------- the AI founders
+
+
+class BurnRate(ActiveSkill):
+    """Once per turn, in your play phase: lose 1 HP, then draw 1 card plus 1 for each HP you're
+    missing (at most 4 cards)."""
+
+    name = "burn_rate"
+    harmful = False
+
+    def can_activate(self, game, owner):
+        return owner.hp > 0
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        yield from game.lose_hp(owner.seat, 1, reason=self.name)
+        if owner.alive:
+            n = min(4, 1 + owner.max_hp - owner.hp)
+            yield from game.draw(owner.seat, n, reason=self.name)
+
+
+class FundingRound(Skill):
+    """At the start of your end phase, if you have 2 HP or less, you may ask another player to
+    invest. They may give you 1 hand card: if they do, you recover 1 HP and they draw 1
+    card."""
+
+    name = "funding_round"
+    events = (Event.PHASE_START,)
+
+    def _investors(self, game, owner) -> list[int]:
+        return [s for s in _others(game, owner) if game.players[s].hand]
+
+    def can_trigger(self, game, owner, event, data):
+        return (
+            _my_phase(game, owner, event, data, Phase.END) and owner.hp <= 2 and owner.is_wounded
+            and bool(self._investors(game, owner))
+        )
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        t = yield from game.ask(
+            ChoosePlayerRequest(seat=owner.seat, reason=self.name, options=self._investors(game, owner), optional=True)
+        )
+        if t is None:
+            return
+        game._log("skill", seat=owner.seat, skill=self.name, targets=[t])
+        investor = game.players[t]
+        cid = yield from game.ask(
+            ChooseCardRequest(
+                seat=t, reason=self.name, about=owner.seat, options=[c.id for c in investor.hand], optional=True,
+            )
+        )
+        if cid is None:
+            game._log("chose", seat=t, choice="funding_decline", reason=self.name)
+            return
+        yield from _give(game, t, owner.seat, cid, self.name)
+        yield from game.recover(owner.seat, 1, source=t)
+        if investor.alive:
+            yield from game.draw(t, 1, reason=self.name)
+
+
+class Alignment(Skill):
+    """Once per turn, before any judgment's result is decided, you may discard a card (hand or
+    equipment) of another suit: the judgment card counts as the discarded card's suit."""
+
+    name = "alignment"
+    per_turn = 1
+    events = (Event.JUDGE_CARD,)
+
+    def _options(self, game, owner, j) -> list[int]:
+        return [c.id for c in [*owner.hand, *owner.equips] if c.suit != j.card.suit]
+
+    def can_trigger(self, game, owner, event, j):
+        return game.skill_ready(owner, self) and bool(self._options(game, owner, j))
+
+    def on_trigger(self, game, owner, event, j) -> Gen:
+        options = self._options(game, owner, j)
+        # which suits would make the judgment hit, so players (and bots) can see what's useful
+        hits = sorted({
+            str(game.cards[i].suit) for i in options
+            if j.hits and j.hits(replace(j.card, suit=game.cards[i].suit))
+        })
+        cid = yield from game.ask(
+            ChooseCardRequest(
+                seat=owner.seat, reason=self.name, about=j.seat, options=options, optional=True,
+                context={
+                    "judge_reason": j.reason, "seat": j.seat, "card": j.card.to_dict(),
+                    "would_hit": bool(j.hits and j.hits(j.card)), "hit_suits": hits,
+                },
+            )
+        )
+        if cid is None:
+            return
+        game.note_skill_used(owner, self)
+        old = j.card
+        suit = game.cards[cid].suit
+        yield from game.discard(owner.seat, [cid], reason=self.name)
+        j.card = replace(old, suit=suit)  # the same physical card, read as another suit
+        game._log("rejudge", seat=owner.seat, old=old.to_dict(), card=j.card.to_dict(), via=self.name)
+
+
+class Guardrails(Skill):
+    """Once per turn, when another player is about to take damage, you may discard 2 cards (hand
+    or equipment) to reduce it by 1."""
+
+    name = "guardrails"
+    per_turn = 1
+    events = (Event.DAMAGE_INFLICTED,)
+
+    def can_trigger(self, game, owner, event, dmg):
+        return (
+            dmg.target != owner.seat and dmg.amount > 0 and not dmg.prevented
+            and game.skill_ready(owner, self) and len(_owned(owner)) >= 2
+        )
+
+    def on_trigger(self, game, owner, event, dmg) -> Gen:
+        context = {"amount": dmg.amount}
+        if not (yield from _ask_yes(game, owner, self, about=dmg.target, context=context)):
+            return
+        game.note_skill_used(owner, self)
+        game._log("skill", seat=owner.seat, skill=self.name, targets=[dmg.target])
+        ids = yield from game.ask(
+            DiscardRequest(seat=owner.seat, count=2, options=_owned(owner), reason=self.name, about=dmg.target)
+        )
+        yield from game.discard(owner.seat, list(ids), reason=self.name)
+        dmg.amount -= 1
+        game._log("reduced", reason=self.name, by=1)
+
+
+class Keynote(ActiveSkill):
+    """Once per turn, in your play phase: put an equipment card from your hand into any player's
+    equipment area (replacing the card in that slot), then draw 1 card."""
+
+    name = "keynote"
+    harmful = False
+    min_cards = max_cards = 1
+    min_targets = max_targets = 1
+
+    def card_options(self, game, owner):
+        return [c.id for c in owner.hand if game.card_def(c).type == CardType.EQUIPMENT]
+
+    def target_options(self, game, owner):
+        return [s for s in game.seats_from(owner.seat) if game.players[s].alive]
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (cid,), (t,) = cards, targets
+        card, receiver = game.cards[cid], game.players[t]
+        old = game.equip_in(receiver, game.card_def(card).slot)
+        if old is not None:
+            yield from game.discard(t, [old.id], reason="replace_equip")
+        if not receiver.alive or game.location[cid] != (Zone.HAND, owner.seat):
+            return
+        game._log("equip", seat=t, card=card.to_dict(), slot=str(game.card_def(card).slot))
+        yield from game.move_cards([cid], Zone.EQUIP, t, reason="equip")
+        if owner.alive:
+            yield from game.draw(owner.seat, 1, reason=self.name)
+
+
+class ShovelSeller(Skill):
+    """Locked. Whenever a card enters another player's equipment area, draw 1 card."""
+
+    name = "shovel_seller"
+    locked = True
+    events = (Event.CARDS_MOVED,)
+
+    def can_trigger(self, game, owner, event, moved):
+        return moved.to == Zone.EQUIP and moved.owner != owner.seat
+
+    def on_trigger(self, game, owner, event, moved) -> Gen:
+        yield from game.draw(owner.seat, 1, reason=self.name)
+
+
+class Benchmark(ActiveSkill):
+    """Once per turn, in your play phase: choose another player with hand cards. You each pick a
+    hand card, then reveal and discard both. If yours has the higher rank (A is low), take 1 of
+    their cards (hand or equipment). Otherwise they draw 1 card."""
+
+    name = "benchmark"
+    min_targets = max_targets = 1
+
+    def can_activate(self, game, owner):
+        return bool(owner.hand)
+
+    def target_options(self, game, owner):
+        return [s for s in _others(game, owner) if game.players[s].hand]
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (t,) = targets
+        other = game.players[t]
+        picks = []
+        for p, about in ((owner, t), (other, owner.seat)):  # nothing is shown until both have picked
+            (cid,) = yield from game.ask(
+                DiscardRequest(
+                    seat=p.seat, count=1, options=[c.id for c in p.hand], reason=self.name,
+                    about=about, context={},
+                )
+            )
+            picks.append(cid)
+        mine, theirs = picks
+        won = game.cards[mine].rank > game.cards[theirs].rank
+        yield from game.discard(owner.seat, [mine], reason=self.name)
+        yield from game.discard(t, [theirs], reason=self.name)
+        game._log("benchmark", seat=owner.seat, target=t, won=won)
+        if not owner.alive or not other.alive:
+            return
+        if not won:
+            yield from game.draw(t, 1, reason=self.name)
+            return
+        cid = yield from game.choose_card_from(owner.seat, t, reason=self.name, include_judge=False)
+        if cid is not None:
+            yield from _take(game, owner.seat, t, cid, self.name)
+
+
+class OnTop(Skill):
+    """Locked. You draw 1 extra card in your draw phase."""
+
+    name = "on_top"
+    locked = True
+    events = (Event.DRAW_PHASE,)
+
+    def can_trigger(self, game, owner, event, data):
+        return data.seat == owner.seat
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        data.count += 1
+        yield from ()
+
+
+class Turnaround(Skill):
+    """Awakening. At the start of your start phase, if you have 2 HP or less and nobody has less
+    HP than you: lose 1 max HP, recover 1 HP, draw 2 cards and gain On Top (draw 1 extra card in
+    your draw phase)."""
+
+    name = "turnaround"
+    awakening = True
+    events = (Event.PHASE_START,)
+
+    def can_trigger(self, game, owner, event, data):
+        return (
+            _my_phase(game, owner, event, data, Phase.START) and owner.hp <= 2
+            and owner.hp <= min(p.hp for p in game.alive_players())
+        )
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        yield from game.change_max_hp(owner.seat, -1)
+        if not owner.alive:
+            return
+        game.add_skill(owner, OnTop())
+        yield from game.recover(owner.seat, 1, source=owner.seat)
+        yield from game.draw(owner.seat, 2, reason=self.name)
+
+
 # ================================================================= roster
 
 
@@ -1449,13 +1701,20 @@ HEROES: list[Hero] = [
     Hero("diddy", "Diddy", Q, 3, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX()), custom=True),
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
+    Hero("sam_altman", "Sam Altman", Q, 4, "male", (BurnRate(), FundingRound()), custom=True),
+    Hero("dario", "Dario", Q, 3, "male", (Alignment(), Guardrails()), custom=True),
+    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (Keynote(), ShovelSeller()), custom=True),
+    Hero("lisa_su", "Lisa Su", Q, 4, "female", (Benchmark(), Turnaround()), custom=True),
 ]
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
-MODERN = ("chairman", "marks", "donald", "diddy", "yilong_ma", "mr_liang")
+MODERN = (
+    "chairman", "marks", "donald", "diddy", "yilong_ma", "mr_liang",
+    "sam_altman", "dario", "jensen_huang", "lisa_su",
+)
 
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).
 STATUSES = {"slippery": Slippery()}
 
 # Skills a hero can gain during play (not on any starting kit), listed for clients.
-GAINED_SKILLS: list = [*STATUSES.values()]
+GAINED_SKILLS: list = [*STATUSES.values(), OnTop()]

@@ -170,7 +170,7 @@
   gap: var(--ik-space-3);
   padding: 8px 10px;
   border-radius: var(--ik-radius-md);
-  background: rgba(239, 230, 210, 0.04);
+  background: var(--ik-tint);
   border: 1px solid transparent;
   border-left: 3px solid var(--kingdom, var(--ik-gold-muted));
 }
@@ -206,7 +206,7 @@
 
 .resultHero {
   font: 600 var(--ik-text-lg) var(--ik-font-display);
-  color: #d9c9a8;
+  color: var(--ik-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -259,7 +259,7 @@
   list-style: none;
   border: 1px dashed var(--ik-gold-line);
   border-radius: var(--ik-radius-lg);
-  background: rgba(0, 0, 0, 0.18);
+  background: var(--ik-sunken-soft);
 }
 
 .arrangeSlot {

@@ -38,6 +38,9 @@ ART_EXTS = (".png", ".webp", ".jpg", ".jpeg")
 # Background music, the same way: drop a file in and players can pick it in Settings.
 MUSIC_DIR = Path(os.environ.get("SGS_MUSIC_DIR") or Path(__file__).resolve().parents[2] / "client" / "public" / "music")
 MUSIC_EXTS = (".mp3", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".flac")
+# Sound effects for skills, named after the skill (whats_up_beijing.mp3); a skill without
+# one keeps its built-in sound.
+SFX_DIR = Path(os.environ.get("SGS_SFX_DIR") or Path(__file__).resolve().parents[2] / "client" / "public" / "sfx")
 
 
 def art_manifest(art_dir: Path) -> dict[str, dict[str, str]]:
@@ -70,6 +73,17 @@ def music_manifest(music_dir: Path) -> list[dict[str, str]]:
     ]
 
 
+def sfx_manifest(sfx_dir: Path) -> dict[str, str]:
+    """{name: url} for every sound effect present, keyed by file name without extension."""
+    if not sfx_dir.is_dir():
+        return {}
+    out: dict[str, str] = {}
+    for f in sorted(sfx_dir.iterdir(), key=lambda f: f.name.lower()):
+        if f.is_file() and f.suffix.lower() in MUSIC_EXTS and f.stem not in out:
+            out[f.stem] = f"/sfx/{quote(f.name)}?v={int(f.stat().st_mtime)}"
+    return out
+
+
 def settings_from_env() -> Settings:
     s = Settings()
     for attr, env in [
@@ -92,6 +106,7 @@ def create_app(
     client_dist: Path = CLIENT_DIST,
     art_dir: Path = ART_DIR,
     music_dir: Path = MUSIC_DIR,
+    sfx_dir: Path = SFX_DIR,
 ) -> FastAPI:
     app = FastAPI(title="Cardgame server")
     manager = RoomManager(settings or settings_from_env())
@@ -113,6 +128,10 @@ def create_app(
     @app.get("/api/music")
     async def get_music() -> list:
         return music_manifest(music_dir)
+
+    @app.get("/api/sfx")
+    async def get_sfx() -> dict:
+        return sfx_manifest(sfx_dir)
 
     @app.post("/api/rooms")
     async def create_room(body: NameBody) -> dict:
@@ -172,6 +191,8 @@ def create_app(
         app.mount("/art", StaticFiles(directory=art_dir), name="art")
     if music_dir.is_dir():
         app.mount("/music", StaticFiles(directory=music_dir), name="music")
+    if sfx_dir.is_dir():
+        app.mount("/sfx", StaticFiles(directory=sfx_dir), name="sfx")
 
     # The real client (client/dist from `npm run build`) at "/"; without a build, the
     # plain test client stands in. Mounted last so /api and /ws routes win.

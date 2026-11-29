@@ -32,6 +32,7 @@ export type SoundName =
   | "missile"
   | "boom"
   | "anvil"
+  | "beijing"
   | "death"
   | "victory"
   | "defeat";
@@ -252,6 +253,11 @@ const SOUNDS: Record<SoundName, (c: AudioContext, t: number) => void> = {
     tone(c, t, 150, 0.2, 0.3, "sine", 80);
   },
   // a player falls: a deep gong
+  // What's up Beijing! (until a sound file is dropped in): a gong, then a bright rising call
+  beijing: (c, t) => {
+    bell(c, t, 130.8, 2.2, 0.4, [[1, 1], [1.48, 0.55], [2.2, 0.35], [3.3, 0.18]]);
+    [N.D5, N.E5, N.G5, N.A5].forEach((f, i) => tone(c, t + 0.25 + i * 0.09, f, 0.45, 0.13, "triangle"));
+  },
   death: (c, t) => {
     bell(c, t, 98, 2.6, 0.45, [[1, 1], [1.48, 0.6], [2.2, 0.4], [3.3, 0.2]]);
     noise(c, t, 0.4, 0.12, 400, 120);
@@ -270,6 +276,56 @@ export function play(name: SoundName, delay = 0): void {
   const w = window as unknown as { __sgsSounds?: string[] };
   (w.__sgsSounds ??= []).push(name);
   if (w.__sgsSounds.length > 100) w.__sgsSounds.shift();
+}
+
+// ---------------------------------------------------------------- dropped-in sound files
+
+/*
+ * Skill sound effects from client/public/sfx (served at /sfx, listed by /api/sfx): a file
+ * named after the skill replaces its built-in sound. Loaded once, played through the same
+ * volume and mute as everything else.
+ */
+let sfxList: Promise<Record<string, string>> | null = null;
+const sfxBuffers = new Map<string, Promise<AudioBuffer | null>>();
+
+function sfxManifest(): Promise<Record<string, string>> {
+  sfxList ??= fetch("/api/sfx")
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
+    .catch(() => ({}));
+  return sfxList;
+}
+
+function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {
+  let b = sfxBuffers.get(url);
+  if (!b) {
+    b = fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((data) => c.decodeAudioData(data))
+      .catch(() => null);
+    sfxBuffers.set(url, b);
+  }
+  return b;
+}
+
+/** Play skill `name`'s sound file if there is one, otherwise the built-in `fallback`. */
+export function playSfx(name: string, fallback: SoundName, delay = 0): void {
+  if (prefs.muted || prefs.volume === 0) return;
+  const c = audio();
+  if (!c || c.state !== "running") return;
+  const w = window as unknown as { __sgsSounds?: string[] };
+  void sfxManifest().then(async (list) => {
+    const url = list[name];
+    const buf = url ? await sfxBuffer(c, url) : null;
+    if (!buf) {
+      play(fallback, delay);
+      return;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(master!);
+    src.start(c.currentTime + 0.01 + delay);
+    (w.__sgsSounds ??= []).push(`sfx:${name}`);
+  });
 }
 
 /**

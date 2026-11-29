@@ -29,7 +29,7 @@
 .label {
   padding: 1px 8px;
   border-radius: 9px;
-  background: rgba(20, 10, 8, 0.9);
+  background: var(--ik-float);
   color: var(--ik-text-strong);
   font: 700 12px / 1.4 var(--ik-font-body);
   white-space: nowrap;
@@ -63,7 +63,7 @@
   padding: 10px;
   border: 1px solid var(--ik-gold-line-strong);
   border-radius: var(--ik-radius-lg);
-  background: rgba(20, 10, 8, 0.97);
+  background: var(--ik-float);
   box-shadow: var(--ik-shadow-modal);
 }
 

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { cardInfo, cardText, cardTitle, reasonTitle, sealChar, skillTitle } from "../content";
 import { play } from "../sound";
-import { serverText, t, tMaybe } from "../i18n";
+import { joinList, serverText, t, tMaybe } from "../i18n";
 import { answer } from "../net";
 import { EMPTY, buildAnswer, chooseSkill, complete, hint, type Selection } from "../selection";
 import type { ActiveRequest, Card, GameRequest, GameView, RespondReq } from "../types";
@@ -100,13 +100,18 @@ function title(r: GameRequest, name: NameFn, you: number): string {
 /** The judgment a skill is about to change (Omen re-judges, Bend Fate replaces the card). */
 function judgmentHint(r: GameRequest, name: NameFn): string | null {
   if ((r.kind !== "confirm" && r.kind !== "choose_card") || !r.context || !("judge_reason" in r.context)) return null;
-  const ctx = r.context as { judge_reason: string; card: Card; would_hit: boolean; seat?: number };
+  const ctx = r.context as { judge_reason: string; card: Card; would_hit: boolean; seat?: number; hit_suits?: string[] };
   const params = {
     reason: reasonTitle(ctx.judge_reason),
     name: name(ctx.seat ?? r.about),
     card: cardText(ctx.card),
     result: t(ctx.would_hit ? "act.hit" : "act.miss"),
   };
+  if (ctx.hit_suits) {
+    // Alignment changes only the suit: say which suits would make the judgment take effect
+    const suits = ctx.hit_suits.map((su) => tMaybe(`opt.${su}`) ?? su);
+    return t("act.alignment", { ...params, suits: suits.length ? joinList(suits) : t("act.none") });
+  }
   return t(r.kind === "confirm" ? "act.omen" : "act.bendFate", params);
 }
 

@@ -27,8 +27,170 @@
 .qun { --kingdom: var(--ik-qun); }
 
 .faceWrap {
+  position: relative; /* (What's up Beijing!'s wall sits on its bottom edge) */
   display: block;
   border-radius: var(--ik-radius-lg);
+}
+
+/* ---------------------------------------------------------------- What's up Beijing!
+ * A mini Great Wall straddling the card's bottom edge: a crenellated stone run with two
+ * watchtowers flying red flags, over a warm haze. Fixed colours (stone in any theme). */
+.wall {
+  --stone: #c4ab7c;
+  --stone-top: #dcc79c;
+  --mortar: #5c4630;
+  position: absolute;
+  z-index: 3;
+  left: -3px;
+  right: -3px;
+  bottom: -7px;
+  height: 30px;
+  pointer-events: none;
+  animation: wallBuild calc(900ms * var(--fx-slow, 1)) var(--ik-ease-out) both;
+}
+
+/* the area it holds: a red-gold glow spreading along the bottom of the card */
+.wallHaze {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -4px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(227, 98, 75, 0.55), rgba(217, 179, 108, 0.25) 55%, transparent 75%);
+  filter: blur(3px);
+  animation: hazePulse 2.6s ease-in-out infinite;
+}
+
+/* the wall: brick courses below, merlons along the top */
+.wallBody {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 11px;
+  border: 1px solid var(--mortar);
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 8px, rgba(92, 70, 48, 0.55) 8px 9px),
+    linear-gradient(180deg, var(--stone-top), var(--stone));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wallBody::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: 100%;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--stone-top) 0 6px, transparent 6px 10px);
+  filter: drop-shadow(0 -1px 0 var(--mortar)) drop-shadow(1px 0 0 var(--mortar)) drop-shadow(-1px 0 0 var(--mortar));
+}
+
+/* watchtowers: taller crenellated blocks with a doorway, and a flag on a pole */
+.tower {
+  position: absolute;
+  bottom: 0;
+  width: 18px;
+  height: 21px;
+  border: 1px solid var(--mortar);
+  border-bottom-width: 1px;
+  background:
+    radial-gradient(ellipse 3px 4px at 50% 100%, var(--mortar) 98%, transparent) no-repeat,
+    linear-gradient(180deg, var(--stone-top), var(--stone));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  animation: towerRise calc(500ms * var(--fx-slow, 1)) var(--ik-ease-out) both;
+}
+
+.towerL {
+  left: 0;
+  animation-delay: calc(250ms * var(--fx-slow, 1));
+}
+
+.towerR {
+  right: 0;
+  animation-delay: calc(600ms * var(--fx-slow, 1));
+}
+
+.tower::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--stone-top) 0 4px, transparent 4px 7px);
+  filter: drop-shadow(0 -1px 0 var(--mortar));
+}
+
+.tower::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: calc(100% + 3px);
+  width: 11px;
+  height: 12px;
+  border-left: 1.5px solid #e8d9b4;
+  background: linear-gradient(#d8402e, #b8352a) no-repeat 0 0 / 10px 7px;
+  transform-origin: 0 100%;
+  animation: flagWave 1.4s ease-in-out infinite;
+}
+
+/* the flags fly outward, past the card's edges, clear of the name */
+.towerL::after {
+  left: -6px;
+  transform-origin: 50% 100%;
+  transform: scaleX(-1);
+  animation-name: flagWaveL;
+}
+
+.towerR::after {
+  left: 13px;
+}
+
+/* the name strip moves up while the wall stands, so the wall covers no text */
+.walled .nameplate {
+  padding-bottom: 17px;
+}
+
+.nameplate {
+  transition: padding var(--ik-dur-fast) var(--ik-ease-out);
+}
+
+@keyframes flagWaveL {
+  50% {
+    transform: scaleX(-1) skewY(-8deg) scaleX(0.85);
+  }
+}
+
+@keyframes wallBuild {
+  from {
+    clip-path: inset(-40px 100% -20px -20px);
+  }
+  to {
+    clip-path: inset(-40px -20px -20px -20px);
+  }
+}
+
+@keyframes towerRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scaleY(0.3);
+  }
+}
+
+@keyframes hazePulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes flagWave {
+  50% {
+    transform: skewY(-8deg) scaleX(0.85);
+  }
 }
 
 .faceWrap:focus-visible {
@@ -38,6 +200,14 @@
 
 /* ---------------------------------------------------------------- the card */
 .face {
+  /* the card is art under dark glass in every theme, so it keeps the dark-theme ink */
+  --ik-text: #efe6d2;
+  --ik-text-strong: #f6ecd8;
+  --ik-text-muted: #c4b293;
+  --ik-gold: #d9b36c;
+  --ik-gold-line-strong: rgba(201, 163, 90, 0.55);
+  --ik-float: rgba(20, 10, 8, 0.92);
+  --ik-danger-text: #f4b4a6;
   position: relative;
   display: block;
   width: 100%;
@@ -69,8 +239,10 @@
   left: 6px;
   padding: 1px 7px;
   border-radius: var(--ik-radius-pill);
-  background: color-mix(in srgb, var(--kingdom) 82%, transparent);
+  /* the kingdom colour, deepened so the light label reads over pale art */
+  background: color-mix(in srgb, color-mix(in srgb, var(--kingdom) 66%, #140a08) 92%, transparent);
   color: var(--ik-on-vermilion);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   font: 700 clamp(9px, 7.5cqw, 12px) / 1.5 var(--ik-font-body);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
@@ -193,7 +365,7 @@
   height: 18px;
   border-radius: var(--ik-radius-sm);
   border: 1px solid var(--ik-gold-line);
-  background: rgba(12, 6, 5, 0.45);
+  background: var(--ik-sunken);
   color: var(--ik-text);
 }
 
@@ -207,7 +379,7 @@
   height: 22px;
   border-radius: var(--ik-radius-sm);
   border: 1px solid rgba(201, 163, 90, 0.22);
-  color: rgba(239, 230, 210, 0.28);
+  color: var(--ik-slot-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -234,8 +406,8 @@
   height: 24px;
   border-radius: 50%;
   border: 1px solid var(--ik-vermilion-bright);
-  background: rgba(20, 10, 8, 0.82);
-  color: #e8dcc4;
+  background: var(--ik-float);
+  color: var(--ik-text-strong);
   box-shadow: 0 0 8px rgba(227, 98, 75, 0.55);
 }
 
@@ -259,7 +431,7 @@
   height: 24px;
   border-radius: 50%;
   border: 1px solid var(--ik-gold);
-  background: rgba(20, 10, 8, 0.82);
+  background: var(--ik-float);
   color: var(--ik-gold);
   font: 14px / 1 var(--ik-font-brush);
   box-shadow: 0 0 8px rgba(217, 179, 108, 0.45);
@@ -403,7 +575,7 @@ button.slot {
   border: 2px solid var(--ik-vermilion-bright);
   border-radius: var(--ik-radius-sm);
   padding: 2px 10px;
-  background: rgba(20, 10, 8, 0.88);
+  background: var(--ik-float);
   color: var(--ik-vermilion-bright);
   font: 700 var(--ik-text-sm) var(--ik-font-body);
   letter-spacing: 0.18em;
@@ -439,7 +611,11 @@ button.slot {
   .current .face,
   .dying .face,
   .hit,
-  .waited .face::after {
+  .waited .face::after,
+  .wall,
+  .wallHaze,
+  .tower,
+  .tower::after {
     animation: none;
   }
 }

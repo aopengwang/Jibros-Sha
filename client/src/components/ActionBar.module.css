@@ -11,7 +11,7 @@
   padding: 8px 14px; /* 8 + a row of small cards (90) + 8 fits without scrolling */
   border-radius: 14px;
   border: 1px solid var(--ik-gold-line);
-  background: linear-gradient(180deg, rgba(40, 21, 16, 0.96), rgba(28, 14, 11, 0.96));
+  background: var(--ik-panel-grad);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   color: var(--ik-text);
   font-family: var(--ik-font-body);
@@ -23,7 +23,7 @@
 
 .idle {
   justify-content: center;
-  background: rgba(36, 19, 15, 0.6);
+  background: var(--ik-glass);
   box-shadow: none;
 }
 
