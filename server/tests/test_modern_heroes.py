@@ -373,7 +373,7 @@ def test_spacex_launches_straight_away_for_the_rest_of_the_play_phase():
 
     drive(g.take_turn(0), answer)
     hits = [e["amount"] for e in g.log if e["type"] == "damage"]
-    assert hits == [2, 2, 2]  # +1 damage and a raised Strike limit, in the same play phase
+    assert hits == [1, 1, 1]  # a raised Strike limit (no extra damage), in the same play phase
     assert launched and all(n == 1 for n in launched)  # marked Launched the whole phase
     assert g.players[0].equips == [] and "spacex" not in g.players[0].marks  # not once per game
     assert sum(1 for e in g.log if e["type"] == "phase" and e["phase"] == "play") == 1  # no extra phase
@@ -520,6 +520,66 @@ def test_distillation_only_in_the_users_play_phase():
     asked = []
     drive(g.use_card(0, x, []), script(confirm=lambda r: asked.append(r) or False))
     assert asked == []
+
+
+# ================================================================= Jeffery
+
+
+def _island(g, target):
+    drive(g.phase_play(g.players[0]), script(Play(skill="the_island", targets=(target,))))
+
+
+def test_the_island_rest_heals_the_guest_and_jeffery_and_skips_their_turn():
+    g = heroes("jeffery", None, None, None)
+    g.players[0].hp = 2
+    _island(g, 1)
+    assert g.players[1].tokens == {"island": 1}
+    g.players[1].hp = 2
+    drive(g.trigger(Event.TURN_START, g.players[1]), script(choose_option="island_rest"))
+    assert g.players[1].hp == 3 and g.players[0].hp == 3  # both heal
+    assert g.players[1].skip_phases == {Phase.JUDGE, Phase.DRAW, Phase.PLAY, Phase.DISCARD}
+    assert g.players[1].tokens == {}
+
+
+def test_the_island_away_is_far_both_ways_until_their_next_turn():
+    g = heroes("jeffery", None, None, None)
+    g.players[0].hp = 2
+    _island(g, 1)
+    drive(g.trigger(Event.TURN_START, g.players[1]), script(choose_option="island_away"))
+    assert g.distance(0, 1) == 100 and g.distance(1, 0) == 100 and g.distance(0, 2) == 2
+    assert g.players[0].hp == 2  # (no healing for Jeffery this way)
+    drive(g.trigger(Event.TURN_START, g.players[1]), pass_all)  # back next turn
+    assert g.players[1].tokens == {} and g.distance(0, 1) == 1
+
+
+def test_the_island_never_the_same_guest_twice_in_a_row():
+    g = heroes("jeffery", None, None, None)
+    _island(g, 1)
+    g.players[1].tokens.clear()
+    g.players[0].turn_usage.clear()  # a later turn
+    assert skill_option(g, 0, "the_island").candidates == (2, 3)
+
+
+def test_fake_death_skips_only_the_play_phase_and_judges_damage():
+    g = heroes("jeffery", None, None, None)
+    asked = []
+
+    def answer(req):
+        asked.append(req.kind)
+        return True if req.kind == "confirm" else req.default()
+
+    drive(g.take_turn(0), answer)
+    assert "play" not in asked  # no play phase...
+    assert len(g.players[0].hand) == 2  # ...but he drew as usual
+    assert [e["phase"] for e in g.log if e["type"] == "phase_skipped"] == ["play"]
+    assert g.players[0].tokens == {"playing_dead": 1}
+    g.current = 1
+    stack_top(g, lambda c: c.is_red)
+    drive(g.damage(1, 0, 1), pass_all)
+    assert g.players[0].hp == 4  # red: prevented
+    stack_top(g, lambda c: c.is_black)
+    drive(g.damage(1, 0, 1), pass_all)
+    assert g.players[0].hp == 3
 
 
 # ================================================================= content, test room, whole games

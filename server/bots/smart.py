@@ -83,7 +83,7 @@ HELPFUL_TRICKS = {"ex_nihilo", "peach_garden", "harvest"}
 HARMFUL_SKILLS = {"false_letter", "call_to_arms", "tariffs", "baby_oil", "safety"}
 FRIENDLY_SKILLS = {"open_hand", "wedding_vow", "healing_herbs"}
 # Judgments where a hit is good for the judged player (others: a hit is bad for them).
-GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge", "playing_dead"}
+GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge", "playing_dead", "supply_chain"}
 # The rule behind each judgment, so the bot can tell what a replacement card would do.
 JUDGE_RULES = {
     "indulgence": lambda c: c["suit"] != "heart",
@@ -95,6 +95,7 @@ JUDGE_RULES = {
     "blood_for_blood": lambda c: c["suit"] != "heart",
     "slippery": lambda c: c["suit"] in ("spade", "club"),
     "playing_dead": lambda c: c["suit"] in ("heart", "diamond"),
+    "supply_chain": lambda c: c["suit"] in ("spade", "club"),
 }
 ASK_FOR_LORD = {"shield_wall", "guard_the_throne", "call_to_arms"}  # play a card for the Lord
 
@@ -942,9 +943,8 @@ class SmartBot:
             return r <= ENEMY and (t.hp <= 2 or len(game.players[me].hand) >= 4)
         if req.reason in ("tit_for_tat", "blood_for_blood", "headlong_charge", "baby_oil"):
             return r < FRIEND  # aimed at the other player: not at a friend
-        if req.reason == "fake_death":  # play dead when low and holding no Peach
-            p = game.players[me]
-            return p.hp <= 2 and not any(c.name == "peach" for c in p.hand)
+        if req.reason == "fake_death":  # play dead when low (it only costs the play phase)
+            return game.players[me].hp <= 2
         if req.reason == "spacex":  # launch with Strikes to fire
             return sum(1 for c in game.players[me].hand if c.name == "strike") >= 2
         if req.reason == "reckless_fury":

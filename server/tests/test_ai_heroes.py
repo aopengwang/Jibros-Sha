@@ -478,6 +478,36 @@ def test_shovel_seller_not_on_death():
     assert drawn(g, "shovel_seller") == 0
 
 
+# ---- Supply Chain
+
+
+def test_supply_chain_takes_equipment_others_put_on_with_a_black_judgment():
+    g = jensen()
+    (bow,) = give(g, 2, "crossbow")
+    stack_top(g, lambda c: c.is_black)
+    drive(g.use_card(2, bow, []), pass_all)
+    assert bow in hand_ids(g, 0) and g.players[2].equips == []
+    assert any(e["type"] == "judge_result" and e["reason"] == "supply_chain" and e["hit"] for e in g.log)
+    assert drawn(g, "shovel_seller") == 0  # (it wasn't his equipment that moved)
+    assert_cards_conserved(g)
+
+
+def test_supply_chain_red_judgment_leaves_it_on():
+    g = jensen()
+    (horse,) = give(g, 1, "plus_horse")
+    stack_top(g, lambda c: c.is_red)
+    drive(g.use_card(1, horse, []), pass_all)
+    assert [c.id for c in g.players[1].equips] == [horse] and g.players[0].hand == []
+
+
+def test_supply_chain_not_on_his_own_equipment():
+    g = jensen()
+    (bow,) = give(g, 0, "crossbow")
+    drive(g.use_card(0, bow, []), pass_all)
+    assert [c.id for c in g.players[0].equips] == [bow]
+    assert not any(e["type"] == "judge" for e in g.log)
+
+
 # ---- bots
 
 

@@ -1272,12 +1272,11 @@ class LiveByTheSword(_Conversion):
 class SpaceX(Skill):
     """Once per turn, at the start of your play phase, you may discard all your equipment (at
     least 2 cards) to Launch: draw that many cards, and for the rest of this play phase your
-    Strike limit is raised by the number of cards you discarded (2 to 4) and your Strikes deal +1
-    damage."""
+    Strike limit is raised by the number of cards you discarded (2 to 4)."""
 
     name = "spacex"
     per_turn = 1
-    events = (Event.PHASE_START, Event.PHASE_END, Event.DAMAGE_CAUSED)
+    events = (Event.PHASE_START, Event.PHASE_END)
 
     def can_trigger(self, game, owner, event, data):
         launched = owner.turn_usage.get("_launch") == 1
@@ -1285,12 +1284,9 @@ class SpaceX(Skill):
             return _my_phase(game, owner, event, data, Phase.PLAY) and game.skill_ready(owner, self) and len(owner.equips) >= 2
         if event == Event.PHASE_END:
             return data == Phase.PLAY and game.current == owner.seat and launched
-        return launched and data.source == owner.seat and data.card is not None and data.card.name == "strike"
+        return False
 
     def on_trigger(self, game, owner, event, data) -> Gen:
-        if event == Event.DAMAGE_CAUSED:
-            data.amount += 1
-            return
         if event == Event.PHASE_END:  # touchdown: the play phase is over
             owner.turn_usage["_launch"] = 2
             game.set_token(owner.seat, "launch", 0)
@@ -1538,8 +1534,9 @@ _SKIP_TURN = (Phase.JUDGE, Phase.DRAW, Phase.PLAY, Phase.DISCARD)
 class TheIsland(ActiveSkill):
     """Once per turn, in your play phase: invite another player to the island (they get an
     Island marker). You can't send the same player twice in a row. At the start of their next
-    turn they choose: recover 1 HP but skip that turn, or stay away: until the start of their
-    following turn, their distance to everyone and everyone's distance to them is +99."""
+    turn they choose: recover 1 HP but skip that turn (and you recover 1 HP too), or stay away:
+    until the start of their following turn, their distance to everyone and everyone's distance
+    to them is +99."""
 
     name = "the_island"
     min_targets = max_targets = 1
@@ -1551,13 +1548,14 @@ class TheIsland(ActiveSkill):
     def activate(self, game, owner, cards, targets) -> Gen:
         (t,) = targets
         owner.marks["_island_last"] = t
+        game.players[t].marks["_island_by"] = owner.seat  # (who sent them: they heal too)
         game.set_token(t, "island", 1)
         yield from ()
 
 
 class OnTheIsland(Skill):
-    """Island marker. At the start of your turn, choose: recover 1 HP but skip this turn, or
-    stay away: until the start of your next turn, your distance to everyone and everyone's
+    """Island marker. At the start of your turn, choose: recover 1 HP but skip this turn (the
+    player who sent you recovers 1 HP too), or stay away: until the start of your next turn, your distance to everyone and everyone's
     distance to you is +99."""
 
     name = "island"
@@ -1570,9 +1568,12 @@ class OnTheIsland(Skill):
         game.set_token(owner.seat, "island", 0)
         pick = yield from game.ask(ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=["island_away", "island_rest"]))
         game._log("chose", seat=owner.seat, choice=pick, reason=self.name)
+        host = owner.marks.pop("_island_by", None)
         if pick == "island_rest":
             yield from game.recover(owner.seat, 1, source=owner.seat)
             owner.skip_phases.update(_SKIP_TURN)
+            if host is not None and game.players[host].alive:
+                yield from game.recover(host, 1, source=host)  # the host rests easy too
         else:
             game.set_token(owner.seat, "island_away", 1)
 
@@ -1599,8 +1600,9 @@ class AwayOnTheIsland(Skill):
 
 
 class FakeDeath(Skill):
-    """At the start of your turn, you may fake your death: skip this turn. Until the start of
-    your next turn, whenever you would take damage, judge: if it's red, prevent that damage."""
+    """At the start of your turn, you may fake your death: skip your play phase this turn (you can't
+    play cards, but you still draw as usual). Until the start of your next turn, whenever you
+    would take damage, judge: if it's red, prevent that damage."""
 
     name = "fake_death"
     events = (Event.TURN_START,)
@@ -1613,7 +1615,7 @@ class FakeDeath(Skill):
         if not (yield from _ask_yes(game, owner, self)):
             return
         _announce(game, owner, self)
-        owner.skip_phases.update(_SKIP_TURN)
+        owner.skip_phases.add(Phase.PLAY)  # no cards played; the draw phase still happens
         game.set_token(owner.seat, "playing_dead", 1)
 
 
@@ -1697,6 +1699,29 @@ class ShovelSeller(Skill):
         yield from game.draw(owner.seat, len(self.lost(owner, moved)), reason=self.name)
 
 
+class SupplyChain(Skill):
+    """Locked. Whenever another player puts a card into their equipment area, judge: if it's
+    black, you take that equipment card into your hand."""
+
+    name = "supply_chain"
+    locked = True
+    events = (Event.CARDS_MOVED,)
+
+    def can_trigger(self, game, owner, event, moved):
+        return (
+            owner.alive and moved.to == Zone.EQUIP and moved.reason == "equip"
+            and moved.owner is not None and moved.owner != owner.seat
+        )
+
+    def on_trigger(self, game, owner, event, moved) -> Gen:
+        for cid in moved.card_ids:
+            if not owner.alive:
+                return
+            j = yield from game.judge(owner.seat, self.name, lambda c: c.is_black)
+            if j.hit and game.location[cid] == (Zone.EQUIP, moved.owner):
+                yield from _take(game, owner.seat, moved.owner, cid, self.name)
+
+
 # ================================================================= roster
 
 
@@ -1742,7 +1767,7 @@ HEROES: list[Hero] = [
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
     Hero("sam_altman", "Sam Altman", Q, 3, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
     Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenReset()), custom=True),
-    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller()), custom=True),
+    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller(), SupplyChain()), custom=True),
     Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),
 ]
 
