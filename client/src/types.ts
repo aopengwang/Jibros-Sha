@@ -148,6 +148,10 @@ export interface PlayReq extends Base {
   options: PlayOption[];
   conversions: ConvertOption[];
   skills: SkillOption[];
+  /** Set when a skill offers a play outside your play phase (Safety); null in your own. */
+  reason?: string | null;
+  about?: number | null;
+  context?: Record<string, unknown>;
 }
 
 export interface RespondReq extends Base {

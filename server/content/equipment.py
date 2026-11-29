@@ -143,7 +143,8 @@ class _StoneAxeSkill(Skill):
 
     @staticmethod
     def payable(game, owner) -> list[int]:
-        return [c.id for c in [*owner.hand, *owner.equips] if c.name != "stone_axe"]
+        hand = [c.id for c in owner.hand if c.name != "stone_axe"]
+        return hand + [c.id for c in owner.equips if game.equip_name(c) != "stone_axe"]
 
     def can_trigger(self, game, owner, event, data):
         use, target = data

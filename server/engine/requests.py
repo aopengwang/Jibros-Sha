@@ -116,6 +116,11 @@ class PlayRequest(Request):
     options: dict[int, PlayOption]
     conversions: list[ConvertOption] = field(default_factory=list)
     skills: list[SkillOption] = field(default_factory=list)
+    # Set when a skill offers a play outside your play phase (Safety: use your own copy of
+    # the card someone just used); answering None then just passes.
+    reason: str | None = None
+    about: int | None = None
+    context: dict[str, Any] = field(default_factory=dict)
 
     def conversion(self, skill: str | None, as_name: str | None = None) -> ConvertOption | None:
         return next((c for c in self.conversions if c.skill == skill and as_name in (None, c.as_name)), None)

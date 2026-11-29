@@ -40,6 +40,11 @@ export async function step(page: Page, labels: Labels, { holdPlay = false } = {}
     await endPhase.click();
     return;
   }
+  const passPlay = page.locator(".action-bar.active .pass-play"); // a skill's offer to play (Safety): decline
+  if (await passPlay.isVisible().catch(() => false)) {
+    await passPlay.click();
+    return;
+  }
   for (const name of labels.pass) {
     const b = page.getByRole("button", { name, exact: true });
     if (await b.isVisible().catch(() => false)) {

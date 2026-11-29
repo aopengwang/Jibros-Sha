@@ -96,6 +96,21 @@ button.off:focus-visible {
   opacity: 0.8;
 }
 
+/* health under the hero's name: one jade bead per HP */
+.hp {
+  display: flex;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.bead {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--ik-jade-light), var(--ik-jade) 58%, var(--ik-jade-deep));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
 .warn {
   color: var(--ik-vermilion-bright);
 }

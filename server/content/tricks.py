@@ -360,7 +360,11 @@ class DelayedTrick(CardDef):
         shown = dataclasses.replace(card, name=self.name)  # a converted card acts as this trick
         yield from game.move_cards([card.id], Zone.PROCESSING, reason="resolve_delayed")
         game._log("delayed", seat=owner.seat, card=shown.to_dict())
-        if (yield from game.nullified(shown, None, owner.seat)):
+        sure = next((s for s in game.skills_of(owner) if s.unjudged(game, owner, self.name)), None)
+        if sure is not None:  # (Honeypot: no Nullify, no judgment, it just hits)
+            game._log("skill", seat=owner.seat, skill=sure.name)
+            yield from self.on_hit(game, owner, card)
+        elif (yield from game.nullified(shown, None, owner.seat)):
             yield from self.on_miss(game, owner, card)
         else:
             j = yield from game.judge(owner.seat, self.name, self.hits)

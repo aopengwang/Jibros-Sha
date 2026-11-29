@@ -13,6 +13,7 @@ from engine import (
     Convert,
     DiscardRequest,
     EquipDef,
+    EquipSlot,
     Game,
     Play,
     Player,
@@ -38,7 +39,7 @@ PLAY_ORDER = [
     "indulgence", "supply_shortage", "borrowed_sword", "duel", "fire_attack", "iron_chain",
     "barbarians", "arrows", "wine", "strike", "lightning",
 ]
-DECLINE = {"frost_blade"}  # optional effects the bot never uses (it prefers dealing damage)
+DECLINE = {"frost_blade", "fake_death"}  # optional effects the bot never uses (it prefers dealing damage)
 GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge"}  # a hit is good for the judged player
 PICK_ORDER = ["peach", "nullify", "ex_nihilo", "dodge", "snatch", "duel", "strike"]
 ASK_FOR_LORD = {"shield_wall", "guard_the_throne", "call_to_arms"}  # the Lord asks others to play a card for them
@@ -53,6 +54,8 @@ class SimpleBot:
     def __call__(self, game: Game, req: Request) -> Any:
         me = game.players[req.seat]
         if isinstance(req, PlayRequest):
+            if req.reason == "safety":  # cancel an enemy's card with our own copy
+                return self._play(game, me, req) if self._enemies(game, me, [req.about]) else None
             return self._play(game, me, req)
         if isinstance(req, RespondRequest):
             return self._respond(game, me, req)
@@ -112,6 +115,9 @@ class SimpleBot:
         for opt in req.skills:
             if opt.skill in SKIP_SKILLS or (opt.skill == "bitter_gambit" and me.hp < 3):
                 continue
+            if opt.skill == "leather_jacket" and game.equip_in(me, EquipSlot.ARMOR) is not None:
+                continue  # one armor is enough: don't keep swapping
+
             cands = list(opt.candidates)
             harmful = getattr(game.find_skill(me, opt.skill), "harmful", True)
             pool = self._enemies(game, me, cands) if harmful else [c for c in cands if self._is_friend(game, me, c)]

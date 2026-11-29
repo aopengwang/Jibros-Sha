@@ -172,6 +172,9 @@ class Game:
         # A physical card placed in a judgment area *as* a delayed trick (e.g. a Diamond used
         # as Indulgence) acts as that trick while it stays there: card id -> trick name.
         self.judge_as: dict[int, str] = {}
+        # Likewise a physical card put into an equipment area *as* a piece of equipment (e.g.
+        # a black hand card worn as Eight Trigrams): card id -> equipment name, while it stays.
+        self.equip_as: dict[int, str] = {}
         # Cards a skill is looking at on top of the draw pile: draws pass over them.
         self.held: set[int] = set()
         self.draft = draft
@@ -291,15 +294,45 @@ class Game:
 
     # equipment
 
+    def equip_name(self, card: Card) -> str:
+        """What an equipped card is: the equipment it was put in as, or its own name."""
+        return self.equip_as.get(card.id, card.name)
+
+    def equip_def(self, card: Card) -> EquipDef:
+        return self.ruleset.card_defs[self.equip_name(card)]  # type: ignore[return-value]
+
+    def equip_view(self, card: Card) -> dict[str, Any]:
+        """How an equipped card shows: as the equipment it acts as (its real name in `real`)."""
+        d = card.to_dict()
+        if card.id in self.equip_as:
+            d["name"], d["real"] = self.equip_as[card.id], card.name
+        return d
+
     def equip_defs(self, p: Player) -> list[tuple[Card, EquipDef]]:
-        return [(c, self.card_def(c)) for c in p.equips]  # type: ignore[misc]
+        return [(c, self.equip_def(c)) for c in p.equips]
 
     def equip_in(self, p: Player, slot: EquipSlot) -> Card | None:
         return next((c for c, d in self.equip_defs(p) if d.slot == slot), None)
 
     def weapon_def(self, p: Player) -> EquipDef | None:
         w = self.equip_in(p, EquipSlot.WEAPON)
-        return self.card_def(w) if w is not None else None  # type: ignore[return-value]
+        return self.equip_def(w) if w is not None else None
+
+    def put_equip(self, seat: int, card_id: int, as_name: str | None = None) -> Gen:
+        """Put a card into `seat`'s equipment area, replacing whatever is in that slot. With
+        `as_name` the card goes in as that equipment (it acts as it while it stays there)."""
+        p, card = self.players[seat], self.cards[card_id]
+        d: EquipDef = self.ruleset.card_defs[as_name or card.name]  # type: ignore[assignment]
+        was = self.location[card_id]
+        old = self.equip_in(p, d.slot)
+        if old is not None:
+            yield from self.discard(seat, [old.id], reason="replace_equip")
+        if not p.alive or self.location[card_id] != was:
+            return
+        if as_name is not None and as_name != card.name:
+            self.equip_as[card_id] = as_name
+        self._log("equip", seat=seat, card=self.equip_view(card), slot=str(d.slot))
+        yield from self.move_cards([card_id], Zone.EQUIP, seat, reason="equip")
 
     def armor_active(self, seat: int, use: CardUse | None = None) -> bool:
         """Does `seat`'s armor work against `use` (None = not caused by a card use)?"""
@@ -401,9 +434,12 @@ class Game:
     def extra_targets(self, p: Player, card_name: str, whole_hand: bool) -> int:
         return sum(d.extra_targets(self, p, card_name, whole_hand) for _, d in self.equip_defs(p))
 
-    def _target_spec(self, p: Player, d: CardDef, whole_hand: bool) -> tuple[int, int | None, tuple[int, ...]] | None:
-        """(max targets, min targets or None, candidates) for using `d`, or None if impossible."""
-        if not d.can_use(self, p):
+    def _target_spec(
+        self, p: Player, d: CardDef, whole_hand: bool, free: bool = False
+    ) -> tuple[int, int | None, tuple[int, ...]] | None:
+        """(max targets, min targets or None, candidates) for using `d`, or None if impossible.
+        `free`: a Strike used outside the per-turn limit (its limit is its only use rule)."""
+        if not (free and d.name == "strike") and not d.can_use(self, p):
             return None
         if not d.target_count:
             return 0, None, ()
@@ -417,10 +453,13 @@ class Game:
             return min(d.target_count, len(cands)), d.min_targets, cands
         return d.target_count, None, cands
 
-    def play_options(self, p: Player) -> dict[int, PlayOption]:
+    def play_options(self, p: Player, only: Callable[[Card], bool] | None = None, free: bool = False) -> dict[int, PlayOption]:
+        """Hand cards `p` could use now (just those matching `only`; `free`: see _target_spec)."""
         opts: dict[int, PlayOption] = {}
         for c in p.hand:
-            spec = self._target_spec(p, self.card_def(c), whole_hand=len(p.hand) == 1)
+            if only is not None and not only(c):
+                continue
+            spec = self._target_spec(p, self.card_def(c), whole_hand=len(p.hand) == 1, free=free)
             if spec is not None:
                 opts[c.id] = PlayOption(c.id, spec[0], spec[2], min_targets=spec[1])
         return opts
@@ -544,18 +583,23 @@ class Game:
             self.held.discard(card_id)
         if frm == Zone.JUDGE and to != Zone.JUDGE:
             self.judge_as.pop(card_id, None)  # out of the judgment area: an ordinary card again
+        if frm == Zone.EQUIP and (to, owner) != (frm, frm_owner):
+            self.equip_as.pop(card_id, None)  # out of the equipment area: likewise
 
     def move_cards(self, card_ids: Iterable[int], to: Zone, owner: int | None = None, reason: str = "") -> Gen:
         ids = list(card_ids)
         if not ids:
             return
         sources = [self.location[cid] for cid in ids]
+        # what each equipped card was *as* equipment (a card worn as another piece of armor
+        # leaves as that armor: its leaving effect is that armor's, not its own card's)
+        worn = [self.equip_name(self.cards[cid]) for cid in ids]
         for cid in ids:
             self._raw_move(cid, to, owner)
         yield from self.trigger(Event.CARDS_MOVED, CardsMoved(ids, to, owner, reason, sources))
-        for cid, (zone, seat) in zip(ids, sources):
+        for cid, (zone, seat), name in zip(ids, sources, worn):
             if zone == Zone.EQUIP and (to, owner) != (zone, seat):
-                d = self.card_def(self.cards[cid])
+                d = self.ruleset.card_defs[name]
                 if isinstance(d, EquipDef):
                     yield from d.on_unequip(self, self.players[seat], cid)  # type: ignore[index]
 

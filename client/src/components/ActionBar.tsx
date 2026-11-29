@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { cardInfo, cardText, cardTitle, reasonTitle, sealChar, skillTitle } from "../content";
 import { play } from "../sound";
-import { joinList, serverText, t, tMaybe } from "../i18n";
+import { serverText, t, tMaybe } from "../i18n";
 import { answer } from "../net";
 import { EMPTY, buildAnswer, chooseSkill, complete, hint, type Selection } from "../selection";
 import type { ActiveRequest, Card, GameRequest, GameView, RespondReq } from "../types";
@@ -12,6 +12,9 @@ import s from "./ActionBar.module.css";
 import { KEY } from "./shortcuts";
 
 type NameFn = (seat: number | null | undefined) => string;
+
+/** A choice's label: its own text, or a card's name (Leather Jacket picks an armor). */
+export const optionLabel = (c: string): string => tMaybe(`opt.${c}`) ?? (cardInfo(c) ? cardTitle(c) : c);
 
 export function respondText(r: RespondReq, name: NameFn, you: number): string {
   const by = name(r.about);
@@ -49,9 +52,15 @@ export function respondText(r: RespondReq, name: NameFn, you: number): string {
   return t("resp.generic", { card: cardTitle(r.card_name), reason: reasonTitle(r.reason) });
 }
 
-function title(r: GameRequest, name: NameFn, you: number): string {
+export function actionTitle(r: GameRequest, name: NameFn, you: number): string {
   switch (r.kind) {
     case "play":
+      if (r.reason) {
+        // a play offered by a skill outside your play phase (Safety: answer their card with yours)
+        const ctx = r.context as { card?: Card };
+        const params = { name: name(r.about), card: ctx.card ? cardText(ctx.card) : "", own: ctx.card ? cardTitle(ctx.card.name) : "" };
+        return tMaybe(`playFor.${r.reason}`, params) ?? t("act.useConfirm", { reason: reasonTitle(r.reason) });
+      }
       return t("act.playPhase");
     case "respond":
       return respondText(r, name, you);
@@ -87,9 +96,12 @@ function title(r: GameRequest, name: NameFn, you: number): string {
           : t("act.choosePlayer", { reason: reasonTitle(r.reason) }))
       );
     case "choose_option":
-      return r.about != null
-        ? t("act.chooseOptionFrom", { reason: reasonTitle(r.reason), name: name(r.about) })
-        : t("act.chooseOption", { reason: reasonTitle(r.reason) });
+      return (
+        tMaybe(`option.${r.reason}`) ??
+        (r.about != null
+          ? t("act.chooseOptionFrom", { reason: reasonTitle(r.reason), name: name(r.about) })
+          : t("act.chooseOption", { reason: reasonTitle(r.reason) }))
+      );
     case "choose_hero":
       return t("act.chooseHero");
     case "arrange":
@@ -100,18 +112,13 @@ function title(r: GameRequest, name: NameFn, you: number): string {
 /** The judgment a skill is about to change (Omen re-judges, Bend Fate replaces the card). */
 function judgmentHint(r: GameRequest, name: NameFn): string | null {
   if ((r.kind !== "confirm" && r.kind !== "choose_card") || !r.context || !("judge_reason" in r.context)) return null;
-  const ctx = r.context as { judge_reason: string; card: Card; would_hit: boolean; seat?: number; hit_suits?: string[] };
+  const ctx = r.context as { judge_reason: string; card: Card; would_hit: boolean; seat?: number };
   const params = {
     reason: reasonTitle(ctx.judge_reason),
     name: name(ctx.seat ?? r.about),
     card: cardText(ctx.card),
     result: t(ctx.would_hit ? "act.hit" : "act.miss"),
   };
-  if (ctx.hit_suits) {
-    // Alignment changes only the suit: say which suits would make the judgment take effect
-    const suits = ctx.hit_suits.map((su) => tMaybe(`opt.${su}`) ?? su);
-    return t("act.alignment", { ...params, suits: suits.length ? joinList(suits) : t("act.none") });
-  }
   return t(r.kind === "confirm" ? "act.omen" : "act.bendFate", params);
 }
 
@@ -171,10 +178,10 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
       : "";
 
   return (
-    <div className={`${s.bar} ${s.active} action-bar active`} role="group" aria-label={title(r, name, view.you)}>
+    <div className={`${s.bar} ${s.active} action-bar active`} role="group" aria-label={actionTitle(r, name, view.you)}>
       <TimerRing deadline={request.deadline} total={request.total} />
       <div className={s.text}>
-        <div className={`${s.title} action-title`}>{title(r, name, view.you)}</div>
+        <div className={`${s.title} action-title`}>{actionTitle(r, name, view.you)}</div>
         {r.error && <div className={s.error}>{serverText(r.error)}</div>}
         {judgment && <div className={s.hint}>{judgment}</div>}
         {hintText && <div className={s.hint}>{hintText}</div>}
@@ -211,9 +218,15 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
                 </Button>
               </>
             )}
-            <Button variant="ghost" className="end-phase" onClick={() => answer(null)} shortcut={KEY.end}>
-              {t("act.endPhase")}
-            </Button>
+            {r.reason ? (
+              <Button variant="ghost" className="pass-play" onClick={() => answer(null)} shortcut={KEY.end}>
+                {t("act.pass")}
+              </Button>
+            ) : (
+              <Button variant="ghost" className="end-phase" onClick={() => answer(null)} shortcut={KEY.end}>
+                {t("act.endPhase")}
+              </Button>
+            )}
           </>
         )}
 
@@ -262,7 +275,7 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
         {r.kind === "choose_option" &&
           r.choices.map((c, i) => (
             <Button key={c} variant={i === 0 ? "primary" : "secondary"} onClick={() => answer(c)} shortcut={i === 0 ? KEY.main : undefined}>
-              {tMaybe(`opt.${c}`) ?? c}
+              {optionLabel(c)}
             </Button>
           ))}
 

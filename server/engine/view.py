@@ -40,7 +40,7 @@ def view_for(game: Game, seat: int) -> dict[str, Any]:
                 "alive": p.alive,
                 "chained": p.chained,
                 "hand_count": len(p.hand),
-                "equips": [c.to_dict() for c in p.equips],
+                "equips": [game.equip_view(c) for c in p.equips],  # as what they're worn as
                 "judge": [game.judge_view(c) for c in p.judge],
                 "role": str(p.role) if role_visible(game, seat, p) else None,
             }

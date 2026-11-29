@@ -42,7 +42,9 @@ from engine import (
     Request,
     RespondRequest,
     Role,
+    Zone,
 )
+from content.heroes import jacket_armors
 from engine.view import log_for, role_visible
 
 # ---------------------------------------------------------------- tuning tables
@@ -78,10 +80,10 @@ HARMFUL_TRICKS = {
     "fire_attack", "supply_shortage",
 }
 HELPFUL_TRICKS = {"ex_nihilo", "peach_garden", "harvest"}
-HARMFUL_SKILLS = {"false_letter", "call_to_arms", "tariffs", "baby_oil", "benchmark"}
-FRIENDLY_SKILLS = {"open_hand", "wedding_vow", "healing_herbs", "guardrails"}
+HARMFUL_SKILLS = {"false_letter", "call_to_arms", "tariffs", "baby_oil", "benchmark", "safety"}
+FRIENDLY_SKILLS = {"open_hand", "wedding_vow", "healing_herbs"}
 # Judgments where a hit is good for the judged player (others: a hit is bad for them).
-GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge"}
+GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge", "playing_dead"}
 # The rule behind each judgment, so the bot can tell what a replacement card would do.
 JUDGE_RULES = {
     "indulgence": lambda c: c["suit"] != "heart",
@@ -92,6 +94,7 @@ JUDGE_RULES = {
     "rippling_steps": lambda c: c["suit"] in ("spade", "club"),
     "blood_for_blood": lambda c: c["suit"] != "heart",
     "slippery": lambda c: c["suit"] in ("spade", "club"),
+    "playing_dead": lambda c: c["suit"] in ("heart", "diamond"),
 }
 ASK_FOR_LORD = {"shield_wall", "guard_the_throne", "call_to_arms"}  # play a card for the Lord
 
@@ -106,6 +109,7 @@ class SmartBot:
         self.cursor = 0
         self.dying: int | None = None
         self.game_id: int | None = None
+        self._swapped: tuple[int, int] | None = None  # (game, turn) we last changed armor in
 
     # ================================================================ entry
 
@@ -113,6 +117,8 @@ class SmartBot:
         self._observe(game, req.seat)
         me = req.seat
         if isinstance(req, PlayRequest):
+            if req.reason == "safety":
+                return self._safety(game, me, req)
             return self._play(game, me, req)
         if isinstance(req, RespondRequest):
             return self._respond(game, me, req)
@@ -325,12 +331,14 @@ class SmartBot:
         card = game.cards[cid]
         d = game.card_def(card)
         p = game.players[me]
+        if game.location[cid] == (Zone.EQUIP, me):  # worn: worth what it's worn as
+            return EQUIP_VALUE.get(game.equip_name(card), 3) + 1
         if isinstance(d, EquipDef):
             cur = game.equip_in(p, d.slot)
             if cur is not None and cur.id == cid:
                 return EQUIP_VALUE.get(card.name, 3) + 1  # equipped
             mine = EQUIP_VALUE.get(card.name, 3)
-            return mine if cur is None or EQUIP_VALUE.get(cur.name, 3) < mine else 1
+            return mine if cur is None or EQUIP_VALUE.get(game.equip_name(cur), 3) < mine else 1
         v = CARD_VALUE.get(card.name, 3)
         hand = [game.cards[i] for i in (hand_ids if hand_ids is not None else [c.id for c in p.hand])]
         same = [c for c in hand if c.name == card.name]
@@ -368,10 +376,7 @@ class SmartBot:
             d = game.card_def(game.cards[opt.card_id])
             if isinstance(d, EquipDef):
                 cur = game.equip_in(p, d.slot)
-                if cur is None or EQUIP_VALUE.get(cur.name, 3) < EQUIP_VALUE.get(name, 3):
-                    keynote = req.active("keynote")  # the same equip, plus a card
-                    if keynote is not None and opt.card_id in keynote.cards:
-                        return Play(skill="keynote", cards=(opt.card_id,), targets=(me,))
+                if cur is None or EQUIP_VALUE.get(game.equip_name(cur), 3) < EQUIP_VALUE.get(name, 3):
                     return Play(opt.card_id)
 
         # 3. Free cards.
@@ -458,12 +463,12 @@ class SmartBot:
         if any(c.nature != "normal" or c.name == "fire_attack" for c in p.hand):
             return True
         w = game.equip_in(p, EquipSlot.WEAPON)
-        return w is not None and w.name == "vermilion_fan" and any(c.name == "strike" for c in p.hand)
+        return w is not None and game.equip_name(w) == "vermilion_fan" and any(c.name == "strike" for c in p.hand)
 
     @staticmethod
     def _burns(game: Game, seat: int) -> bool:
         armor = game.equip_in(game.players[seat], EquipSlot.ARMOR)
-        return armor is not None and armor.name == "rattan_armor"
+        return armor is not None and game.equip_name(armor) == "rattan_armor"
 
     def _blocked(self, game: Game, me: int, cid: int, seat: int) -> bool:
         """Would `seat`'s armor stop this Strike card?"""
@@ -471,9 +476,10 @@ class SmartBot:
         armor = game.equip_in(game.players[seat], EquipSlot.ARMOR)
         if armor is None or not game.armor_against(seat, me, card):
             return False
-        if armor.name == "benevolent_shield":
+        worn = game.equip_name(armor)  # (a card worn as armor by Leather Jacket is that armor)
+        if worn == "benevolent_shield":
             return card.is_black
-        if armor.name == "rattan_armor":
+        if worn == "rattan_armor":
             return card.nature == "normal"
         return False
 
@@ -501,7 +507,7 @@ class SmartBot:
             t = game.players[s]
             armor = game.equip_in(t, EquipSlot.ARMOR)
             penalty = 0.0
-            if armor is not None and armor.name == "eight_trigrams" and game.weapon_def(game.players[me]) is None:
+            if armor is not None and game.equip_name(armor) == "eight_trigrams" and game.weapon_def(game.players[me]) is None:
                 penalty = 0.4
             return -self.rel(game, me, s) * 2 + (3 - min(t.hp, 3)) * 0.6 - penalty + self._focus(game, me, s)
 
@@ -523,7 +529,7 @@ class SmartBot:
 
     def _dismantle_target(self, game: Game, me: int, cands) -> int | None:
         for s in cands:  # a friend stuck with Indulgence / Lightning: clear it
-            if self.rel(game, me, s) >= FRIEND and any(c.name in ("indulgence", "lightning") for c in game.players[s].judge):
+            if self.rel(game, me, s) >= FRIEND and any(game.judge_name(c) in ("indulgence", "lightning") for c in game.players[s].judge):
                 return s
         return self._steal_target(game, me, cands)
 
@@ -624,28 +630,68 @@ class SmartBot:
         if s == "burn_rate":  # only with HP to spare, or a Peach to buy it back
             peaches = any(c.name == "peach" for c in p.hand)
             return Play(skill=s) if p.hp >= 3 or (p.hp == 2 and peaches) else None
-        if s == "keynote":
-            return self._keynote(game, me, opt)
+        if s == "the_island":  # strand the enemy holding the most cards
+            es = self._enemies(game, me, opt.candidates)
+            return Play(skill=s, targets=(max(es, key=lambda t: self._hand_count(game, t)),)) if es else None
+        if s == "leather_jacket":
+            return self._jacket(game, me, opt)
         if s == "benchmark":  # challenge an enemy when we hold a big card we can spare
             es = self._enemies(game, me, opt.candidates)
             big = any(c.rank >= 10 and self._value(game, me, c.id) <= 6 for c in p.hand)
             return Play(skill=s, targets=(weakest(es),)) if es and big else None
         return None
 
-    def _keynote(self, game: Game, me: int, opt) -> Play | None:
-        """Equip a friend's empty slot, or push junk onto an enemy's better gear."""
-        for cid in self._lowest(game, me, opt.cards, len(opt.cards)):
-            card = game.cards[cid]
-            slot = game.card_def(card).slot
-            worth = EQUIP_VALUE.get(card.name, 3)
-            for t in sorted(opt.candidates, key=lambda s: -self.rel(game, me, s)):
-                cur = game.equip_in(game.players[t], slot)
-                r = self.rel(game, me, t)
-                helps = r >= FRIEND and (cur is None or EQUIP_VALUE.get(cur.name, 3) < worth)
-                hurts = r <= ENEMY and cur is not None and EQUIP_VALUE.get(cur.name, 3) > worth + 1
-                if helps or hurts:
-                    return Play(skill="keynote", cards=(cid,), targets=(t,))
+    def _safety(self, game: Game, me: int, req: PlayRequest) -> Play | None:
+        """Safety: cancel an enemy's card and use our own copy instead, aimed our way."""
+        if not self._enemies(game, me, [req.about]):
+            return None  # a friend's (or a stranger's) play: leave it alone
+        play = self._play(game, me, req)  # our usual judgement, over just these cards
+        if play is not None and play.card_id is not None:
+            return play
+        # No use we'd pick on our own turn, but taking theirs away is still worth a copy we
+        # can spend harmlessly: one needing no targets, or aimed at an enemy.
+        for opt in req.options.values():
+            if self._value(game, me, opt.card_id) > 6:
+                continue  # (not a Peach or a Nullify-class card for that)
+            if opt.target_count == 0:
+                return Play(opt.card_id)
+            es = self._enemies(game, me, list(opt.candidates))
+            if es and (opt.min_targets is None or opt.min_targets <= 1):
+                n = 1 if opt.min_targets is not None else opt.target_count
+                if len(es) >= n:
+                    return Play(opt.card_id, tuple(es[:n]))
         return None
+
+    def _armor_worth(self, game: Game, me: int, name: str) -> float:
+        """How good wearing `name` is for us right now (Leather Jacket's choice)."""
+        p = game.players[me]
+        worth = float(EQUIP_VALUE.get(name, 3))
+        if name == "rattan_armor" and (p.chained or p.hp <= 1):
+            worth -= 3  # fire would hurt (and spread along a chain)
+        return worth
+
+    def _jacket_pick(self, game: Game, me: int, choices) -> str:
+        # stable order on ties, so the same table always gets the same armor
+        return max(choices, key=lambda n: (self._armor_worth(game, me, n), -list(choices).index(n)))
+
+    def _jacket(self, game: Game, me: int, opt) -> Play | None:
+        """Wear a cheap black card as armor. With armor on already, only for a clearly better
+        one, and at most once a turn: no swapping back and forth."""
+        cheap = self._lowest(game, me, opt.cards, 1)
+        if not cheap:
+            return None
+        cost = self._value(game, me, cheap[0])
+        best = self._jacket_pick(game, me, jacket_armors(game))
+        cur = game.equip_in(game.players[me], EquipSlot.ARMOR)
+        if cur is None:
+            return Play(skill="leather_jacket", cards=(cheap[0],)) if cost <= 5 else None
+        turn = (id(game), game.turn_number)
+        if self._swapped == turn or cost > 3:
+            return None
+        if self._armor_worth(game, me, best) < self._armor_worth(game, me, game.equip_name(cur)) + 1:
+            return None
+        self._swapped = turn
+        return Play(skill="leather_jacket", cards=(cheap[0],))
 
     def _weigh(self, game: Game, me: int, req: PlayRequest) -> Play | None:
         """Swap junk for fresh cards at the end of the play phase."""
@@ -780,22 +826,6 @@ class SmartBot:
             return [max(req.options, key=lambda i: (game.cards[i].rank - self._value(game, me, i), -i))]
         return self._lowest(game, me, req.options, req.count)
 
-    def _alignment(self, game: Game, me: int, req: ChooseCardRequest) -> int | None:
-        """Change a judgment's suit when that turns the outcome our way."""
-        ctx = req.context
-        r = self.rel(game, me, ctx["seat"])
-        if -FRIEND < r < FRIEND:
-            return None
-        good_hit = ctx["judge_reason"] in GOOD_JUDGMENTS
-        want_hit = good_hit if r >= FRIEND else not good_hit
-        if ctx["would_hit"] == want_hit:
-            return None
-        fits = [i for i in req.options if (str(game.cards[i].suit) in ctx["hit_suits"]) == want_hit]
-        if not fits:
-            return None
-        best = self._lowest(game, me, fits, 1)[0]
-        return best if self._value(game, me, best) <= 7 else None
-
     def _bend_fate(self, game: Game, me: int, req: ChooseCardRequest) -> int | None:
         """Replace a judgment card when it turns the outcome our way."""
         ctx = req.context
@@ -849,8 +879,6 @@ class SmartBot:
     def _choose_card(self, game: Game, me: int, req: ChooseCardRequest) -> Any:
         if req.reason == "bend_fate":
             return self._bend_fate(game, me, req)
-        if req.reason == "alignment":
-            return self._alignment(game, me, req)
         if req.reason == "funding_round":  # invest only in a friend
             return self._lowest(game, me, req.options, 1)[0] if self.rel(game, me, req.about) >= FRIEND else None
         if req.reason == "fire_attack":
@@ -873,11 +901,11 @@ class SmartBot:
             return HAND if req.hidden_count else self._lowest(game, me, req.options, 1)[0]
         equips = [c for c in target.equips if c.id in req.options]
         if req.reason == "kirin_bow":
-            horses = sorted(equips, key=lambda c: c.name != "plus_horse")
+            horses = sorted(equips, key=lambda c: game.equip_name(c) != "plus_horse")
             return horses[0].id if horses else None
         if equips:
-            best = max(equips, key=lambda c: (EQUIP_VALUE.get(c.name, 3), -c.id))
-            if EQUIP_VALUE.get(best.name, 3) >= 5 or not req.hidden_count:
+            best = max(equips, key=lambda c: (EQUIP_VALUE.get(game.equip_name(c), 3), -c.id))
+            if EQUIP_VALUE.get(game.equip_name(best), 3) >= 5 or not req.hidden_count:
                 return best.id
         if req.hidden_count:
             return HAND
@@ -888,11 +916,6 @@ class SmartBot:
         r = self.rel(game, me, req.about)
         if req.reason == "distillation":
             return self._distill(game, me, req)
-        if req.reason == "guardrails":  # two cheap cards to keep a hurt friend up
-            p = game.players[me]
-            pair = self._lowest(game, me, [c.id for c in (*p.hand, *p.equips)], 2)
-            hurt = game.players[req.about].hp - req.context["amount"] <= 1
-            return r >= FRIEND and sum(self._value(game, me, c) for c in pair) <= (14 if hurt else 8)
         if req.reason == "omen":
             good_hit = req.context["judge_reason"] in GOOD_JUDGMENTS
             good_for_them = req.context["would_hit"] == good_hit
@@ -911,6 +934,9 @@ class SmartBot:
             return r < FRIEND  # aimed at the other player: not at a friend
         if req.reason == "tariffs":  # cash in a Tariff on an enemy (it costs us a card)
             return r <= ENEMY
+        if req.reason == "fake_death":  # play dead when low and holding no Peach
+            p = game.players[me]
+            return p.hp <= 2 and not any(c.name == "peach" for c in p.hand)
         if req.reason == "spacex":  # launch with Strikes to fire
             return sum(1 for c in game.players[me].hand if c.name == "strike") >= 2
         if req.reason == "reckless_fury":
@@ -942,6 +968,11 @@ class SmartBot:
         if req.reason == "blood_for_blood" and "discard_two" in req.choices:
             two = sum(sorted(self._value(game, me, c.id) for c in p.hand)[:2])
             return "discard_two" if p.hp <= 2 or two <= 8 else "take_damage"
+        if req.reason == "island":  # rest only when the HP is worth more than the turn
+            p = game.players[me]
+            return "island_rest" if p.is_wounded and p.hp <= 2 and "island_rest" in req.choices else req.choices[0]
+        if req.reason == "leather_jacket":
+            return self._jacket_pick(game, me, req.choices)
         if req.reason == "false_letter":
             return self.rng.choice(req.choices)  # it can't see the cards: any suit is a guess
         if req.reason == "tariffs":  # throw away two cards only if they're junk

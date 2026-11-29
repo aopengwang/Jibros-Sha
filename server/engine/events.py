@@ -88,6 +88,11 @@ class SkillBase:
         other side must play 2 Strikes each time."""
         return False
 
+    def unjudged(self, game: Game, owner: Player, trick: str) -> bool:
+        """True: the delayed trick `trick` in the owner's judgment area simply takes effect: no
+        judgment, and it can't be Nullified."""
+        return False
+
     def save_bonus(self, game: Game, owner: Player, helper: int) -> int:
         """Extra HP the owner recovers when `helper`'s Peach saves them from dying."""
         return 0

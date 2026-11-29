@@ -6,9 +6,8 @@ text (the docstring, sent to clients as-is; Chinese in content/i18n.py).
 """
 from __future__ import annotations
 
-from dataclasses import replace
-
 from engine import (
+    REFRESH,
     ActiveSkill,
     ArrangeRequest,
     CardType,
@@ -22,6 +21,7 @@ from engine import (
     Hero,
     Kingdom,
     Phase,
+    PlayRequest,
     Skill,
     Suit,
     ViewAs,
@@ -1278,10 +1278,9 @@ class LiveByTheSword(_Conversion):
     equipment = True
 
     def cards(self, game, owner):
-        return [
-            c.id for c in [*owner.hand, *owner.equips]
-            if getattr(game.card_def(c), "slot", None) == EquipSlot.WEAPON
-        ]
+        hand = [c.id for c in owner.hand if getattr(game.card_def(c), "slot", None) == EquipSlot.WEAPON]
+        # equipped: what it's worn as (a card worn as armor is armor, whatever it really is)
+        return hand + [c.id for c, d in game.equip_defs(owner) if d.slot == EquipSlot.WEAPON]
 
 
 class SpaceX(Skill):
@@ -1467,115 +1466,230 @@ class FundingRound(Skill):
             yield from game.draw(t, 1, reason=self.name)
 
 
-class Alignment(Skill):
-    """Once per turn, before any judgment's result is decided, you may discard a card (hand or
-    equipment) of another suit: the judgment card counts as the discarded card's suit."""
+class Safety(Skill):
+    """Whenever another player uses a basic card or a trick (not a delayed one) during their
+    turn, if you have a card of the same name in your hand, you may cancel theirs (it has no
+    effect) and use yours instead, choosing your own targets. A Strike you use this way doesn't
+    count towards your Strike limit."""
 
-    name = "alignment"
-    per_turn = 1
-    events = (Event.JUDGE_CARD,)
+    name = "safety"
+    events = (Event.CARD_USED, Event.CARD_FINISHED)
 
-    def _options(self, game, owner, j) -> list[int]:
-        return [c.id for c in [*owner.hand, *owner.equips] if c.suit != j.card.suit]
+    @staticmethod
+    def answerable(game, use) -> bool:
+        d = game.ruleset.card_defs.get(use.card.name)
+        return d is not None and (d.type == CardType.BASIC or (d.type == CardType.TRICK and not hasattr(d, "resolve_delayed")))
 
-    def can_trigger(self, game, owner, event, j):
-        return game.skill_ready(owner, self) and bool(self._options(game, owner, j))
+    @staticmethod
+    def options(game, owner, name: str):
+        return game.play_options(owner, only=lambda c: c.name == name, free=True)
 
-    def on_trigger(self, game, owner, event, j) -> Gen:
-        options = self._options(game, owner, j)
-        # which suits would make the judgment hit, so players (and bots) can see what's useful
-        hits = sorted({
-            str(game.cards[i].suit) for i in options
-            if j.hits and j.hits(replace(j.card, suit=game.cards[i].suit))
-        })
-        cid = yield from game.ask(
-            ChooseCardRequest(
-                seat=owner.seat, reason=self.name, about=j.seat, options=options, optional=True,
-                context={
-                    "judge_reason": j.reason, "seat": j.seat, "card": j.card.to_dict(),
-                    "would_hit": bool(j.hits and j.hits(j.card)), "hit_suits": hits,
-                },
-            )
-        )
-        if cid is None:
-            return
-        game.note_skill_used(owner, self)
-        old = j.card
-        suit = game.cards[cid].suit
-        yield from game.discard(owner.seat, [cid], reason=self.name)
-        j.card = replace(old, suit=suit)  # the same physical card, read as another suit
-        game._log("rejudge", seat=owner.seat, old=old.to_dict(), card=j.card.to_dict(), via=self.name)
-
-
-class Guardrails(Skill):
-    """Once per turn, when another player is about to take damage, you may discard 2 cards (hand
-    or equipment) to reduce it by 1."""
-
-    name = "guardrails"
-    per_turn = 1
-    events = (Event.DAMAGE_INFLICTED,)
-
-    def can_trigger(self, game, owner, event, dmg):
+    def can_trigger(self, game, owner, event, use):
+        if event == Event.CARD_FINISHED:
+            return use.data.get("safety_by") == owner.seat
         return (
-            dmg.target != owner.seat and dmg.amount > 0 and not dmg.prevented
-            and game.skill_ready(owner, self) and len(_owned(owner)) >= 2
+            use.source != owner.seat and game.current == use.source and not use.data.get("void")
+            and self.answerable(game, use) and bool(self.options(game, owner, use.card.name))
         )
 
-    def on_trigger(self, game, owner, event, dmg) -> Gen:
-        context = {"amount": dmg.amount}
-        if not (yield from _ask_yes(game, owner, self, about=dmg.target, context=context)):
+    def on_trigger(self, game, owner, event, use) -> Gen:
+        if event == Event.CARD_FINISHED:  # theirs is done (and gone): now ours
+            cid, targets = use.data.pop("safety_play")
+            opt = self.options(game, owner, use.card.name).get(cid)
+            if opt is None or any(t not in opt.candidates for t in targets):
+                return  # (it can't be used any more)
+            if game.card_def(game.cards[cid]).recastable and not targets:
+                yield from game.recast(owner.seat, cid)
+            else:
+                yield from game.use_card(owner.seat, cid, targets, data={"free": True})
             return
-        game.note_skill_used(owner, self)
-        game._log("skill", seat=owner.seat, skill=self.name, targets=[dmg.target])
-        ids = yield from game.ask(
-            DiscardRequest(seat=owner.seat, count=2, options=_owned(owner), reason=self.name, about=dmg.target)
+        req = PlayRequest(
+            seat=owner.seat, options=self.options(game, owner, use.card.name), reason=self.name,
+            about=use.source, context={"card": use.card.to_dict(), "targets": list(use.targets)},
         )
-        yield from game.discard(owner.seat, list(ids), reason=self.name)
-        dmg.amount -= 1
-        game._log("reduced", reason=self.name, by=1)
-
-
-class Keynote(ActiveSkill):
-    """Once per turn, in your play phase: put an equipment card from your hand into any player's
-    equipment area (replacing the card in that slot), then draw 1 card."""
-
-    name = "keynote"
-    harmful = False
-    min_cards = max_cards = 1
-    min_targets = max_targets = 1
-
-    def card_options(self, game, owner):
-        return [c.id for c in owner.hand if game.card_def(c).type == CardType.EQUIPMENT]
-
-    def target_options(self, game, owner):
-        return [s for s in game.seats_from(owner.seat) if game.players[s].alive]
-
-    def activate(self, game, owner, cards, targets) -> Gen:
-        (cid,), (t,) = cards, targets
-        card, receiver = game.cards[cid], game.players[t]
-        old = game.equip_in(receiver, game.card_def(card).slot)
-        if old is not None:
-            yield from game.discard(t, [old.id], reason="replace_equip")
-        if not receiver.alive or game.location[cid] != (Zone.HAND, owner.seat):
+        answer = yield from game.ask(req)
+        if answer is None or answer is REFRESH:
             return
-        game._log("equip", seat=t, card=card.to_dict(), slot=str(game.card_def(card).slot))
-        yield from game.move_cards([cid], Zone.EQUIP, t, reason="equip")
-        if owner.alive:
+        use.data["void"] = self.name
+        use.data["safety_by"] = owner.seat
+        use.data["safety_play"] = (answer.card_id, list(answer.targets))
+        if use.card.name == "strike" and not use.data.get("free"):
+            game.players[use.source].strikes_used += 1  # a cancelled Strike still counts as used
+        game._log("skill", seat=owner.seat, skill=self.name, targets=[use.source])
+
+class TokenSet(Skill):
+    """At the start of your end phase, you may draw 1 card."""
+
+    name = "token_set"
+    events = (Event.PHASE_START,)
+
+    def can_trigger(self, game, owner, event, data):
+        return _my_phase(game, owner, event, data, Phase.END)
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        if (yield from _ask_yes(game, owner, self)):
+            _announce(game, owner, self)
             yield from game.draw(owner.seat, 1, reason=self.name)
 
 
+_SKIP_TURN = (Phase.JUDGE, Phase.DRAW, Phase.PLAY, Phase.DISCARD)
+
+
+class TheIsland(ActiveSkill):
+    """Once per turn, in your play phase: invite another player to the island (they get an
+    Island marker). You can't send the same player twice in a row. At the start of their next
+    turn they choose: recover 1 HP but skip that turn, or stay away: until the start of their
+    following turn, their distance to everyone is +99."""
+
+    name = "the_island"
+    min_targets = max_targets = 1
+
+    def target_options(self, game, owner):
+        last = owner.marks.get("_island_last")
+        return [s for s in _others(game, owner) if s != last and not game.players[s].tokens.get("island")]
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (t,) = targets
+        owner.marks["_island_last"] = t
+        game.set_token(t, "island", 1)
+        yield from ()
+
+
+class OnTheIsland(Skill):
+    """Island marker. At the start of your turn, choose: recover 1 HP but skip this turn, or
+    stay away: until the start of your next turn, your distance to everyone is +99."""
+
+    name = "island"
+    events = (Event.TURN_START,)
+
+    def can_trigger(self, game, owner, event, p):
+        return p is owner and bool(owner.tokens.get("island"))
+
+    def on_trigger(self, game, owner, event, p) -> Gen:
+        game.set_token(owner.seat, "island", 0)
+        pick = yield from game.ask(ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=["island_away", "island_rest"]))
+        game._log("chose", seat=owner.seat, choice=pick, reason=self.name)
+        if pick == "island_rest":
+            yield from game.recover(owner.seat, 1, source=owner.seat)
+            owner.skip_phases.update(_SKIP_TURN)
+        else:
+            game.set_token(owner.seat, "island_away", 1)
+
+
+class AwayOnTheIsland(Skill):
+    """Away on the island: until the start of your next turn, your distance to everyone is +99."""
+
+    name = "island_away"
+    events = (Event.TURN_START,)
+
+    def can_trigger(self, game, owner, event, p):
+        return p is owner and bool(owner.tokens.get("island_away"))
+
+    def on_trigger(self, game, owner, event, p) -> Gen:
+        game.set_token(owner.seat, "island_away", 0)  # back from the island
+        yield from ()
+
+    def distance_out(self, game, owner):
+        return 99 if owner.tokens.get("island_away") else 0
+
+
+class FakeDeath(Skill):
+    """At the start of your turn, you may fake your death: skip this turn. Until the start of
+    your next turn, whenever you would take damage, judge: if it's red, prevent that damage."""
+
+    name = "fake_death"
+    events = (Event.TURN_START,)
+
+    def can_trigger(self, game, owner, event, p):
+        return p is owner
+
+    def on_trigger(self, game, owner, event, p) -> Gen:
+        game.set_token(owner.seat, "playing_dead", 0)  # last round's act is over
+        if not (yield from _ask_yes(game, owner, self)):
+            return
+        _announce(game, owner, self)
+        owner.skip_phases.update(_SKIP_TURN)
+        game.set_token(owner.seat, "playing_dead", 1)
+
+
+class PlayingDead(Skill):
+    """Playing dead: whenever you would take damage, judge: if it's red, prevent that damage."""
+
+    name = "playing_dead"
+    events = (Event.DAMAGE_INFLICTED,)
+
+    def can_trigger(self, game, owner, event, dmg):
+        return dmg.target == owner.seat and dmg.amount > 0 and not dmg.prevented and bool(owner.tokens.get("playing_dead"))
+
+    def on_trigger(self, game, owner, event, dmg) -> Gen:
+        j = yield from game.judge(owner.seat, self.name, lambda c: c.is_red)
+        if j.hit:
+            dmg.prevented = True
+            game._log("prevented", seat=owner.seat, target=owner.seat, reason=self.name)
+
+
+def jacket_armors(game) -> list[str]:
+    """The armors Leather Jacket can make: Rattan Armor only with the Battle expansion."""
+    return ["eight_trigrams", "benevolent_shield", *(["rattan_armor"] if game.ruleset.name == "battle" else [])]
+
+
+class LeatherJacket(ActiveSkill):
+    """In your play phase, any number of times: put a black card from your hand into your armor
+    slot as Eight Trigrams, Benevolent Shield or (with the Battle expansion) Rattan Armor, your
+    choice each time. It replaces your current armor, and it is that armor for as long as it
+    stays equipped."""
+
+    name = "leather_jacket"
+    per_turn = None
+    harmful = False
+    min_cards = max_cards = 1
+
+    def card_options(self, game, owner):
+        return [c.id for c in owner.hand if c.is_black]
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (cid,) = cards
+        armor = yield from game.ask(ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=jacket_armors(game)))
+        if owner.alive and game.location[cid] == (Zone.HAND, owner.seat):
+            yield from game.put_equip(owner.seat, cid, as_name=armor)
+
+
+class Honeypot(Skill):
+    """Locked. An Indulgence in your judgment area takes effect without a judgment, and it can't
+    be Nullified (it can still be removed before your turn)."""
+
+    name = "honeypot"
+    locked = True
+
+    def unjudged(self, game, owner, trick):
+        return trick == "indulgence"
+
+
+# Effects by which another player takes or discards someone's equipment (their own
+# replacements, costs and deaths aren't among them).
+TAKEN_BY_OTHERS = frozenset({"dismantle", "frost_blade", "kirin_bow"})
+
+
 class ShovelSeller(Skill):
-    """Locked. Whenever a card enters another player's equipment area, draw 1 card."""
+    """Locked. Whenever another player takes or discards a card from your equipment area, draw 1
+    card for each such card."""
 
     name = "shovel_seller"
     locked = True
     events = (Event.CARDS_MOVED,)
 
+    @staticmethod
+    def lost(owner, moved) -> list[int]:
+        out = moved.left(Zone.EQUIP, owner.seat)
+        if moved.to == Zone.HAND and moved.owner is not None and moved.owner != owner.seat:
+            return out  # into someone else's hand: Snatch, Borrowed Sword, Tit for Tat...
+        return out if moved.to == Zone.DISCARD_PILE and moved.reason in TAKEN_BY_OTHERS else []
+
     def can_trigger(self, game, owner, event, moved):
-        return moved.to == Zone.EQUIP and moved.owner != owner.seat
+        return owner.alive and bool(self.lost(owner, moved))
 
     def on_trigger(self, game, owner, event, moved) -> Gen:
-        yield from game.draw(owner.seat, 1, reason=self.name)
+        yield from game.draw(owner.seat, len(self.lost(owner, moved)), reason=self.name)
 
 
 class Benchmark(ActiveSkill):
@@ -1702,19 +1816,25 @@ HEROES: list[Hero] = [
     Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX()), custom=True),
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
     Hero("sam_altman", "Sam Altman", Q, 4, "male", (BurnRate(), FundingRound()), custom=True),
-    Hero("dario", "Dario", Q, 3, "male", (Alignment(), Guardrails()), custom=True),
-    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (Keynote(), ShovelSeller()), custom=True),
+    Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenSet()), custom=True),
+    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller()), custom=True),
     Hero("lisa_su", "Lisa Su", Q, 4, "female", (Benchmark(), Turnaround()), custom=True),
+    Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),
 ]
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
 MODERN = (
     "chairman", "marks", "donald", "diddy", "yilong_ma", "mr_liang",
-    "sam_altman", "dario", "jensen_huang", "lisa_su",
+    "sam_altman", "dario", "jensen_huang", "lisa_su", "jeffery",
 )
 
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).
-STATUSES = {"slippery": Slippery()}
+STATUSES = {
+    "slippery": Slippery(),
+    "island": OnTheIsland(),
+    "island_away": AwayOnTheIsland(),
+    "playing_dead": PlayingDead(),
+}
 
 # Skills a hero can gain during play (not on any starting kit), listed for clients.
 GAINED_SKILLS: list = [*STATUSES.values(), OnTop()]

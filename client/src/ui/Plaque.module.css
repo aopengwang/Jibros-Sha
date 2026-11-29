@@ -394,6 +394,18 @@
   color: var(--ik-text-strong);
 }
 
+/* a card worn as other equipment (Leather Jacket): a dashed edge, and a note in the tip */
+.slotWorn {
+  border-style: dashed;
+}
+
+.wornNote {
+  display: block;
+  margin-top: var(--ik-space-2);
+  font: italic 500 var(--ik-text-xs) var(--ik-font-body);
+  color: var(--ik-text-muted);
+}
+
 /* Iron Chain: a chain badge under the kingdom badge */
 .chain {
   position: absolute;

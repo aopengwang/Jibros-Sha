@@ -76,7 +76,15 @@ function EquipSlots({ equips, pick }: { equips: CardData[]; pick?: EquipPick }) 
           );
         }
         const range = cardInfo(card.name)?.range;
-        const label = `${slotName}: ${cardTitle(card.name)}`;
+        // a card worn as other equipment (Leather Jacket) shows as that, and says what it really is
+        const worn = card.real ? t("slot.wornAs", { card: cardTitle(card.real) }) : "";
+        const label = `${slotName}: ${cardTitle(card.name)}${worn ? ` (${worn})` : ""}`;
+        const tip = (
+          <>
+            <CardTip name={card.name} />
+            {worn && <span className={s.wornNote}>{worn}</span>}
+          </>
+        );
         const inner = (
           <>
             {icon}
@@ -86,10 +94,12 @@ function EquipSlots({ equips, pick }: { equips: CardData[]; pick?: EquipPick }) 
         if (pick?.clickable(card.id)) {
           const on = pick.selected(card.id);
           return (
-            <Tip key={slot} content={<CardTip name={card.name} />}>
+            <Tip key={slot} content={tip}>
               <button
                 type="button"
-                className={`${s.slot} ${s.slotFull} ${on ? s.slotPicked : s.slotPick} equip-pick`}
+                data-card={card.name}
+                data-real={card.real}
+                className={`${s.slot} ${s.slotFull} ${worn ? s.slotWorn : ""} ${on ? s.slotPicked : s.slotPick} equip-pick`}
                 aria-pressed={on}
                 aria-label={label}
                 onClick={() => pick.onClick(card.id)}
@@ -100,8 +110,14 @@ function EquipSlots({ equips, pick }: { equips: CardData[]; pick?: EquipPick }) 
           );
         }
         return (
-          <Tip key={slot} content={<CardTip name={card.name} />}>
-            <span className={`${s.slot} ${s.slotFull}`} role="img" aria-label={label}>
+          <Tip key={slot} content={tip}>
+            <span
+              className={`${s.slot} ${s.slotFull} ${worn ? s.slotWorn : ""} equip-slot`}
+              data-card={card.name}
+              data-real={card.real}
+              role="img"
+              aria-label={label}
+            >
               {inner}
             </span>
           </Tip>
@@ -128,7 +144,10 @@ function JudgeCards({ cards }: { cards: CardData[] }) {
 }
 
 // One seal character per token (shown in both languages, like the other seals).
-const TOKEN_CHAR: Record<string, string> = { aura: "气", beijing: "京", tariff: "税", slippery: "滑", launch: "射" };
+const TOKEN_CHAR: Record<string, string> = {
+  aura: "气", beijing: "京", tariff: "税", slippery: "滑", launch: "射",
+  island: "岛", island_away: "远", playing_dead: "诈",
+};
 
 /** Tokens and markers on a player (aura tokens, a Tariff...): seal chips, rules on hover. */
 function Tokens({ tokens }: { tokens?: Record<string, number> }) {

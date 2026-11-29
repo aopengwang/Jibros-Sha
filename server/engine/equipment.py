@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .events import Skill, ViewAs
-from .model import CardDef, CardType, CardUse, EquipSlot, Gen, Zone
+from .model import CardDef, CardType, CardUse, EquipSlot, Gen
 
 if TYPE_CHECKING:
     from .game import Game, Player
@@ -29,12 +29,7 @@ class EquipDef(CardDef):
         return True
 
     def on_use(self, game: Game, use: CardUse) -> Gen:
-        owner = game.players[use.source]
-        old = game.equip_in(owner, self.slot)
-        if old is not None:
-            yield from game.discard(owner.seat, [old.id], reason="replace_equip")
-        game._log("equip", seat=owner.seat, card=use.card.to_dict(), slot=str(self.slot))
-        yield from game.move_cards([use.card.id], Zone.EQUIP, owner.seat, reason="equip")
+        yield from game.put_equip(use.source, use.card.id)
 
     def extra_targets(self, game: Game, user: Player, card_name: str, whole_hand: bool) -> int:
         """Extra targets the owner may add when using `card_name` (whole_hand: it spends

@@ -148,6 +148,49 @@ test("test room: Fire Attack holds the shown card up for everyone, and says when
   expect(errors).toEqual([]);
 });
 
+test("test room: Jensen's Leather Jacket asks which armor, and the seat shows the card worn as it", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  collectErrors(page, errors);
+  await page.goto("/?lang=en");
+  await page.getByPlaceholder("e.g. Jason").fill("Tester");
+  await page.getByRole("button", { name: "Create a room" }).click();
+  await page.getByLabel("Test room").selectOption("on");
+  await page.getByRole("button", { name: "Start test game" }).click();
+  const endPhase = page.locator(".action-bar.active .end-phase");
+  await expect(async () => {
+    await step(page, EN, { holdPlay: true });
+    await expect(endPhase).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Test", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Test room" });
+  await panel.locator('select[name="test-hero"]').selectOption("jensen_huang");
+  await panel.getByRole("button", { name: "Switch hero" }).click();
+  await expect(page.locator(".dock-self")).toContainText("Jensen Huang");
+  await panel.locator('select[name="test-card"]').selectOption("dismantle");
+  await panel.locator('select[name="test-suit"]').selectOption("spade");
+  await panel.getByRole("button", { name: "Give to hand" }).click();
+  await expect(page.locator(".log-panel")).toContainText("[Test] Tester is given Dismantle ♠");
+  await panel.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: /Leather Jacket/ }).click();
+  await page.locator('.hand button[aria-label^="Dismantle ♠"]').first().click();
+  await page.getByRole("button", { name: "Use", exact: true }).click();
+  // the armor choice: Rattan Armor too, since the Battle expansion is on by default
+  const bar = page.locator(".action-bar.active");
+  await expect(bar.locator(".action-title")).toContainText("Leather Jacket: wear this card as which armor?");
+  await expect(bar.getByRole("button", { name: "Rattan Armor" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Silver Lion" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Benevolent Shield" }).click();
+  // the seat shows a Benevolent Shield that is really the Dismantle
+  const slot = page.locator('.dock-self .equip-slot[data-card="benevolent_shield"]');
+  await expect(slot).toHaveAttribute("data-real", "dismantle");
+  await expect(slot).toHaveAttribute("aria-label", /Armor: Benevolent Shield \(really Dismantle, worn by Leather Jacket\)/);
+  await expect(page.locator(".log-panel")).toContainText(/Tester wears Dismantle ♠\S* as Benevolent Shield/);
+  expect(errors).toEqual([]);
+});
+
 test("test room: the Chairman's aura tokens show on the seat and Do Nothing, Win spends them", async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];

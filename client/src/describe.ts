@@ -1,4 +1,4 @@
-import { cardText, heroName, reasonTitle, roleName, skillTitle } from "./content";
+import { cardInfo, cardText, cardTitle, heroName, reasonTitle, roleName, skillTitle } from "./content";
 import { joinList, t, tMaybe } from "./i18n";
 import type { Card, LogEntry } from "./types";
 
@@ -50,7 +50,11 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
     case "skill_gained":
       return line(t("log.skillGained", { name: name(e.seat), skill: skillTitle(e.skill) }), "skill");
     case "equip":
-      return line(t("log.equip", { name: name(e.seat), card: cardText(e.card) }));
+      return line(
+        e.card.real // worn as other equipment (Leather Jacket): say what it really is
+          ? t("log.equipAs", { name: name(e.seat), card: cardTitle(e.card.name), real: cardText({ ...e.card, name: e.card.real }) })
+          : t("log.equip", { name: name(e.seat), card: cardText(e.card) }),
+      );
     case "damage": {
       const nature = e.nature !== "normal" ? tMaybe(`nature.${e.nature}`) ?? e.nature : null;
       const params = { name: name(e.target), n: e.amount, hp: e.hp, source: name(e.source), nature: nature ?? "" };
@@ -116,7 +120,9 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
     case "voided":
       return line(t("log.voided", { reason: reasonTitle(e.reason), card: cardText(e.card) }), "skill");
     case "chose":
-      return line(t("log.chose", { name: name(e.seat), choice: tMaybe(`opt.${e.choice}`) ?? e.choice }));
+      return line(
+        t("log.chose", { name: name(e.seat), choice: tMaybe(`opt.${e.choice}`) ?? (cardInfo(e.choice) ? cardTitle(e.choice) : e.choice) }),
+      );
     case "extra_phase":
       return line(t("log.extraPhase", { name: name(e.seat), phase: phaseName(e.phase) }), "turn");
     case "phase_skipped":

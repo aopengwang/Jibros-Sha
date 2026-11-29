@@ -31,7 +31,16 @@ export function HeroPool({ room }: { room: RoomInfo }) {
   const card = (h: HeroInfo) => {
     const enabled = !off.has(h.id);
     const cls = `${s.hero} ${enabled ? "" : `${s.off} is-off`} pool-hero`;
-    const face = <HeroFace hero={h.id} kingdom={h.kingdom} title={h.name} />;
+    const hpText = t("heroes.hp", { n: h.max_hp });
+    // health under the name: one jade bead per HP
+    const hp = (
+      <span className={`${s.hp} pool-hp`} role="img" aria-label={hpText} data-hp={h.max_hp}>
+        {Array.from({ length: h.max_hp }, (_, i) => (
+          <span key={i} className={s.bead} />
+        ))}
+      </span>
+    );
+    const face = <HeroFace hero={h.id} kingdom={h.kingdom} title={h.name} subtitle={hp} />;
     return (
       <li key={h.id}>
         <Tip content={<SkillsTip skills={h.skills} />} side="top">
@@ -40,14 +49,14 @@ export function HeroPool({ room }: { room: RoomInfo }) {
               type="button"
               className={cls}
               data-hero={h.id}
-              aria-label={h.name}
+              aria-label={`${h.name}, ${hpText}`}
               aria-pressed={enabled}
               onClick={() => send_(enabled ? [...off, h.id] : [...off].filter((id) => id !== h.id))}
             >
               {face}
             </button>
           ) : (
-            <span className={cls} data-hero={h.id} tabIndex={0} role="group" aria-label={`${h.name}: ${t(enabled ? "heroes.on" : "heroes.off")}`}>
+            <span className={cls} data-hero={h.id} tabIndex={0} role="group" aria-label={`${h.name}, ${hpText}: ${t(enabled ? "heroes.on" : "heroes.off")}`}>
               {face}
             </span>
           )}

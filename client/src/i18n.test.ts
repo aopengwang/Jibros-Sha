@@ -2,7 +2,7 @@ import { afterEach, describe as group, expect, it } from "vitest";
 import { setContent } from "./content";
 import { describe } from "./describe";
 import { _DICTS_FOR_TESTS, _setLangForTests, memberName as i18nMemberName, serverText, t } from "./i18n";
-import { respondText } from "./components/ActionBar";
+import { actionTitle, optionLabel, respondText } from "./components/ActionBar";
 import type { RespondReq } from "./types";
 
 afterEach(() => _setLangForTests("en"));
@@ -64,6 +64,44 @@ group("game text in Chinese", () => {
     );
     expect(describe({ type: "death", seat: 1, role: "rebel" }, name)?.text).toBe("玩家1阵亡，身份是反贼");
     expect(describe({ type: "skill", seat: 0, skill: "iron_edict", targets: [] }, name)?.text).toBe("玩家0发动了铁令");
+  });
+
+  it("Leather Jacket: a card worn as armor, and the armor choice, in both languages", () => {
+    const content = (lang: string, strike: string, shield: string) => ({
+      lang,
+      cards: {
+        strike: { title: strike, type: "basic" as const, text: "" },
+        benevolent_shield: { title: shield, type: "equipment" as const, slot: "armor", text: "" },
+      },
+      heroes: [],
+      skills: {},
+    });
+    const name = (s: number | null | undefined) => `P${s}`;
+    const worn = { id: 1, name: "benevolent_shield", real: "strike", suit: "spade" as const, rank: 7 };
+    setContent(content("en", "Strike", "Benevolent Shield"));
+    expect(describe({ type: "equip", seat: 0, card: worn, slot: "armor" }, name)?.text).toBe("P0 wears Strike ♠7 as Benevolent Shield");
+    expect(optionLabel("benevolent_shield")).toBe("Benevolent Shield"); // a card choice shows the card's name
+    expect(optionLabel("let_draw")).toBe("Let them draw 1 card");
+    _setLangForTests("zh");
+    setContent(content("zh", "击", "仁王盾"));
+    expect(describe({ type: "equip", seat: 0, card: worn, slot: "armor" }, name)?.text).toBe("P0将击 ♠7当作仁王盾置入装备区");
+    expect(optionLabel("benevolent_shield")).toBe("仁王盾");
+    expect(t("option.leather_jacket")).toBe("皮衣：将此牌当作哪种防具？");
+  });
+
+  it("Safety's offer to play reads as an offer, not as your play phase", () => {
+    const strike = { id: 4, name: "strike", suit: "spade" as const, rank: 7 };
+    const offer = {
+      kind: "play" as const, seat: 1, error: null, options: [], conversions: [], skills: [],
+      reason: "safety", about: 0, context: { card: strike, targets: [2] },
+    };
+    setContent({ lang: "en", cards: { strike: { title: "Strike", type: "basic" as const, text: "" } }, heroes: [], skills: {} });
+    const name = (s: number | null | undefined) => `P${s}`;
+    expect(actionTitle(offer, name, 1)).toBe("Safety: P0 uses Strike ♠7. Cancel it and use your own Strike instead? Pick it, then its targets.");
+    expect(actionTitle({ ...offer, reason: null }, name, 1)).toBe("Your turn: play phase");
+    _setLangForTests("zh");
+    setContent({ lang: "zh", cards: { strike: { title: "杀", type: "basic" as const, text: "" } }, heroes: [], skills: {} });
+    expect(actionTitle(offer, name, 1)).toBe("安全：P0使用了杀 ♠7。是否令其无效，改由你使用你的杀？请选择此牌及其目标。");
   });
 
   it("prompts are translated", () => {
