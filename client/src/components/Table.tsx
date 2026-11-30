@@ -29,6 +29,7 @@ const LOG_KEY = "sgs.logPanel";
 /** The hand is sorted by card type, in this order. */
 const TYPE_ORDER: Record<string, number> = { basic: 0, trick: 1, equipment: 2 };
 const TAB_KEY = "sgs.sideTab";
+const MINI_TAB_KEY = "sgs.miniTab";
 
 /** A small setting remembered per browser (nothing breaks if storage is blocked). */
 function useRemembered<T extends string>(key: string, initial: () => T): [T, (v: T) => void] {
@@ -75,6 +76,8 @@ export function Table({ net }: { net: NetState }) {
   const [selState, setSelState] = useState<{ id: number | null; sel: Selection }>({ id: null, sel: EMPTY });
   const [showLog, setShowLog] = useLogOpen();
   const [tab, setTab] = useRemembered<"log" | "chat">(TAB_KEY, () => "log");
+  // the mini panel at the dock's right (while the full one is closed): recent log or mini chat
+  const [miniTab, setMiniTab] = useRemembered<"log" | "chat">(MINI_TAB_KEY, () => "log");
   const [hideResultFor, setHideResultFor] = useState<number | null>(null);
   const [arenaRef, arena] = useSize<HTMLDivElement>();
   const [handRef, hand] = useSize<HTMLDivElement>();
@@ -100,7 +103,9 @@ export function Table({ net }: { net: NetState }) {
   const chat = net.chat;
   const lastChat = chat.length ? chat[chat.length - 1].id : 0;
   const [seenChat, setSeenChat] = useState(lastChat);
-  const chatVisible = showLog && tab === "chat";
+  // (on show in the full panel's Chat tab, or in the mini chat while the full panel is closed)
+  // (the mini panel is hidden on windows 1000px wide or less: styles.css)
+  const chatVisible = showLog ? tab === "chat" : miniTab === "chat" && win.width > 1000;
   useEffect(() => {
     if (chatVisible) setSeenChat(lastChat);
   }, [chatVisible, lastChat]);
@@ -243,6 +248,8 @@ export function Table({ net }: { net: NetState }) {
         <MuteButton />
         <SettingsButton />
         <LangToggle />
+        {/* (only on narrow windows, where the dock has no mini log/chat panel with its own
+            button: styles.css hides this one elsewhere) */}
         <Button shape="pill" className="log-toggle" onClick={() => setShowLog(!showLog)} aria-expanded={showLog}>
           {showLog ? t("table.hideLog") : t("table.log")}
           {unread > 0 && (
@@ -410,8 +417,12 @@ export function Table({ net }: { net: NetState }) {
           <LogTicker
             log={log}
             name={(seat) => (seat == null ? "?" : nameOf(seat))}
+            tab={miniTab}
+            onTab={setMiniTab}
+            chat={<ChatBox messages={chat} you={view.you} className="mini-chat" />}
+            unread={unread}
             onOpen={() => {
-              setTab("log");
+              setTab(miniTab); // the full panel opens on the same tab
               setShowLog(true);
             }}
           />
@@ -435,6 +446,12 @@ export function Table({ net }: { net: NetState }) {
         ) : (
           <ChatBox messages={chat} you={view.you} inputRef={chatInput} className="side-chat" />
         )}
+        {/* along the bottom, where the mini panel's button was: back to the table */}
+        <div className="side-foot">
+          <Button shape="pill" className="side-close" onClick={() => setShowLog(false)}>
+            {t("table.minimize")}
+          </Button>
+        </div>
       </aside>
 
       <Effects log={log} you={view.you} aimFrom={acting.you} aim={sel.targets} playSize={tier.playSize} nameOf={nameOf} hand={view.hand} />

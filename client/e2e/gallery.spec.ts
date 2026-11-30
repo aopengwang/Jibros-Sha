@@ -179,6 +179,11 @@ test("the full log is the whole right-hand column; closed, recent events show in
   expect(Math.round(log.right)).toBe(1440);
   expect(dock.right).toBeLessThanOrEqual(log.left + 1);
   expect(arena.right).toBeLessThanOrEqual(log.left + 1);
+  // no Log button in the top bar on a wide window: the side panel's own bar takes you back
+  await expect(page.locator(".log-toggle")).toBeHidden();
+  await page.locator(".side-close").click();
+  await expect(page.locator(".log-panel")).toBeHidden();
+  await expect(page.locator(".log-ticker")).toBeVisible();
 });
 
 test("the hand is a sorted stack; pointing at a card thins the stack there", async ({ page }) => {

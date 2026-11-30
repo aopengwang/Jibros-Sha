@@ -225,15 +225,23 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
       <div className={`${s.buttons} action-buttons`}>
         {r.kind === "play" && (
           <>
-            {r.conversions.map((c) => (
-              <SealButton
-                key={`${c.skill}:${c.as_name}`}
-                char={sealFor(c.skill)}
-                label={t("act.convert", { skill: reasonTitle(c.skill), card: cardTitle(c.as_name) })}
-                active={sel.mode?.type === "skill" && sel.mode.skill === c.skill && sel.mode.as === c.as_name}
-                onClick={() => setSel(chooseSkill(sel, c.skill, c.as_name))}
-              />
-            ))}
+            {r.conversions.map((c) => {
+              // the seal says which skill; the button just says what the card becomes
+              // (the full "Skill: card" on hover and for screen readers), so a hero with
+              // several conversions keeps the pill on one row
+              const full = t("act.convert", { skill: reasonTitle(c.skill), card: cardTitle(c.as_name) });
+              return (
+                <SealButton
+                  key={`${c.skill}:${c.as_name}`}
+                  char={sealFor(c.skill)}
+                  label={cardTitle(c.as_name)}
+                  title={full}
+                  aria-label={full}
+                  active={sel.mode?.type === "skill" && sel.mode.skill === c.skill && sel.mode.as === c.as_name}
+                  onClick={() => setSel(chooseSkill(sel, c.skill, c.as_name))}
+                />
+              );
+            })}
             {r.skills.map((sk) => (
               <SealButton
                 key={sk.skill}

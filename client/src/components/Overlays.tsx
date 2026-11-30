@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { heroInfo, heroName, useContent } from "../content";
 import { describe, type LogLine } from "../describe";
 import { getLang, serverText, t, tMaybe, useLang } from "../i18n";
@@ -132,33 +132,60 @@ export function LogTicker({
   log,
   name,
   onOpen,
+  tab,
+  onTab,
+  chat,
+  unread = 0,
   count = 9, // (as many as fit; the oldest clip off the top)
 }: {
   log: LogEntry[];
   name: (s: number | null | undefined) => string;
+  /** open the full side panel (on the same tab) */
   onOpen: () => void;
+  /** which the mini panel shows: the latest log lines, or a mini chat */
+  tab: "log" | "chat";
+  onTab: (tab: "log" | "chat") => void;
+  /** the chat box to show on the Chat tab */
+  chat: ReactNode;
+  /** chat messages not seen yet (shown on the Chat tab) */
+  unread?: number;
   count?: number;
 }) {
   useContent();
   useLang();
   const lines: (LogLine & { key: number })[] = [];
   // newest first, until we have enough (describing the whole log every render is wasteful)
-  for (let i = log.length - 1; i >= 0 && lines.length < count; i--) {
+  for (let i = log.length - 1; tab === "log" && i >= 0 && lines.length < count; i--) {
     const l = describe(log[i], name);
     if (l) lines.unshift({ ...l, key: i });
   }
   return (
-    <aside className="log-ticker" aria-label={t("table.recentLog")}>
-      <div className="log-ticker-lines" aria-live="polite">
-        {lines.map((l) => (
-          <div key={l.key} className={`ticker-line log-line tone-${l.tone}`}>
-            {l.text}
-          </div>
-        ))}
+    <aside className="log-ticker" aria-label={t(tab === "log" ? "table.recentLog" : "chat.title")}>
+      {tab === "log" ? (
+        <div className="log-ticker-lines" aria-live="polite">
+          {lines.map((l) => (
+            <div key={l.key} className={`ticker-line log-line tone-${l.tone}`}>
+              {l.text}
+            </div>
+          ))}
+        </div>
+      ) : (
+        chat
+      )}
+      <div className="ticker-foot">
+        <div className="mini-tabs" role="tablist" aria-label={t("table.sidePanel")}>
+          <button type="button" role="tab" aria-selected={tab === "log"} onClick={() => onTab("log")}>
+            {t("table.logTab")}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "chat"} className="mini-chat-tab" onClick={() => onTab("chat")}>
+            {t("chat.title")}
+            {unread > 0 && <span className="unread">{unread}</span>}
+          </button>
+        </div>
+        <Button shape="pill" className="ticker-open" onClick={onOpen}>
+          {t(tab === "log" ? "table.fullLog" : "table.fullChat")}
+        </Button>
       </div>
-      <Button shape="pill" className="ticker-open" onClick={onOpen}>
-        {t("table.fullLog")}
-      </Button>
     </aside>
   );
 }

@@ -70,12 +70,16 @@ test("a password keeps strangers out; chat works in the lobby and at the table",
   await host.keyboard.press("Enter");
 
   await expect(guest.locator('.seat-slot[data-seat="0"] .chat-bubble')).toHaveText("good luck");
-  await expect(guest.locator(".log-toggle .unread, .chat-tab .unread").first()).toHaveText("1");
-  // the side panel starts closed (recent events show in the dock): open it, then its Chat tab
-  await guest.locator(".log-toggle").click();
-  await guest.getByRole("tab", { name: /Chat/ }).click();
-  await expect(guest.locator(".side-chat .chat-msg").last()).toContainText("good luck");
+  // unread on the dock's mini panel (the side panel starts closed): its Chat tab shows it
+  await expect(guest.locator(".mini-chat-tab .unread")).toHaveText("1");
+  await guest.locator(".mini-chat-tab").click();
+  await expect(guest.locator(".mini-chat .chat-msg").last()).toContainText("good luck");
   await expect(guest.locator(".unread")).toHaveCount(0); // read now
+  // the full chat from the mini panel's button, and back with the side panel's own
+  await guest.locator(".ticker-open").click();
+  await expect(guest.locator(".side-chat .chat-msg").last()).toContainText("good luck");
+  await guest.locator(".side-close").click();
+  await expect(guest.locator(".log-panel")).toBeHidden();
   await expect(guest.locator(".chat-bubble")).toHaveCount(0, { timeout: 10_000 }); // bubbles fade
 
   // Emotes: picked from the top bar, shown beside the sender's hero card for everyone.

@@ -378,7 +378,51 @@ select:focus-visible {
 }
 .ticker-line.tone-turn { margin-top: 0; padding: 0 2px; background: none; font-size: var(--ik-text-md); }
 .ticker-line:last-child:not(.tone-turn) { border: 1px solid var(--ik-gold-line-strong); }
-.ticker-open { align-self: flex-end; flex: none; }
+.log-ticker-lines, .log-ticker .mini-chat { flex: 1; }
+/* the mini chat: the same chat as the side panel, compact, on glass */
+.log-ticker .mini-chat {
+  min-height: 0;
+  border-radius: var(--ik-radius-md);
+  border: 1px solid var(--ik-gold-line);
+  background: var(--ik-glass);
+  overflow: hidden;
+}
+/* along the bottom: Log | Chat, and the button for the full panel */
+.ticker-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mini-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--ik-radius-pill);
+  border: 1px solid var(--ik-gold-line);
+  background: var(--ik-glass);
+}
+.mini-tabs button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--ik-radius-pill);
+  background: none;
+  color: var(--ik-text-muted);
+  font: 600 12px var(--ik-font-body);
+  cursor: pointer;
+}
+.mini-tabs button[aria-selected="true"] { background: rgba(217, 179, 108, 0.18); color: var(--ik-gold); }
+.mini-tabs button:focus-visible { outline: 2px solid var(--ik-gold); outline-offset: 1px; }
+.ticker-open { flex: none; }
+/* The full panel's own bottom bar: a button back to the table (the mini panel's button
+   opens it). The top bar's Log button is only for narrow windows, which have no mini panel. */
+.side-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px var(--ik-space-3);
+  border-top: 1px solid var(--ik-gold-line);
+}
+@media (min-width: 1001px) {
+  .log-toggle { display: none; }
+}
 @media (max-width: 1000px) {
   .dock.with-ticker { grid-template-columns: auto minmax(0, 1fr); }
   .log-ticker { display: none; }

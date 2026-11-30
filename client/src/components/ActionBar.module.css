@@ -29,6 +29,24 @@
   border-color: rgba(217, 179, 108, 0.7);
 }
 
+/* One row: the prompt beside its buttons. The text is only as wide as its words (a long
+   prompt wraps its own lines next to the buttons); too many buttons wrap among themselves
+   at the right, never onto a row of their own under the prompt. */
+.bar {
+  flex-wrap: nowrap;
+}
+
+.bar .text {
+  flex: 1 1 auto;
+  min-width: 160px;
+}
+
+.bar .buttons {
+  flex: 0 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
 /* the pill's buttons are round-ended too, echoing its border... */
 .bar button {
   border-radius: var(--ik-radius-pill);
