@@ -68,13 +68,13 @@ def start_phase(g):
 
 
 def test_roster_is_the_standard_set_plus_extras():
-    assert len({h.id for h in HEROES}) == len(HEROES) == 37
+    assert len({h.id for h in HEROES}) == len(HEROES) == 35
     names = [s.name for h in HEROES for s in h.skills]
     assert len(names) == len(set(names))
     assert all((type(s).__doc__ or "").strip() for h in HEROES for s in h.skills)
-    lords = ["cao_cao", "chairman", "donald", "liu_bei", "sun_quan", "wei_lie"]
+    lords = ["cao_cao", "chairman", "donald", "liu_bei", "sun_quan"]
     assert sorted(h.id for h in HEROES if h.has_lord_skill) == lords
-    standard = [h for h in HEROES if h.id not in ("wei_lie", "yu_ji", *MODERN)]
+    standard = [h for h in HEROES if h.id not in MODERN]
     assert Counter(str(h.kingdom) for h in standard) == {"wei": 7, "shu": 7, "wu": 8, "qun": 3}
     assert {h.id for h in HEROES if h.gender == "female"} == {
         "zhen_ji", "huang_yueying", "da_qiao", "sun_shangxiang", "diaochan",
@@ -86,7 +86,7 @@ def test_draft_lord_picks_first_then_others_from_untaken():
     gen = g.run()
     req = next(gen)
     assert isinstance(req, ChooseHeroRequest) and req.seat == g.lord_seat
-    assert {"cao_cao", "liu_bei", "sun_quan", "wei_lie", "chairman", "donald"} <= set(req.options) and len(req.options) == 8
+    assert {"cao_cao", "liu_bei", "sun_quan", "chairman", "donald"} <= set(req.options) and len(req.options) == 7
     req = gen.send("liu_bei")
     # the Lord's pick is public before anyone else chooses...
     assert any(e["type"] == "hero_chosen" and e["hero"] == "liu_bei" for e in g.log)
@@ -681,81 +681,6 @@ def test_evening_grace_draws_at_end_phase():
     g = heroes("diaochan", None, None, None)
     drive(g.trigger(Event.PHASE_START, Phase.END), pass_all)
     assert drawn(g, "evening_grace") == 1
-
-
-# ================================================================= extras
-
-
-def test_spoils_of_war_takes_the_damaging_card():
-    g = heroes(None, "wei_lie", None, None)
-    (s,) = give(g, 0, "strike")
-    drive(g.use_card(0, s, [1]), pass_all)
-    assert hand_ids(g, 1) == [s] and g.players[1].hp == 3
-    assert_cards_conserved(g)
-
-
-def test_spoils_of_war_takes_all_converted_cards_and_area_tricks():
-    g = heroes(None, "wei_lie", None, None)
-    equip(g, 0, "serpent_spear")
-    a, b = give(g, 0, "peach", "dodge")
-    drive(g.phase_play(g.players[0]), script(Play(skill="serpent_spear", cards=(a, b), targets=(1,))))
-    assert set(hand_ids(g, 1)) == {a, b}
-
-    g = heroes(None, None, "wei_lie", None)
-    (bb,) = give(g, 0, "barbarians")
-    drive(g.use_card(0, bb, []), pass_all)
-    assert hand_ids(g, 2) == [bb]
-    assert [p.hp for p in g.players] == [4, 3, 3, 3]  # the others still got hit
-    assert_cards_conserved(g)
-
-
-def test_spoils_of_war_draws_when_no_card_dealt_it():
-    g = heroes(None, "wei_lie", None, None)
-    drive(g.damage(None, 1, 1), pass_all)
-    assert len(g.players[1].hand) == 1 and drawn(g, "spoils_of_war") == 1
-
-
-def test_shield_wall_ally_armor_and_refusal():
-    g = heroes("wei_lie", "sima_yi", None, None)
-    equip(g, 1, "eight_trigrams")
-    (s,) = give(g, 2, "strike")
-    stack_top(g, lambda c: c.suit == Suit.DIAMOND)
-    drive(g.use_card(2, s, [0]), script(confirm=True))
-    assert g.players[0].hp == 4  # the ally's armor judged red
-
-    g = heroes("wei_lie", "sima_yi", None, None)
-    give(g, 1, "dodge")
-    (s,) = give(g, 2, "strike")
-    drive(g.use_card(2, s, [0]), script(confirm=True, respond=None))
-    assert g.players[0].hp == 3 and len(g.players[1].hand) == 1
-
-
-def test_omen_rejudges_once_per_turn():
-    g = heroes(None, "yu_ji", None, None)
-    (ind,) = give(g, 3, "indulgence")
-    drive(g.use_card(3, ind, [0]), pass_all)
-    second = stack_top(g, lambda c: c.suit == Suit.SPADE)
-    first_card = stack_top(g, lambda c: c.suit == Suit.HEART)  # would miss
-    contexts = []
-
-    def confirm(req):
-        contexts.append(req.context)
-        return True
-
-    drive(g.phase_judge(g.players[0]), script(confirm=confirm))
-    assert contexts[0]["would_hit"] is False and contexts[0]["judge_reason"] == "indulgence"
-    assert Phase.PLAY in g.players[0].skip_phases  # the new spade hits
-    assert g.cards[first_card] in g.discard_pile and g.cards[second] in g.discard_pile
-    assert g.processing == []
-    assert not g.skill_ready(g.players[1], g.find_skill(g.players[1], "omen"))
-    assert_cards_conserved(g)
-
-
-def test_hermit_distance():
-    g = heroes("yu_ji", None, None, None)
-    assert g.distance(1, 0) == 2 and g.distance(0, 1) == 1
-    (s,) = give(g, 1, "strike")
-    assert 0 not in g.play_options(g.players[1])[s].candidates
 
 
 # ---------------------------------------------------------------- bots

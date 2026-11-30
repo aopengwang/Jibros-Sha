@@ -63,7 +63,6 @@ ZH_HEROES: dict[str, str] = {
     "sun_quan": "孙权", "gan_ning": "甘宁", "lu_meng": "吕蒙", "huang_gai": "黄盖",
     "zhou_yu": "周瑜", "da_qiao": "大乔", "lu_xun": "陆逊", "sun_shangxiang": "孙尚香",
     "hua_tuo": "华佗", "lu_bu": "吕布", "diaochan": "貂蝉",
-    "wei_lie": "魏烈", "yu_ji": "于吉",
     "chairman": "主席", "marks": "马克思", "donald": "川建国", "diddy": "滴滴",
     "yilong_ma": "马一龙", "mr_liang": "梁武锋",
     "sam_altman": "奥特曼", "dario": "达里奥", "jensen_huang": "黄仁勋", "jeffery": "杰弗里",
@@ -116,10 +115,6 @@ ZH_SKILLS: dict[str, tuple[str, str]] = {
     "rivalry": ("争风", "出牌阶段限一次：你可以弃置一张牌（手牌或装备区）并选择两名男性角色，前者视为对后者使用一张决斗（不能被无懈可击抵消）。"),
     "evening_grace": ("月华", "锁定技。结束阶段开始时，你摸一张牌。"),
     # extras (our own designs)
-    "spoils_of_war": ("战利", "锁定技。你受到伤害后，获得造成此伤害的实体牌（转化牌则获得其全部实体牌）；若没有，你摸一张牌。"),
-    "shield_wall": ("盾阵", "主公技。当你需要打出闪时，你可令其他魏势力角色依次选择是否替你打出一张闪（其防具可以协助）。"),
-    "omen": ("卜兆", "每回合限一次，一名角色的判定结果确定前，你可弃置该判定牌，并亮出一张新的牌代替之。"),
-    "hermit": ("隐逸", "锁定技。其他角色计算与你的距离+1。"),
     # modern heroes (designed at our table)
     "aura_farmer": ("刷气场", "锁定技。你的回合结束时，若你本回合未使用或打出过击，你获得1枚气场标记（至多4枚）。"),
     "do_nothing_win": ("躺赢", "出牌阶段，你可以移去1枚气场标记，观看牌堆顶的两张牌，获得其中一张并弃置另一张（可多次）。"),

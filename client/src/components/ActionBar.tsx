@@ -34,7 +34,6 @@ function respondBase(r: RespondReq, name: NameFn, you: number): string {
       return ctx.need === 2 ? t("resp.dodgeStrikeDouble", { name: by, n: nth }) : t("resp.dodgeStrike", { name: by });
     case "dodge:arrows":
       return t("resp.dodgeArrows", { name: by });
-    case "dodge:shield_wall":
     case "dodge:guard_the_throne":
       return t("resp.dodgeForLord", { name: by, skill: reasonTitle(r.reason) });
     case "strike:call_to_arms":

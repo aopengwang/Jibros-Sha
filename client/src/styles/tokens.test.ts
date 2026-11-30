@@ -69,6 +69,12 @@ describe("Ink & Lacquer tokens", () => {
     expect(new Set(ls.map((l) => l.toFixed(2))).size).toBe(4);
   });
 
+  it("the custom heroes' factions each have their own colour", () => {
+    const colours = ["red", "blue", "purple"].map((k) => token(k));
+    expect(colours.every(Boolean)).toBe(true);
+    expect(new Set([...colours, ...["wei", "shu", "wu", "qun"].map((k) => token(k))]).size).toBe(7);
+  });
+
   it("JS motion timings match the CSS tokens", () => {
     for (const [name, ms] of Object.entries(DURATION)) {
       expect(token(`dur-${name}`)).toBe(`${ms}ms`);

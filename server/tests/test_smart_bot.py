@@ -7,7 +7,7 @@ from bots import SimpleBot, SmartBot, make_bot
 from bots.arena import run
 from bots.smart import ENEMY, FRIEND
 from content.standard import new_game
-from engine import DiscardRequest, GameOver, Play, PlayRequest, RespondRequest, Zone
+from engine import ChoosePlayerRequest, DiscardRequest, GameOver, Play, PlayRequest, RespondRequest, Zone
 from engine.driver import drive, play_game
 
 from .helpers import L, R, S, Y, assert_cards_conserved, game4, give, pass_all
@@ -98,6 +98,25 @@ def test_hard_bots_beat_easy_bots():
     hard_rebels = run({"lord": "easy", "rebel": "hard", "spy": "easy"}, games, 5)
     assert hard_lord["lord"] >= base["lord"] + 15
     assert hard_rebels["rebel"] >= base["rebel"] + 10
+
+
+@pytest.mark.parametrize("bot", [SimpleBot(0), SmartBot(0)])
+def test_bots_draw_instead_of_robbing_a_lone_hand(bot):
+    """Night Raid / Tax with only one hand to rob: draw 2 instead. (Two such bots left alone
+    once stole one card back and forth forever, nobody ever drawing.)"""
+    g = new_game(4, 0, [L, R, R, Y])
+    for s in (2, 3):
+        g.players[s].alive = False
+    give(g, 1, "dodge")
+    first = ChoosePlayerRequest(seat=0, reason="tax", options=[1], optional=True)
+    assert bot(g, first) is None  # one card instead of two: draw
+    give(g, 1, "dodge")
+    g.players[2].alive = True
+    give(g, 2, "peach")
+    both = ChoosePlayerRequest(seat=0, reason="tax", options=[1, 2], optional=True)
+    assert bot(g, both) in (1, 2)  # two hands: worth it
+    rest = ChoosePlayerRequest(seat=0, reason="tax", options=[2], optional=True)
+    assert bot(g, rest) == 2  # (the second pick, same turn: take it)
 
 
 # ---------------------------------------------------------------- reading the table

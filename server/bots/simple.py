@@ -42,7 +42,7 @@ PLAY_ORDER = [
 DECLINE = {"frost_blade", "fake_death"}  # optional effects the bot never uses (it prefers dealing damage)
 GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge"}  # a hit is good for the judged player
 PICK_ORDER = ["peach", "nullify", "ex_nihilo", "dodge", "snatch", "duel", "strike"]
-ASK_FOR_LORD = {"shield_wall", "guard_the_throne", "call_to_arms"}  # the Lord asks others to play a card for them
+ASK_FOR_LORD = {"guard_the_throne", "call_to_arms"}  # the Lord asks others to play a card for them
 # Active skills this bot leaves alone: they need judgment it doesn't have.
 SKIP_SKILLS = {"open_hand", "weigh_options"}
 
@@ -50,6 +50,7 @@ SKIP_SKILLS = {"open_hand", "weigh_options"}
 class SimpleBot:
     def __init__(self, seed: int = 0):
         self.rng = random.Random(seed)
+        self._raiding: tuple[int, int] | None = None  # (game, turn) we started robbing hands in
 
     def __call__(self, game: Game, req: Request) -> Any:
         me = game.players[req.seat]
@@ -64,8 +65,6 @@ class SimpleBot:
         if isinstance(req, DiscardRequest):
             return self.rng.sample(req.options, req.count)
         if isinstance(req, ConfirmRequest):
-            if req.reason == "omen":
-                return self._omen(game, me, req)
             return req.reason not in DECLINE
         if isinstance(req, ChooseHeroRequest):
             return self.rng.choice(req.options)
@@ -74,6 +73,11 @@ class SimpleBot:
                 return me.seat if me.seat in req.options else req.options[0]
             others = [s for s in req.options if s != me.seat] or req.options
             enemies = self._enemies(game, me, others)
+            if req.reason in ("night_raid", "tax"):  # robbing hands instead of drawing 2
+                turn = (id(game), game.turn_number)
+                if self._raiding != turn and len(enemies) < 2:
+                    return None  # one card isn't worth the two we'd draw
+                self._raiding = turn
             if req.optional:
                 return self.rng.choice(enemies) if enemies else None
             return self.rng.choice(enemies or others)
@@ -103,12 +107,6 @@ class SimpleBot:
         return lord_side and seat == game.lord_seat
 
     # ------------------------------------------------------------ decisions
-
-    def _omen(self, game: Game, me: Player, req: ConfirmRequest) -> bool:
-        """Rejudge when the current outcome is bad for a friend."""
-        good_hit = req.context["judge_reason"] in GOOD_JUDGMENTS
-        good_for_them = req.context["would_hit"] == good_hit
-        return self._is_friend(game, me, req.about) and not good_for_them
 
     def _skill_play(self, game: Game, me: Player, req: PlayRequest) -> Play | None:
         """Try active skills and play-phase conversions with random legal picks."""

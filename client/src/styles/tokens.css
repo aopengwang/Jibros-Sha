@@ -46,6 +46,10 @@
   --ik-shu: #c5503f;
   --ik-wu: #4f9a80;
   --ik-qun: #b88d45;
+  /* the custom heroes' factions: kept apart from Shu's brick red and Wei's slate blue */
+  --ik-red: #d42a4c;
+  --ik-blue: #2f6fe0;
+  --ik-purple: #8b4fc9;
 
   /* ---- card type bands */
   --ik-band-basic: #b08a3e;

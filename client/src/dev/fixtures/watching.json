@@ -66,30 +66,37 @@
   "current": 3,
   "phase": "play",
   "draw_pile": 110,
-  "discard_pile": 8,
+  "discard_pile": 10,
   "processing": [],
   "attack_range": 1,
   "players": [
    {
     "seat": 0,
-    "hero": "liu_bei",
-    "kingdom": "shu",
-    "gender": "male",
+    "hero": "da_qiao",
+    "portrait": null,
+    "kingdom": "wu",
+    "gender": "female",
     "skills": [
      {
-      "id": "open_hand",
+      "id": "captivate",
       "tags": [],
-      "text": "In your play phase, any number of times: give any number of hand cards to another\nplayer. The first time in a turn that you've given away 2 or more cards in all, recover\n1 HP."
+      "text": "You may use any Diamond ♦ card (hand or equipment) as an Indulgence."
+     },
+     {
+      "id": "deflect",
+      "tags": [],
+      "text": "When you become the target of a Strike, you may discard a card (hand or equipment) to\npass the Strike to another player in your attack range (not the one who used it)."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 3,
-    "hp": 4,
-    "max_hp": 4,
+    "hp": 3,
+    "max_hp": 3,
     "alive": true,
     "chained": false,
-    "hand_count": 4,
+    "hand_count": 3,
     "equips": [
      {
       "id": 91,
@@ -109,22 +116,26 @@
    },
    {
     "seat": 1,
-    "hero": "guo_jia",
-    "kingdom": "wei",
-    "gender": "male",
+    "hero": "huang_yueying",
+    "portrait": null,
+    "kingdom": "shu",
+    "gender": "female",
     "skills": [
      {
-      "id": "heavens_will",
+      "id": "ingenuity",
       "tags": [],
-      "text": "After a judgment of yours takes effect, you take the judgment card."
+      "text": "Whenever you use a trick that isn't delayed, draw 1 card."
      },
      {
-      "id": "final_stratagem",
-      "tags": [],
-      "text": "For each 1 damage you take, look at the top 2 cards of the deck and give them out as\nyou like, one at a time, to any players (yourself included)."
+      "id": "boundless_wit",
+      "tags": [
+       "locked"
+      ],
+      "text": "Locked. Your tricks have no distance limit."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 3,
     "hp": 3,
@@ -151,24 +162,24 @@
    },
    {
     "seat": 2,
-    "hero": "zhuge_liang",
-    "kingdom": "shu",
+    "hero": "guo_jia",
+    "portrait": null,
+    "kingdom": "wei",
     "gender": "male",
     "skills": [
      {
-      "id": "star_chart",
+      "id": "heavens_will",
       "tags": [],
-      "text": "At the start of your start phase, look at the top X cards of the deck (X = living\nplayers, at most 5). Put any of them back on top in any order, and the rest on the bottom."
+      "text": "After a judgment of yours takes effect, you take the judgment card."
      },
      {
-      "id": "nothing_to_hide",
-      "tags": [
-       "locked"
-      ],
-      "text": "Locked. While you have no hand cards, you can't be targeted by Strike or Duel."
+      "id": "final_stratagem",
+      "tags": [],
+      "text": "For each 1 damage you take, look at the top 2 cards of the deck and give them out as\nyou like, one at a time, to any players (yourself included)."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 2,
     "hp": 3,
@@ -189,17 +200,29 @@
    },
    {
     "seat": 3,
-    "hero": "huang_gai",
-    "kingdom": "wu",
+    "hero": "yilong_ma",
+    "portrait": null,
+    "kingdom": "blue",
     "gender": "male",
     "skills": [
      {
-      "id": "bitter_gambit",
+      "id": "live_by_the_sword",
       "tags": [],
-      "text": "In your play phase, any number of times: lose 1 HP, then draw 2 cards."
+      "text": "You may discard a weapon card (in your hand or equipped) to use it as a Peach or a\nDuel."
+     },
+     {
+      "id": "spacex",
+      "tags": [],
+      "text": "Once per turn, at the start of your play phase, you may discard all your equipment (at\nleast 2 cards) to Launch: draw that many cards, and for the rest of this play phase your\nStrike limit is raised by the number of cards you discarded (2 to 4)."
+     },
+     {
+      "id": "gigafactory",
+      "tags": [],
+      "text": "In your play phase, any number of times: put a Club card from your hand into your\nequipment area as a +1 horse or a -1 horse (your choice). It replaces the horse in that\nslot, and it is that horse for as long as it stays equipped."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 1,
     "hp": 4,
@@ -213,28 +236,23 @@
    },
    {
     "seat": 4,
-    "hero": "huang_yueying",
-    "kingdom": "shu",
-    "gender": "female",
+    "hero": "cao_cao",
+    "portrait": null,
+    "kingdom": "wei",
+    "gender": "male",
     "skills": [
      {
-      "id": "ingenuity",
+      "id": "profit_from_loss",
       "tags": [],
-      "text": "Whenever you use a trick that isn't delayed, draw 1 card."
-     },
-     {
-      "id": "boundless_wit",
-      "tags": [
-       "locked"
-      ],
-      "text": "Locked. Your tricks have no distance limit."
+      "text": "After you take damage, you may take the card(s) that dealt it into your hand."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": null,
-    "hp": 3,
-    "max_hp": 3,
+    "hp": 4,
+    "max_hp": 4,
     "alive": true,
     "chained": false,
     "hand_count": 5,
@@ -244,33 +262,33 @@
    },
    {
     "seat": 5,
-    "hero": "wei_lie",
-    "kingdom": "wei",
+    "hero": "liu_bei",
+    "portrait": null,
+    "kingdom": "shu",
     "gender": "male",
     "skills": [
      {
-      "id": "spoils_of_war",
-      "tags": [
-       "locked"
-      ],
-      "text": "Locked. Whenever you take damage, put the physical card(s) that dealt it into your hand\n(all of them, if they were converted into one card). If there are none, draw 1 card."
+      "id": "open_hand",
+      "tags": [],
+      "text": "In your play phase, any number of times: give any number of hand cards to another\nplayer. The first time in a turn that you've given away 2 or more cards in all, recover\n1 HP."
      },
      {
-      "id": "shield_wall",
+      "id": "call_to_arms",
       "tags": [
        "lord"
       ],
-      "text": "Lord. Whenever you need to play a Dodge, you may ask the other Wei characters, in seat\norder, to play one for you (their armor may help them do it)."
+      "text": "Lord. When you need to use or play a Strike, you may ask the other Shu characters, in\nseat order, to play one for you (in your play phase: pick the target first)."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 1,
     "hp": 5,
     "max_hp": 5,
     "alive": true,
     "chained": false,
-    "hand_count": 7,
+    "hand_count": 5,
     "equips": [
      {
       "id": 98,
@@ -297,29 +315,28 @@
    },
    {
     "seat": 6,
-    "hero": "hua_tuo",
+    "hero": "lu_bu",
+    "portrait": null,
     "kingdom": "qun",
     "gender": "male",
     "skills": [
      {
-      "id": "emergency_cure",
-      "tags": [],
-      "text": "Outside your turn, you may play any red card (hand or equipment) as a Peach."
-     },
-     {
-      "id": "healing_herbs",
-      "tags": [],
-      "text": "Once per turn, in your play phase: discard a hand card to have a wounded character\n(you too) recover 1 HP."
+      "id": "unmatched_might",
+      "tags": [
+       "locked"
+      ],
+      "text": "Locked. Your Strikes take 2 Dodges to cancel. In a Duel with you, the other side must\nplay 2 Strikes each time."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 3,
-    "hp": 3,
-    "max_hp": 3,
+    "hp": 4,
+    "max_hp": 4,
     "alive": true,
     "chained": false,
-    "hand_count": 3,
+    "hand_count": 4,
     "equips": [
      {
       "id": 103,
@@ -378,18 +395,18 @@
   {
    "type": "hero_chosen",
    "seat": 5,
-   "hero": "wei_lie"
+   "hero": "liu_bei"
   },
   {
    "type": "heroes_revealed",
    "heroes": [
-    "liu_bei",
-    "guo_jia",
-    "zhuge_liang",
-    "huang_gai",
+    "da_qiao",
     "huang_yueying",
-    "wei_lie",
-    "hua_tuo"
+    "guo_jia",
+    "yilong_ma",
+    "cao_cao",
+    "liu_bei",
+    "lu_bu"
    ]
   },
   {
@@ -398,13 +415,13 @@
    "lord": 5,
    "lord_hp": 5,
    "heroes": [
-    "liu_bei",
-    "guo_jia",
-    "zhuge_liang",
-    "huang_gai",
+    "da_qiao",
     "huang_yueying",
-    "wei_lie",
-    "hua_tuo"
+    "guo_jia",
+    "yilong_ma",
+    "cao_cao",
+    "liu_bei",
+    "lu_bu"
    ]
   },
   {
@@ -782,20 +799,6 @@
    "phase": "discard"
   },
   {
-   "type": "discard",
-   "seat": 6,
-   "cards": [
-    {
-     "id": 113,
-     "name": "strike",
-     "suit": "spade",
-     "rank": 4,
-     "nature": "thunder"
-    }
-   ],
-   "reason": "discard_phase"
-  },
-  {
    "type": "phase",
    "seat": 6,
    "phase": "end"
@@ -895,30 +898,34 @@
    "slot": "armor"
   },
   {
-   "type": "skill",
-   "seat": 0,
-   "skill": "open_hand",
-   "targets": [
-    5
-   ],
-   "cards": 2
-  },
-  {
-   "type": "give",
-   "seat": 0,
-   "target": 5,
-   "reason": "open_hand"
-  },
-  {
-   "type": "give",
-   "seat": 0,
-   "target": 5,
-   "reason": "open_hand"
-  },
-  {
    "type": "phase",
    "seat": 0,
    "phase": "discard"
+  },
+  {
+   "type": "discard",
+   "seat": 0,
+   "cards": [
+    {
+     "id": 92,
+     "name": "twin_swords",
+     "suit": "spade",
+     "rank": 2
+    },
+    {
+     "id": 11,
+     "name": "strike",
+     "suit": "club",
+     "rank": 6
+    },
+    {
+     "id": 122,
+     "name": "dodge",
+     "suit": "heart",
+     "rank": 8
+    }
+   ],
+   "reason": "discard_phase"
   },
   {
    "type": "phase",
@@ -1054,18 +1061,6 @@
    "type": "phase",
    "seat": 2,
    "phase": "start"
-  },
-  {
-   "type": "skill",
-   "seat": 2,
-   "skill": "star_chart"
-  },
-  {
-   "type": "arrange",
-   "seat": 2,
-   "top": 3,
-   "bottom": 2,
-   "reason": "star_chart"
   },
   {
    "type": "phase",

@@ -25,6 +25,9 @@
 .shu { --kingdom: var(--ik-shu); }
 .wu { --kingdom: var(--ik-wu); }
 .qun { --kingdom: var(--ik-qun); }
+.red { --kingdom: var(--ik-red); }
+.blue { --kingdom: var(--ik-blue); }
+.purple { --kingdom: var(--ik-purple); }
 
 .faceWrap {
   position: relative; /* (What's up Beijing!'s wall sits on its bottom edge) */

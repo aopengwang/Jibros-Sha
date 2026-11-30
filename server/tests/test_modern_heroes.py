@@ -2,7 +2,7 @@
 import pytest
 
 from bots import SimpleBot, SmartBot
-from content.heroes import MODERN
+from content.heroes import HEROES, MODERN
 from content.names import content_info
 from content.standard import STANDARD, new_game
 from engine import Event, GameOver, Phase, Play, Suit, Zone
@@ -585,11 +585,21 @@ def test_fake_death_skips_only_the_play_phase_and_judges_damage():
 # ================================================================= content, test room, whole games
 
 
+def test_custom_heroes_belong_to_our_own_factions():
+    by_id = {h.id: str(h.kingdom) for h in HEROES}
+    assert {h: by_id[h] for h in MODERN} == {
+        "chairman": "red", "marks": "red", "mr_liang": "red",
+        "donald": "blue", "diddy": "blue", "yilong_ma": "blue", "jensen_huang": "blue",
+        "dario": "purple", "sam_altman": "purple", "jeffery": "purple",
+    }
+    assert {by_id[h.id] for h in HEROES if not h.custom} <= {"wei", "shu", "wu", "qun"}  # (classics unchanged)
+
+
 def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
     assert [names[h] for h in MODERN] == [
-        "主席", "马克思", "川建国", "滴滴", "马一龙", "梁武锋", "奥特曼", "达里奥", "黄仁勋", "杰弗里",
+        "主席", "马克思", "梁武锋", "川建国", "滴滴", "马一龙", "黄仁勋", "奥特曼", "达里奥", "杰弗里",
     ]
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]

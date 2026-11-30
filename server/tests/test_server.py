@@ -457,7 +457,7 @@ def test_http_and_websocket_end_to_end():
     with TestClient(app) as client:
         content = client.get("/api/content").json()
         assert content["cards"]["strike"]["title"] == "Strike"
-        assert any(h["id"] == "wei_lie" for h in content["heroes"])
+        assert any(h["id"] == "cao_cao" for h in content["heroes"])
         assert client.get("/").status_code == 200
         assert client.get("/debug").status_code == 200
 

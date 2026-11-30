@@ -62,11 +62,11 @@ EQUIP_VALUE = {
     "halberd": 3, "kirin_bow": 3,
 }
 HERO_TIER = {
-    "guo_jia": 9, "liu_bei": 8, "sun_quan": 8, "zhang_liao": 8, "hua_tuo": 8, "diaochan": 8, "wei_lie": 8,
+    "guo_jia": 9, "liu_bei": 8, "sun_quan": 8, "zhang_liao": 8, "hua_tuo": 8, "diaochan": 8,
     "cao_cao": 7, "sima_yi": 7, "zhuge_liang": 7, "zhao_yun": 7, "huang_yueying": 7, "zhou_yu": 7,
     "lu_xun": 7, "sun_shangxiang": 7, "da_qiao": 7, "zhen_ji": 7, "huang_gai": 7, "lu_bu": 7,
     "xiahou_dun": 6, "zhang_fei": 6, "ma_chao": 6, "gan_ning": 6, "lu_meng": 6, "guan_yu": 6,
-    "xu_chu": 5, "yu_ji": 6,
+    "xu_chu": 5,
     "chairman": 6, "marks": 6, "donald": 7, "diddy": 6, "yilong_ma": 6, "mr_liang": 7,
     "sam_altman": 7, "dario": 6, "jensen_huang": 6,
 }
@@ -97,7 +97,7 @@ JUDGE_RULES = {
     "playing_dead": lambda c: c["suit"] in ("heart", "diamond"),
     "supply_chain": lambda c: c["suit"] in ("spade", "club"),
 }
-ASK_FOR_LORD = {"shield_wall", "guard_the_throne", "call_to_arms"}  # play a card for the Lord
+ASK_FOR_LORD = {"guard_the_throne", "call_to_arms"}  # play a card for the Lord
 
 FRIEND, ENEMY = 0.3, -0.3  # relation thresholds
 
@@ -111,6 +111,7 @@ class SmartBot:
         self.dying: int | None = None
         self.game_id: int | None = None
         self._swapped: tuple[int, int] | None = None  # (game, turn) we last changed armor in
+        self._raiding: tuple[int, int] | None = None  # (game, turn) we started robbing hands in (Night Raid / Tax)
 
     # ================================================================ entry
 
@@ -927,10 +928,6 @@ class SmartBot:
         r = self.rel(game, me, req.about)
         if req.reason == "distillation":
             return self._distill(game, me, req)
-        if req.reason == "omen":
-            good_hit = req.context["judge_reason"] in GOOD_JUDGMENTS
-            good_for_them = req.context["would_hit"] == good_hit
-            return (r >= FRIEND and not good_for_them) or (r <= ENEMY and good_for_them)
         if req.reason == "frost_blade":
             t = game.players[req.about] if req.about is not None else None
             if r >= FRIEND:
@@ -958,6 +955,10 @@ class SmartBot:
         es = self._enemies(game, me, others)
         if req.reason in ("night_raid", "tax"):  # rob whoever holds the most, never a friend
             pool = es or [s for s in others if self.rel(game, me, s) < FRIEND]
+            turn = (id(game), game.turn_number)
+            if self._raiding != turn and len(pool) < 2:
+                return None  # one card instead of drawing two: not worth it (draw instead)
+            self._raiding = turn
             return max(pool, key=lambda s: self._hand_count(game, s)) if pool else None
         if req.reason == "deflect":  # pass the Strike to an enemy, the weaker the better
             return min(es, key=lambda s: game.players[s].hp) if es else None

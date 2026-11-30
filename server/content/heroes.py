@@ -1,5 +1,5 @@
 """Hero roster: the 25 heroes of the standard set (Wei 7, Shu 7, Wu 8, Qun 3), plus two
-extras of our own (Wei Lie, Yu Ji) and ten modern parody heroes designed at our table (Qun).
+ten modern parody heroes designed at our table, in our own factions (Red, Blue, Purple).
 
 Each skill plays like its counterpart in the classic game, under our own name and rules
 text (the docstring, sent to clients as-is; Chinese in content/i18n.py).
@@ -30,6 +30,7 @@ from engine import (
 from engine.model import Gen
 
 W, S, U, Q = Kingdom.WEI, Kingdom.SHU, Kingdom.WU, Kingdom.QUN
+RED, BLUE, PURPLE = Kingdom.RED, Kingdom.BLUE, Kingdom.PURPLE  # (the custom heroes' factions)
 DELAYED = ("indulgence", "lightning")
 
 
@@ -911,82 +912,6 @@ class EveningGrace(Skill):
         yield from game.draw(owner.seat, 1, reason=self.name)
 
 
-# ================================================================= extras (our own designs)
-
-
-class SpoilsOfWar(Skill):
-    """Locked. Whenever you take damage, put the physical card(s) that dealt it into your hand
-    (all of them, if they were converted into one card). If there are none, draw 1 card."""
-
-    name = "spoils_of_war"
-    locked = True
-    events = (Event.DAMAGED,)
-
-    def can_trigger(self, game, owner, event, dmg):
-        return dmg.target == owner.seat
-
-    def on_trigger(self, game, owner, event, dmg) -> Gen:
-        loot = _dealt_by(game, dmg)
-        if not loot:
-            yield from game.draw(owner.seat, 1, reason=self.name)
-            return
-        yield from _take_loose(game, owner.seat, loot, self.name)
-
-
-class ShieldWall(_AskAllies):
-    """Lord. Whenever you need to play a Dodge, you may ask the other Wei characters, in seat
-    order, to play one for you (their armor may help them do it)."""
-
-    name = "shield_wall"
-    lord = True
-    assists = frozenset({"dodge"})
-
-
-class Omen(Skill):
-    """Once per turn, before any judgment's result is decided, you may discard the judgment
-    card and reveal a new one in its place."""
-
-    name = "omen"
-    per_turn = 1
-    events = (Event.JUDGE_CARD,)
-
-    def can_trigger(self, game, owner, event, j):
-        return game.skill_ready(owner, self)
-
-    def on_trigger(self, game, owner, event, j) -> Gen:
-        ok = yield from game.ask(
-            ConfirmRequest(
-                seat=owner.seat,
-                reason=self.name,
-                about=j.seat,
-                context={
-                    "judge_reason": j.reason,
-                    "card": j.card.to_dict(),
-                    "would_hit": bool(j.hits and j.hits(j.card)),
-                },
-            )
-        )
-        if not ok:
-            return
-        game.note_skill_used(owner, self)
-        old = j.card
-        (new_id,) = game._take_from_pile(1)
-        yield from game.move_cards([old.id], Zone.DISCARD_PILE, reason=self.name)
-        yield from game.move_cards([new_id], Zone.PROCESSING, reason=self.name)
-        j.card = game.cards[new_id]
-        game._log("rejudge", seat=owner.seat, old=old.to_dict(), card=j.card.to_dict())
-
-
-class Hermit(Skill):
-    """Locked. Other players' distance to you is +1."""
-
-    name = "hermit"
-    locked = True
-
-    def distance_in(self, game, owner):
-        return 1
-
-
 # ================================================================= modern heroes (designed at our table)
 
 
@@ -1728,26 +1653,27 @@ HEROES: list[Hero] = [
     Hero("hua_tuo", "Hua Tuo", Q, 3, "male", (EmergencyCure(), HealingHerbs())),
     Hero("lu_bu", "Lü Bu", Q, 4, "male", (UnmatchedMight(),)),
     Hero("diaochan", "Diaochan", Q, 3, "female", (Rivalry(), EveningGrace())),
-    # extras: our own designs
-    Hero("wei_lie", "Wei Lie", W, 4, "male", (SpoilsOfWar(), ShieldWall())),
-    Hero("yu_ji", "Yu Ji", Q, 3, "male", (Omen(), Hermit())),
     # modern heroes: designed at our table
-    Hero("chairman", "The Chairman", Q, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
-    Hero("marks", "Marks", Q, 3, "male", (Communism(), Sharing()), custom=True),
-    Hero("donald", "Donald", Q, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
-    Hero("diddy", "Diddy", Q, 3, "male", (BabyOil(),), custom=True),
-    Hero("yilong_ma", "Yilong Ma", Q, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
-    Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
-    Hero("sam_altman", "Sam Altman", Q, 3, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
-    Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenReset()), custom=True),
-    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
-    Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),
+    # (Red)
+    Hero("chairman", "The Chairman", RED, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
+    Hero("marks", "Marks", RED, 3, "male", (Communism(), Sharing()), custom=True),
+    Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
+    # (Blue)
+    Hero("donald", "Donald", BLUE, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
+    Hero("diddy", "Diddy", BLUE, 3, "male", (BabyOil(),), custom=True),
+    Hero("yilong_ma", "Yilong Ma", BLUE, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
+    Hero("jensen_huang", "Jensen Huang", BLUE, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
+    # (Purple)
+    Hero("sam_altman", "Sam Altman", PURPLE, 3, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
+    Hero("dario", "Dario", PURPLE, 3, "male", (Safety(), TokenReset()), custom=True),
+    Hero("jeffery", "Jeffery", PURPLE, 4, "male", (TheIsland(), FakeDeath()), custom=True),
 ]
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
-MODERN = (
-    "chairman", "marks", "donald", "diddy", "yilong_ma", "mr_liang",
-    "sam_altman", "dario", "jensen_huang", "jeffery",
+MODERN = (  # by faction: Red, Blue, Purple
+    "chairman", "marks", "mr_liang",
+    "donald", "diddy", "yilong_ma", "jensen_huang",
+    "sam_altman", "dario", "jeffery",
 )
 
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).

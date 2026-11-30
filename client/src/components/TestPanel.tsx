@@ -7,7 +7,7 @@ import { Button } from "../ui/Button";
 import s from "./TestPanel.module.css";
 
 const SUITS = ["spade", "heart", "club", "diamond"] as const;
-const KINGDOMS = ["wei", "shu", "wu", "qun"];
+const KINGDOMS = ["wei", "shu", "wu", "qun", "red", "blue", "purple"];
 const TYPES = ["basic", "trick", "equipment"] as const;
 
 /**

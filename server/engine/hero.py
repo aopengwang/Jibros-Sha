@@ -11,6 +11,10 @@ class Kingdom(StrEnum):
     SHU = "shu"
     WU = "wu"
     QUN = "qun"
+    # our table's own factions, for the custom heroes: two major ones and the rest
+    RED = "red"
+    BLUE = "blue"
+    PURPLE = "purple"
 
 
 @dataclass(frozen=True)

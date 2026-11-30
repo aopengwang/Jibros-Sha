@@ -5,7 +5,7 @@ rebuild or restart needed:
 
 - `cards/<card id>.png|webp|jpg`: card art, e.g. `cards/strike.webp`. Landscape 10:7
   (e.g. 1000×700), cropped from the centre.
-- `heroes/<hero id>.png|webp|jpg`: hero portraits, e.g. `heroes/wei_lie.png`.
+- `heroes/<hero id>.png|webp|jpg`: hero portraits, e.g. `heroes/guan_yu.png`.
 - `heroes/<hero id>@<variant>.png|webp|jpg`: an alternate portrait a skill switches the hero
   card to during a game. Until the file exists, the hero keeps the usual portrait.
   - `heroes/donald@dodged_a_bullet.png`: Donald after Dodged a Bullet.

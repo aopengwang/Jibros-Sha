@@ -45,8 +45,8 @@ def test_content_info_in_both_languages():
     assert en["lang"] == "en" and zh["lang"] == "zh"
     assert en["cards"]["strike"]["title"] == "Strike" and zh["cards"]["strike"]["title"] == "击"
     assert en["cards"].keys() == zh["cards"].keys()
-    wei = {h["id"]: h for h in zh["heroes"]}["wei_lie"]
-    assert wei["name"] == "魏烈" and wei["skills"][0]["title"] == "战利"
+    guan = {h["id"]: h for h in zh["heroes"]}["guan_yu"]
+    assert guan["name"] == "关羽" and guan["skills"][0]["title"]
     assert en["skills"]["star_chart"]["text"] and zh["skills"]["star_chart"]["title"] == "星图"
     assert en["skills"]["heavens_will"]["title"] == "Heaven's Will"  # nicer than title-casing the id
     assert content_info(STANDARD, "klingon")["lang"] == "en"

@@ -1,13 +1,13 @@
 {
  "id": "arrange_deck",
  "title": "Star Chart: arrange the top of the deck",
- "seed": 0,
+ "seed": 5,
  "players": 5,
  "room": {
   "type": "room",
   "code": "DEMOS",
   "status": "playing",
-  "you": 2,
+  "you": 1,
   "host": 0,
   "members": [
    {
@@ -17,9 +17,9 @@
     "connected": true
    },
    {
-    "name": "Bot 1",
-    "bot": true,
-    "level": "hard",
+    "name": "Kai",
+    "bot": false,
+    "level": null,
     "connected": true
    },
    {
@@ -29,7 +29,7 @@
     "connected": true
    },
    {
-    "name": "Bot 2",
+    "name": "Bot 1",
     "bot": true,
     "level": "hard",
     "connected": true
@@ -49,41 +49,43 @@
   ]
  },
  "view": {
-  "you": 2,
-  "turn": 5,
-  "current": 2,
+  "you": 1,
+  "turn": 4,
+  "current": 1,
   "phase": "start",
   "draw_pile": 130,
-  "discard_pile": 9,
+  "discard_pile": 8,
   "processing": [],
   "attack_range": 1,
   "players": [
    {
     "seat": 0,
-    "hero": "liu_bei",
-    "kingdom": "shu",
+    "hero": "huang_gai",
+    "portrait": null,
+    "kingdom": "wu",
     "gender": "male",
     "skills": [
      {
-      "id": "open_hand",
+      "id": "bitter_gambit",
       "tags": [],
-      "text": "In your play phase, any number of times: give any number of hand cards to another\nplayer. The first time in a turn that you've given away 2 or more cards in all, recover\n1 HP."
+      "text": "In your play phase, any number of times: lose 1 HP, then draw 2 cards."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
-    "distance": 2,
-    "hp": 4,
+    "distance": 1,
+    "hp": 2,
     "max_hp": 4,
     "alive": true,
     "chained": false,
-    "hand_count": 1,
+    "hand_count": 2,
     "equips": [
      {
-      "id": 90,
-      "name": "crossbow",
+      "id": 95,
+      "name": "stone_axe",
       "suit": "diamond",
-      "rank": 1
+      "rank": 5
      }
     ],
     "judge": [],
@@ -91,36 +93,8 @@
    },
    {
     "seat": 1,
-    "hero": "guo_jia",
-    "kingdom": "wei",
-    "gender": "male",
-    "skills": [
-     {
-      "id": "heavens_will",
-      "tags": [],
-      "text": "After a judgment of yours takes effect, you take the judgment card."
-     },
-     {
-      "id": "final_stratagem",
-      "tags": [],
-      "text": "For each 1 damage you take, look at the top 2 cards of the deck and give them out as\nyou like, one at a time, to any players (yourself included)."
-     }
-    ],
-    "spent": [],
-    "skill_uses": {},
-    "distance": 1,
-    "hp": 3,
-    "max_hp": 3,
-    "alive": true,
-    "chained": false,
-    "hand_count": 3,
-    "equips": [],
-    "judge": [],
-    "role": null
-   },
-   {
-    "seat": 2,
     "hero": "zhuge_liang",
+    "portrait": null,
     "kingdom": "shu",
     "gender": "male",
     "skills": [
@@ -138,6 +112,7 @@
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": null,
     "hp": 3,
@@ -150,89 +125,108 @@
     "role": "rebel"
    },
    {
-    "seat": 3,
-    "hero": "wei_lie",
-    "kingdom": "wei",
-    "gender": "male",
-    "skills": [
-     {
-      "id": "spoils_of_war",
-      "tags": [
-       "locked"
-      ],
-      "text": "Locked. Whenever you take damage, put the physical card(s) that dealt it into your hand\n(all of them, if they were converted into one card). If there are none, draw 1 card."
-     },
-     {
-      "id": "shield_wall",
-      "tags": [
-       "lord"
-      ],
-      "text": "Lord. Whenever you need to play a Dodge, you may ask the other Wei characters, in seat\norder, to play one for you (their armor may help them do it)."
-     }
-    ],
-    "spent": [],
-    "skill_uses": {},
-    "distance": 1,
-    "hp": 5,
-    "max_hp": 5,
-    "alive": true,
-    "chained": false,
-    "hand_count": 5,
-    "equips": [
-     {
-      "id": 98,
-      "name": "kirin_bow",
-      "suit": "heart",
-      "rank": 5
-     },
-     {
-      "id": 107,
-      "name": "minus_horse",
-      "suit": "diamond",
-      "rank": 13
-     }
-    ],
-    "judge": [
-     {
-      "id": 84,
-      "name": "indulgence",
-      "suit": "spade",
-      "rank": 6
-     }
-    ],
-    "role": "lord"
-   },
-   {
-    "seat": 4,
-    "hero": "hua_tuo",
+    "seat": 2,
+    "hero": "lu_bu",
+    "portrait": null,
     "kingdom": "qun",
     "gender": "male",
     "skills": [
      {
-      "id": "emergency_cure",
-      "tags": [],
-      "text": "Outside your turn, you may play any red card (hand or equipment) as a Peach."
-     },
-     {
-      "id": "healing_herbs",
-      "tags": [],
-      "text": "Once per turn, in your play phase: discard a hand card to have a wounded character\n(you too) recover 1 HP."
+      "id": "unmatched_might",
+      "tags": [
+       "locked"
+      ],
+      "text": "Locked. Your Strikes take 2 Dodges to cancel. In a Duel with you, the other side must\nplay 2 Strikes each time."
      }
     ],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
-    "distance": 3,
-    "hp": 3,
-    "max_hp": 3,
+    "distance": 1,
+    "hp": 4,
+    "max_hp": 4,
     "alive": true,
     "chained": false,
-    "hand_count": 3,
+    "hand_count": 4,
+    "equips": [],
+    "judge": [],
+    "role": null
+   },
+   {
+    "seat": 3,
+    "hero": "sun_quan",
+    "portrait": null,
+    "kingdom": "wu",
+    "gender": "male",
+    "skills": [
+     {
+      "id": "weigh_options",
+      "tags": [],
+      "text": "Once per turn, in your play phase: discard any number of cards (hand or equipment),\nthen draw that many."
+     },
+     {
+      "id": "kinship",
+      "tags": [
+       "locked",
+       "lord"
+      ],
+      "text": "Lord, locked. When another Wu character saves you from dying with a Peach, you\nrecover 1 extra HP."
+     }
+    ],
+    "spent": [],
+    "tokens": {},
+    "skill_uses": {},
+    "distance": 3,
+    "hp": 4,
+    "max_hp": 5,
+    "alive": true,
+    "chained": false,
+    "hand_count": 4,
     "equips": [
      {
-      "id": 103,
+      "id": 159,
       "name": "plus_horse",
-      "suit": "club",
-      "rank": 5
+      "suit": "diamond",
+      "rank": 13
+     },
+     {
+      "id": 91,
+      "name": "piercing_sword",
+      "suit": "spade",
+      "rank": 6
+     }
+    ],
+    "judge": [],
+    "role": "lord"
+   },
+   {
+    "seat": 4,
+    "hero": "zhao_yun",
+    "portrait": null,
+    "kingdom": "shu",
+    "gender": "male",
+    "skills": [
+     {
+      "id": "unwavering_spear",
+      "tags": [],
+      "text": "You may use or play a Strike as a Dodge, and a Dodge as a Strike."
+     }
+    ],
+    "spent": [],
+    "tokens": {},
+    "skill_uses": {},
+    "distance": 2,
+    "hp": 4,
+    "max_hp": 4,
+    "alive": true,
+    "chained": false,
+    "hand_count": 4,
+    "equips": [
+     {
+      "id": 99,
+      "name": "eight_trigrams",
+      "suit": "spade",
+      "rank": 2
      }
     ],
     "judge": [],
@@ -241,28 +235,28 @@
   ],
   "hand": [
    {
-    "id": 24,
-    "name": "strike",
+    "id": 153,
+    "name": "nullify",
+    "suit": "spade",
+    "rank": 13
+   },
+   {
+    "id": 97,
+    "name": "halberd",
     "suit": "diamond",
-    "rank": 6
+    "rank": 12
    },
    {
-    "id": 64,
-    "name": "snatch",
-    "suit": "spade",
-    "rank": 4
-   },
-   {
-    "id": 136,
+    "id": 139,
     "name": "wine",
-    "suit": "spade",
+    "suit": "diamond",
     "rank": 9
    },
    {
-    "id": 37,
-    "name": "dodge",
+    "id": 26,
+    "name": "strike",
     "suit": "diamond",
-    "rank": 5
+    "rank": 8
    }
   ],
   "result": null
@@ -271,16 +265,16 @@
   {
    "type": "hero_chosen",
    "seat": 3,
-   "hero": "wei_lie"
+   "hero": "sun_quan"
   },
   {
    "type": "heroes_revealed",
    "heroes": [
-    "liu_bei",
-    "guo_jia",
+    "huang_gai",
     "zhuge_liang",
-    "wei_lie",
-    "hua_tuo"
+    "lu_bu",
+    "sun_quan",
+    "zhao_yun"
    ]
   },
   {
@@ -289,11 +283,11 @@
    "lord": 3,
    "lord_hp": 5,
    "heroes": [
-    "liu_bei",
-    "guo_jia",
+    "huang_gai",
     "zhuge_liang",
-    "wei_lie",
-    "hua_tuo"
+    "lu_bu",
+    "sun_quan",
+    "zhao_yun"
    ]
   },
   {
@@ -318,39 +312,39 @@
    "type": "draw",
    "seat": 1,
    "count": 4,
-   "reason": "deal"
+   "reason": "deal",
+   "cards": [
+    {
+     "id": 153,
+     "name": "nullify",
+     "suit": "spade",
+     "rank": 13
+    },
+    {
+     "id": 97,
+     "name": "halberd",
+     "suit": "diamond",
+     "rank": 12
+    },
+    {
+     "id": 139,
+     "name": "wine",
+     "suit": "diamond",
+     "rank": 9
+    },
+    {
+     "id": 26,
+     "name": "strike",
+     "suit": "diamond",
+     "rank": 8
+    }
+   ]
   },
   {
    "type": "draw",
    "seat": 2,
    "count": 4,
-   "reason": "deal",
-   "cards": [
-    {
-     "id": 24,
-     "name": "strike",
-     "suit": "diamond",
-     "rank": 6
-    },
-    {
-     "id": 64,
-     "name": "snatch",
-     "suit": "spade",
-     "rank": 4
-    },
-    {
-     "id": 136,
-     "name": "wine",
-     "suit": "spade",
-     "rank": 9
-    },
-    {
-     "id": 37,
-     "name": "dodge",
-     "suit": "diamond",
-     "rank": 5
-    }
-   ]
+   "reason": "deal"
   },
   {
    "type": "turn_start",
@@ -387,10 +381,10 @@
    "type": "use",
    "seat": 3,
    "card": {
-    "id": 98,
-    "name": "kirin_bow",
-    "suit": "heart",
-    "rank": 5
+    "id": 159,
+    "name": "plus_horse",
+    "suit": "diamond",
+    "rank": 13
    },
    "targets": []
   },
@@ -398,21 +392,21 @@
    "type": "equip",
    "seat": 3,
    "card": {
-    "id": 98,
-    "name": "kirin_bow",
-    "suit": "heart",
-    "rank": 5
+    "id": 159,
+    "name": "plus_horse",
+    "suit": "diamond",
+    "rank": 13
    },
-   "slot": "weapon"
+   "slot": "plus_horse"
   },
   {
    "type": "use",
    "seat": 3,
    "card": {
-    "id": 107,
-    "name": "minus_horse",
-    "suit": "diamond",
-    "rank": 13
+    "id": 91,
+    "name": "piercing_sword",
+    "suit": "spade",
+    "rank": 6
    },
    "targets": []
   },
@@ -420,12 +414,12 @@
    "type": "equip",
    "seat": 3,
    "card": {
-    "id": 107,
-    "name": "minus_horse",
-    "suit": "diamond",
-    "rank": 13
+    "id": 91,
+    "name": "piercing_sword",
+    "suit": "spade",
+    "rank": 6
    },
-   "slot": "minus_horse"
+   "slot": "weapon"
   },
   {
    "type": "phase",
@@ -472,10 +466,10 @@
    "type": "use",
    "seat": 4,
    "card": {
-    "id": 103,
-    "name": "plus_horse",
-    "suit": "club",
-    "rank": 5
+    "id": 99,
+    "name": "eight_trigrams",
+    "suit": "spade",
+    "rank": 2
    },
    "targets": []
   },
@@ -483,63 +477,55 @@
    "type": "equip",
    "seat": 4,
    "card": {
-    "id": 103,
-    "name": "plus_horse",
-    "suit": "club",
-    "rank": 5
-   },
-   "slot": "plus_horse"
-  },
-  {
-   "type": "use",
-   "seat": 4,
-   "card": {
-    "id": 84,
-    "name": "indulgence",
+    "id": 99,
+    "name": "eight_trigrams",
     "suit": "spade",
-    "rank": 6
+    "rank": 2
    },
-   "targets": [
-    3
-   ]
+   "slot": "armor"
   },
   {
    "type": "use",
    "seat": 4,
    "card": {
-    "id": 18,
-    "name": "strike",
-    "suit": "club",
-    "rank": 10
-   },
-   "targets": [
-    3
-   ]
-  },
-  {
-   "type": "respond",
-   "seat": 1,
-   "card": {
-    "id": 35,
-    "name": "dodge",
-    "suit": "diamond",
+    "id": 63,
+    "name": "snatch",
+    "suit": "spade",
     "rank": 3
    },
-   "reason": "shield_wall"
+   "targets": [
+    0
+   ]
+  },
+  {
+   "type": "take",
+   "seat": 4,
+   "target": 0,
+   "zone": "hand"
+  },
+  {
+   "type": "use",
+   "seat": 4,
+   "card": {
+    "id": 7,
+    "name": "strike",
+    "suit": "club",
+    "rank": 2
+   },
+   "targets": [
+    0
+   ]
   },
   {
    "type": "respond",
-   "seat": 3,
+   "seat": 0,
    "card": {
-    "id": -1,
+    "id": 40,
     "name": "dodge",
-    "suit": "none",
-    "rank": 0,
-    "virtual": true,
-    "color": "none"
+    "suit": "diamond",
+    "rank": 8
    },
-   "reason": "strike",
-   "via": "shield_wall"
+   "reason": "strike"
   },
   {
    "type": "phase",
@@ -586,10 +572,10 @@
    "type": "use",
    "seat": 0,
    "card": {
-    "id": 91,
-    "name": "piercing_sword",
-    "suit": "spade",
-    "rank": 6
+    "id": 95,
+    "name": "stone_axe",
+    "suit": "diamond",
+    "rank": 5
    },
    "targets": []
   },
@@ -597,135 +583,116 @@
    "type": "equip",
    "seat": 0,
    "card": {
-    "id": 91,
-    "name": "piercing_sword",
-    "suit": "spade",
-    "rank": 6
-   },
-   "slot": "weapon"
-  },
-  {
-   "type": "use",
-   "seat": 0,
-   "card": {
-    "id": 55,
-    "name": "ex_nihilo",
-    "suit": "heart",
-    "rank": 9
-   },
-   "targets": [
-    0
-   ]
-  },
-  {
-   "type": "draw",
-   "seat": 0,
-   "count": 2,
-   "reason": "ex_nihilo"
-  },
-  {
-   "type": "use",
-   "seat": 0,
-   "card": {
-    "id": 90,
-    "name": "crossbow",
+    "id": 95,
+    "name": "stone_axe",
     "suit": "diamond",
-    "rank": 1
-   },
-   "targets": []
-  },
-  {
-   "type": "discard",
-   "seat": 0,
-   "cards": [
-    {
-     "id": 91,
-     "name": "piercing_sword",
-     "suit": "spade",
-     "rank": 6
-    }
-   ],
-   "reason": "replace_equip"
-  },
-  {
-   "type": "equip",
-   "seat": 0,
-   "card": {
-    "id": 90,
-    "name": "crossbow",
-    "suit": "diamond",
-    "rank": 1
+    "rank": 5
    },
    "slot": "weapon"
   },
   {
    "type": "skill",
    "seat": 0,
-   "skill": "open_hand",
-   "targets": [
-    3
-   ],
-   "cards": 1
+   "skill": "bitter_gambit",
+   "targets": [],
+   "cards": 0
   },
   {
-   "type": "give",
+   "type": "lose_hp",
    "seat": 0,
-   "target": 3,
-   "reason": "open_hand"
+   "amount": 1,
+   "hp": 3,
+   "reason": "bitter_gambit"
+  },
+  {
+   "type": "draw",
+   "seat": 0,
+   "count": 2,
+   "reason": "bitter_gambit"
+  },
+  {
+   "type": "skill",
+   "seat": 0,
+   "skill": "bitter_gambit",
+   "targets": [],
+   "cards": 0
+  },
+  {
+   "type": "lose_hp",
+   "seat": 0,
+   "amount": 1,
+   "hp": 2,
+   "reason": "bitter_gambit"
+  },
+  {
+   "type": "draw",
+   "seat": 0,
+   "count": 2,
+   "reason": "bitter_gambit"
   },
   {
    "type": "use",
    "seat": 0,
    "card": {
-    "id": 149,
-    "name": "supply_shortage",
-    "suit": "club",
-    "rank": 4
-   },
-   "targets": [
-    1
-   ]
-  },
-  {
-   "type": "use",
-   "seat": 0,
-   "card": {
-    "id": 138,
-    "name": "wine",
-    "suit": "club",
-    "rank": 9
-   },
-   "targets": []
-  },
-  {
-   "type": "use",
-   "seat": 0,
-   "card": {
-    "id": 120,
+    "id": 28,
     "name": "strike",
-    "suit": "club",
-    "rank": 7,
-    "nature": "thunder"
-   },
-   "targets": [
-    1
-   ]
-  },
-  {
-   "type": "respond",
-   "seat": 1,
-   "card": {
-    "id": 129,
-    "name": "dodge",
     "suit": "diamond",
     "rank": 10
    },
-   "reason": "strike"
+   "targets": [
+    3
+   ]
+  },
+  {
+   "type": "damage",
+   "source": 0,
+   "target": 3,
+   "amount": 1,
+   "nature": "normal",
+   "hp": 4,
+   "card": {
+    "id": 28,
+    "name": "strike",
+    "suit": "diamond",
+    "rank": 10
+   }
   },
   {
    "type": "phase",
    "seat": 0,
    "phase": "discard"
+  },
+  {
+   "type": "discard",
+   "seat": 0,
+   "cards": [
+    {
+     "id": 0,
+     "name": "strike",
+     "suit": "spade",
+     "rank": 7
+    },
+    {
+     "id": 113,
+     "name": "strike",
+     "suit": "spade",
+     "rank": 4,
+     "nature": "thunder"
+    },
+    {
+     "id": 18,
+     "name": "strike",
+     "suit": "club",
+     "rank": 10
+    },
+    {
+     "id": 32,
+     "name": "dodge",
+     "suit": "heart",
+     "rank": 13
+    }
+   ],
+   "reason": "discard_phase"
   },
   {
    "type": "phase",
@@ -741,110 +708,6 @@
    "type": "phase",
    "seat": 1,
    "phase": "start"
-  },
-  {
-   "type": "phase",
-   "seat": 1,
-   "phase": "judge"
-  },
-  {
-   "type": "delayed",
-   "seat": 1,
-   "card": {
-    "id": 149,
-    "name": "supply_shortage",
-    "suit": "club",
-    "rank": 4
-   }
-  },
-  {
-   "type": "judge",
-   "seat": 1,
-   "reason": "supply_shortage",
-   "card": {
-    "id": 80,
-    "name": "nullify",
-    "suit": "spade",
-    "rank": 11
-   }
-  },
-  {
-   "type": "judge_result",
-   "seat": 1,
-   "reason": "supply_shortage",
-   "card": {
-    "id": 80,
-    "name": "nullify",
-    "suit": "spade",
-    "rank": 11
-   },
-   "hit": true
-  },
-  {
-   "type": "skill",
-   "seat": 1,
-   "skill": "heavens_will"
-  },
-  {
-   "type": "take",
-   "seat": 1,
-   "target": null,
-   "zone": "processing",
-   "reason": "heavens_will",
-   "cards": [
-    {
-     "id": 80,
-     "name": "nullify",
-     "suit": "spade",
-     "rank": 11
-    }
-   ]
-  },
-  {
-   "type": "phase_skipped",
-   "seat": 1,
-   "phase": "draw"
-  },
-  {
-   "type": "phase",
-   "seat": 1,
-   "phase": "play"
-  },
-  {
-   "type": "recast",
-   "seat": 1,
-   "card": {
-    "id": 146,
-    "name": "iron_chain",
-    "suit": "club",
-    "rank": 13
-   }
-  },
-  {
-   "type": "draw",
-   "seat": 1,
-   "count": 1,
-   "reason": "recast"
-  },
-  {
-   "type": "phase",
-   "seat": 1,
-   "phase": "discard"
-  },
-  {
-   "type": "phase",
-   "seat": 1,
-   "phase": "end"
-  },
-  {
-   "type": "turn_start",
-   "seat": 2,
-   "turn": 5
-  },
-  {
-   "type": "phase",
-   "seat": 2,
-   "phase": "start"
   }
  ],
  "waiting": null,
@@ -852,47 +715,46 @@
   "id": 1,
   "req": {
    "kind": "arrange",
-   "seat": 2,
+   "seat": 1,
    "error": null,
    "reason": "star_chart",
    "options": [
-    151,
-    113,
-    156,
-    7,
-    153
+    1,
+    53,
+    141,
+    122,
+    125
    ],
    "cards": [
     {
-     "id": 151,
-     "name": "nullify",
+     "id": 1,
+     "name": "strike",
+     "suit": "spade",
+     "rank": 8
+    },
+    {
+     "id": 53,
+     "name": "ex_nihilo",
      "suit": "heart",
-     "rank": 1
+     "rank": 7
     },
     {
-     "id": 113,
-     "name": "strike",
-     "suit": "spade",
-     "rank": 4,
-     "nature": "thunder"
+     "id": 141,
+     "name": "fire_attack",
+     "suit": "heart",
+     "rank": 3
     },
     {
-     "id": 156,
-     "name": "silver_lion",
-     "suit": "club",
-     "rank": 1
+     "id": 122,
+     "name": "dodge",
+     "suit": "heart",
+     "rank": 8
     },
     {
-     "id": 7,
-     "name": "strike",
-     "suit": "club",
-     "rank": 2
-    },
-    {
-     "id": 153,
-     "name": "nullify",
-     "suit": "spade",
-     "rank": 13
+     "id": 125,
+     "name": "dodge",
+     "suit": "heart",
+     "rank": 12
     }
    ],
    "allow_bottom": true

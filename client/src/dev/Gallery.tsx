@@ -11,7 +11,7 @@ import s from "./Gallery.module.css";
 const SWATCHES: [string, string][] = [
   ["Lacquer", "lacquer"], ["Ember", "ember"], ["Panel", "panel"], ["Rice paper", "paper"],
   ["Ink", "ink"], ["Vermilion", "vermilion"], ["Lamp gold", "gold"], ["Jade", "jade"],
-  ["Wei", "wei"], ["Shu", "shu"], ["Wu", "wu"], ["Qun", "qun"],
+  ["Wei", "wei"], ["Shu", "shu"], ["Wu", "wu"], ["Qun", "qun"], ["Red", "red"], ["Blue", "blue"], ["Misc (purple)", "purple"],
   ["Basic band", "band-basic"], ["Trick band", "band-trick"], ["Equipment band", "band-equipment"],
 ];
 

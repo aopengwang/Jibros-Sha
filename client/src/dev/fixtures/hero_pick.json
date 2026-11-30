@@ -61,10 +61,12 @@
    {
     "seat": 0,
     "hero": "blank",
+    "portrait": null,
     "kingdom": "",
     "gender": "male",
     "skills": [],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 2,
     "hp": 4,
@@ -79,10 +81,12 @@
    {
     "seat": 1,
     "hero": "blank",
+    "portrait": null,
     "kingdom": "",
     "gender": "male",
     "skills": [],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 2,
     "hp": 4,
@@ -97,10 +101,12 @@
    {
     "seat": 2,
     "hero": "blank",
+    "portrait": null,
     "kingdom": "",
     "gender": "male",
     "skills": [],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 1,
     "hp": 4,
@@ -115,10 +121,12 @@
    {
     "seat": 3,
     "hero": "blank",
+    "portrait": null,
     "kingdom": "",
     "gender": "male",
     "skills": [],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": null,
     "hp": 4,
@@ -133,10 +141,12 @@
    {
     "seat": 4,
     "hero": "blank",
+    "portrait": null,
     "kingdom": "",
     "gender": "male",
     "skills": [],
     "spent": [],
+    "tokens": {},
     "skill_uses": {},
     "distance": 1,
     "hp": 4,
@@ -162,11 +172,12 @@
    "error": null,
    "options": [
     "cao_cao",
+    "chairman",
+    "donald",
     "liu_bei",
     "sun_quan",
-    "wei_lie",
-    "huang_yueying",
-    "gan_ning"
+    "lu_bu",
+    "sam_altman"
    ]
   },
   "timeout": 30
