@@ -35,7 +35,8 @@ def script(*plays, **by_kind):
 
 
 def first(req):
-    return req.options[0]
+    """The first card on offer (or nothing, when someone under attack has none to play)."""
+    return req.options[0] if req.options else None
 
 
 def drawn(g, reason):

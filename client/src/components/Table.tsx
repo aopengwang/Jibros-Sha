@@ -81,7 +81,7 @@ export function Table({ net }: { net: NetState }) {
   const [hideResultFor, setHideResultFor] = useState<number | null>(null);
   const [arenaRef, arena] = useSize<HTMLDivElement>();
   const [handRef, hand] = useSize<HTMLDivElement>();
-  // where the pointer is along the hand (px from the row's left edge at rest), or null
+  // where the pointer is along the hand (px from the row's left edge), or null
   const [handPointer, setHandPointer] = useState<number | null>(null);
   const win = useWindowSize();
   const scale = useUiScale(); // the window in the app's own (zoomed) pixels picks card sizes
@@ -163,6 +163,7 @@ export function Table({ net }: { net: NetState }) {
       ? tableLayout(opponents.length, arena.width, arena.height, tier.centerH, PROMPT_RESERVE, tier.dockH - 20)
       : null;
   const restRow = handRow(handCards.length, hand.width, tier.handW);
+  // (a pure function of where the pointer is: the same spot always gives the same spread)
   const row = handPointer == null ? restRow : handRow(handCards.length, hand.width, tier.handW, handPointer);
   /** The middle of a card's visible strip at rest (where a keyboard focus "points"). */
   const stripMiddle = (i: number) => {
@@ -431,25 +432,32 @@ export function Table({ net }: { net: NetState }) {
 
       {/* The full log and chat: the whole right-hand column, top bar to bottom edge. */}
       <aside className={`log-panel ${showLog ? "open" : ""}`}>
-        <div className="side-tabs" role="tablist" aria-label={t("table.sidePanel")}>
-          <button type="button" role="tab" aria-selected={tab === "log"} onClick={() => setTab("log")}>
-            {t("table.logTab")}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "chat"} className="chat-tab" onClick={() => setTab("chat")}>
-            {t("chat.title")}
-            {unread > 0 && <span className="unread">{unread}</span>}
-          </button>
-        </div>
         {tab === "log" ? (
           // Log lines are third-person sentences ("X draws 2"), so use real names there.
           <LogPanel log={log} name={(seat) => (seat == null ? "?" : nameOf(seat))} />
         ) : (
           <ChatBox messages={chat} you={view.you} inputRef={chatInput} className="side-chat" />
         )}
-        {/* along the bottom, where the mini panel's button was: back to the table */}
+        {/* along the bottom, like the mini panel: Log | Chat, and back to the table */}
         <div className="side-foot">
-          <Button shape="pill" className="side-close" onClick={() => setShowLog(false)}>
-            {t("table.minimize")}
+          <div className="mini-tabs" role="tablist" aria-label={t("table.sidePanel")}>
+            <button type="button" role="tab" aria-selected={tab === "log"} onClick={() => setTab("log")}>
+              {t("table.logTab")}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "chat"} className="chat-tab" onClick={() => setTab("chat")}>
+              {t("chat.title")}
+              {unread > 0 && <span className="unread">{unread}</span>}
+            </button>
+          </div>
+          <Button
+            shape="pill"
+            className="side-close"
+            onClick={() => {
+              setMiniTab(tab); // collapse to the same tab (log or chat)
+              setShowLog(false);
+            }}
+          >
+            {t("table.collapse")}
           </Button>
         </div>
       </aside>

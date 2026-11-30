@@ -62,29 +62,34 @@
 
 /* cards a player shows the whole table (Fire Attack, What's up Beijing!), held up in the
    middle for a few seconds */
+/* Cards shown to everyone. Sized like the middle-of-the-table edict (ActionBar) and the
+   judgment panel (fx/Judgment.module.css): a 22px title, 120px cards, 360-640px wide. */
 .reveal {
   position: absolute;
   left: 50%;
   top: 42%;
-  max-width: min(86%, 760px);
+  box-sizing: border-box;
+  min-width: min(360px, 92%);
+  max-width: min(640px, 92%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--ik-space-2);
-  padding: var(--ik-space-3) var(--ik-space-4, 20px);
+  gap: 12px;
+  padding: 16px 24px 20px;
   /* the selected theme's floating panel (lacquer, jade felt, or daylight paper) */
   border: 1px solid var(--ik-gold-line-strong);
   border-radius: var(--ik-radius-lg);
   background: var(--ik-float);
   color: var(--ik-text);
   box-shadow: var(--ik-shadow-modal);
+  pointer-events: none; /* (to look at only: never blocks a click on the table under it) */
   transform: translate(-50%, -50%);
   animation: reveal calc(var(--reveal) * var(--fx-slow, 1)) var(--ik-ease-out) forwards;
 }
 
 .revealTitle {
-  font: 700 var(--ik-text-md) var(--ik-font-display);
-  color: var(--ik-gold);
+  font: 700 var(--ik-text-xl) / 1.25 var(--ik-font-display);
+  color: var(--ik-text-strong);
   text-align: center;
 }
 
@@ -92,11 +97,11 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--ik-space-2);
+  gap: 10px;
 }
 
 .revealNote {
-  font: 600 var(--ik-text-sm) var(--ik-font-body);
+  font: 600 var(--ik-text-md) var(--ik-font-body);
   color: var(--ik-danger-text); /* (readable on every theme's panel) */
   text-align: center;
 }

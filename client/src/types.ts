@@ -125,6 +125,8 @@ export interface PlayOption {
   target_count: number;
   candidates: number[];
   min_targets: number | null;
+  /** Targets this card would be wasted on: [seat, the armor that stops it outright]. */
+  futile?: [number, string][];
 }
 
 export interface ConvertOption {

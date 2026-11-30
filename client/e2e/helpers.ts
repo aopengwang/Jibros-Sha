@@ -1,9 +1,15 @@
 // Shared by the full-game browser tests.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-export type Labels = { endPhase: string; pass: string[]; confirm: string; use: string };
-export const EN: Labels = { endPhase: "End play phase", pass: ["Don't play", "No", "None"], confirm: "Confirm", use: "Use" };
-export const ZH: Labels = { endPhase: "结束出牌", pass: ["不出", "否", "不选"], confirm: "确定", use: "使用" };
+export type Labels = { endPhase: string; pass: string[]; confirm: string; use: string; useAnyway: string };
+export const EN: Labels = {
+  endPhase: "End play phase",
+  pass: ["Don't play", "Take damage", "No", "None"],
+  confirm: "Confirm",
+  use: "Use",
+  useAnyway: "Use anyway",
+};
+export const ZH: Labels = { endPhase: "结束出牌", pass: ["不出", "承受伤害", "否", "不选"], confirm: "确定", use: "使用", useAnyway: "仍然使用" };
 
 /**
  * Answer whatever the game asks, the way a cautious-but-legal player would.
@@ -12,6 +18,21 @@ export const ZH: Labels = { endPhase: "结束出牌", pass: ["不出", "否", "�
  */
 /** Where a player points at a hand card: its left strip, which shows even in a crowded hand. */
 const CARD_EDGE = { position: { x: 12, y: 40 } };
+
+/**
+ * Click a hand card the way a player's mouse reaches it: from off the hand. (The hand spreads
+ * out around the pointer; a test's mouse jumping straight from one card to another while the
+ * hand is still spread would land on a different card than it aimed at.)
+ */
+export async function clickHandCard(page: Page, card: Locator): Promise<void> {
+  await page.mouse.move(2, 2); // off the hand: it settles back into its stack...
+  await page.waitForTimeout(250); // (its slide back takes 150ms)
+  // ...then straight in and click, as a hand does: the pointer arriving spreads the stack
+  // around it, keeping the card it aimed at under it. (Waiting for the card to "stop moving"
+  // first would chase the spread each retry, since the pointer is what moves it.)
+  // (a card that's gone meanwhile, e.g. the hand changed: give up on it, the next step looks again)
+  await card.click({ ...CARD_EDGE, force: true, timeout: 3000 }).catch(() => {});
+}
 
 export async function step(page: Page, labels: Labels, { holdPlay = false } = {}) {
   const bar = page.locator(".action-bar.active");
@@ -25,18 +46,26 @@ export async function step(page: Page, labels: Labels, { holdPlay = false } = {}
     return;
   }
   if (!(await bar.isVisible().catch(() => false))) return;
+  // Warned that the card would be wasted (a Strike the target's armor stops): go ahead.
+  const anyway = page.getByRole("button", { name: labels.useAnyway, exact: true });
+  if (await anyway.isVisible().catch(() => false)) {
+    await anyway.click();
+    return;
+  }
   const endPhase = page.getByRole("button", { name: labels.endPhase, exact: true });
   if (holdPlay && (await page.locator(".action-bar.active .end-phase").count())) return;
   if (await endPhase.isVisible().catch(() => false)) {
     // Our turn: try the first playable card on the first legal target, else end the phase.
     const card = page.locator(".hand .card.clickable").first();
     if (await card.isVisible().catch(() => false)) {
-      await card.click(CARD_EDGE);
+      await clickHandCard(page, card);
       const seat = page.locator(".seat.clickable").first();
       if (await seat.isVisible().catch(() => false)) await seat.click();
       const use = page.getByRole("button", { name: labels.use, exact: true });
       if (await use.isEnabled().catch(() => false)) {
         await use.click();
+        // (a Strike the target's armor would stop: warned first, then it goes ahead)
+        if (await anyway.isVisible().catch(() => false)) await anyway.click();
         return;
       }
     }
@@ -60,7 +89,7 @@ export async function step(page: Page, labels: Labels, { holdPlay = false } = {}
     const cards = page.locator(".hand .card.clickable, .equip-pick"); // (your equipment counts too)
     for (let i = 0; i < (await cards.count()) && !(await confirm.isEnabled()); i++) {
       const c = cards.nth(i);
-      await ((await c.evaluate((el) => el.classList.contains("equip-pick"))) ? c.click() : c.click(CARD_EDGE));
+      await ((await c.evaluate((el) => el.classList.contains("equip-pick"))) ? c.click() : clickHandCard(page, c));
     }
     const seat = page.locator(".seat.clickable").first();
     if (!(await confirm.isEnabled()) && (await seat.isVisible().catch(() => false))) await seat.click();

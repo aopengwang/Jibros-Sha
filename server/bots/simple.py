@@ -167,6 +167,8 @@ class SimpleBot:
         return None
 
     def _respond(self, game: Game, me: Player, req: RespondRequest) -> Any:
+        if not req.options and not req.conversions:  # nothing to play (asked anyway: an attack)
+            return None
         if not req.options:  # only a conversion (e.g. 2 cards as a Strike) is possible
             conv = req.conversions[0]
             pick = self._respond(game, me, RespondRequest(

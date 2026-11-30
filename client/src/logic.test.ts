@@ -283,9 +283,15 @@ group("sounds", () => {
     const e = (type: string, more: Record<string, unknown> = {}) => ({ type, ...more });
     expect(
       soundsFor([e("use"), e("respond"), e("equip"), e("damage"), e("recover"), e("death"), e("draw"), e("turn_start", { seat: 2 })], 2),
-    ).toEqual(["card", "card", "equip", "damage", "heal", "death", "turn"]);
+    ).toEqual(["card", "card", "equip", "damage", "heal", "death", "card", "turn"]);
     expect(soundsFor([e("turn_start", { seat: 1 })], 2)).toEqual([]); // someone else's turn: no bell
-    expect(soundsFor([e("draw", { seat: 2, count: 2 }), e("draw", { seat: 1, count: 2 })], 2)).toEqual(["select"]); // only your draws
+    // cards moving anywhere make the card sound (anyone's draw, discards, cards changing hands)
+    expect(soundsFor([e("draw", { seat: 1, count: 2 }), e("discard", { seat: 1 }), e("take"), e("give")], 2)).toEqual([
+      "card",
+      "card",
+      "card",
+      "card",
+    ]);
     expect(soundsFor([e("reshuffle", { draw_pile: 80 })], 2)).toEqual(["shuffle"]);
     expect(soundsFor([e("game_over", { winners: [0, 2] })], 2)).toEqual(["victory"]);
     expect(soundsFor([e("game_over", { winners: [0, 1] })], 2)).toEqual(["defeat"]);

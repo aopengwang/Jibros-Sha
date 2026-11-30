@@ -90,6 +90,9 @@ select:focus-visible {
   overflow: clip;
   display: grid;
   grid-template-rows: 48px minmax(0, 1fr) var(--dock-h, 280px); /* sizes: layout.ts sizeTier */
+  /* The full log/chat column. The mini one in the dock is exactly as wide as this one's
+     bottom bar, so its Log | Chat switch and Expand/Collapse button sit in the same place. */
+  --side-w: 300px;
   background: var(--ik-table-bg);
 }
 .topbar {
@@ -116,7 +119,7 @@ select:focus-visible {
 .table-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: clip; overflow-clip-margin: 40px; }
 /* The full log (when open) is the whole right-hand column, beside the table and the dock. */
 @media (min-width: 1100px) {
-  .table-screen.log-open { grid-template-columns: minmax(0, 1fr) 300px; }
+  .table-screen.log-open { grid-template-columns: minmax(0, 1fr) var(--side-w); }
   .table-screen.log-open > .topbar { grid-column: 1 / -1; }
   .table-screen.log-open > .table-main { grid-column: 1; grid-row: 2; }
   .table-screen.log-open > .dock { grid-column: 1; grid-row: 3; }
@@ -225,7 +228,7 @@ select:focus-visible {
     top: 48px; /* (under the top bar, down to the bottom edge) */
     right: 0;
     bottom: 0;
-    width: min(320px, 90%);
+    width: min(var(--side-w, 300px), 90%);
     z-index: 20;
     background: var(--ik-float);
     box-shadow: var(--ik-shadow-modal);
@@ -326,7 +329,9 @@ select:focus-visible {
      window's edge, where the table screen clips them) */
   overflow: visible;
 }
-.dock.with-ticker { grid-template-columns: auto minmax(0, 1fr) 250px; }
+/* (the full panel's width less its border (1) and bottom-bar padding (16) and the dock's
+   right padding (16): the same edges as that bar's contents) */
+.dock.with-ticker { grid-template-columns: auto minmax(0, 1fr) calc(var(--side-w, 300px) - 33px); }
 /* Your hero card: the same size as everyone else's (--self-w, layout.ts), standing on the
    dock's floor and rising out of it into the table's bottom-left corner when it's taller
    (the seats there stop short of it; the prompt keeps clear of it). Before the table is
@@ -416,8 +421,10 @@ select:focus-visible {
 .side-foot {
   flex: none;
   display: flex;
-  justify-content: flex-end;
-  padding: 8px var(--ik-space-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px 10px; /* (the same edges as the mini panel's bottom row in the dock) */
   border-top: 1px solid var(--ik-gold-line);
 }
 @media (min-width: 1001px) {

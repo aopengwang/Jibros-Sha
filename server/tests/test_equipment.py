@@ -24,7 +24,8 @@ def agent(**by_kind):
 
 
 def first_option(req):
-    return req.options[0]
+    """The first card on offer (or nothing, when someone under attack has none to play)."""
+    return req.options[0] if req.options else None
 
 
 def candidates(g, seat, card_id):
@@ -141,7 +142,7 @@ def test_twin_swords_same_gender_does_nothing():
     (s,) = give(g, 0, "strike")
     kinds = []
     drive(g.use_card(0, s, [1]), lambda r: kinds.append(r.kind) or r.default())
-    assert kinds == []
+    assert kinds == ["respond"]  # (only the Dodge they don't have: Twin Swords offers nothing)
 
 
 def test_frost_blade_trades_damage_for_two_discards():
@@ -214,6 +215,9 @@ def test_serpent_spear_in_response_and_validation():
     (bb,) = give(g, 0, "barbarians")
 
     def respond(req):
+        if req.seat != 1:  # (the others have no Strike: asked anyway, they take the damage)
+            assert req.options == [] and req.conversions == []
+            return None
         assert req.options == [] and req.conversions[0].skill == "serpent_spear"
         return Convert("serpent_spear", (a, b))
 
@@ -305,6 +309,23 @@ def test_benevolent_shield_blocks_black_strikes_only():
     assert g.players[1].hp == 4
     drive(g.use_card(0, red, [1]), pass_all)
     assert g.players[1].hp == 3
+
+
+def test_a_strike_armor_would_stop_is_flagged_so_the_player_can_be_warned():
+    g = new_game(4, 0, battle=True)  # (Rattan Armor and fire Strikes are in the Battle set)
+    me = g.players[0]
+    g.current = 0
+    equip(g, 1, "benevolent_shield")
+    equip(g, 3, "rattan_armor")
+    black = give_where(g, 0, lambda c: c.name == "strike" and c.is_black and c.nature == "normal")
+    red = give_where(g, 0, lambda c: c.name == "strike" and c.is_red and c.nature == "normal")
+    fire = give_where(g, 0, lambda c: c.name == "strike" and c.nature == "fire")
+    futile = lambda cid: dict(g.play_options(me)[cid].futile)  # noqa: E731
+    assert futile(black) == {1: "benevolent_shield", 3: "rattan_armor"}
+    assert futile(red) == {3: "rattan_armor"}  # (red gets past the Benevolent Shield)
+    assert futile(fire) == {}  # (fire burns through Rattan Armor; a red fire one past the shield too)
+    equip(g, 0, "piercing_sword")  # a weapon that ignores armor: nothing is wasted
+    assert futile(black) == {}
 
 
 # ---------------------------------------------------------------- borrowed sword

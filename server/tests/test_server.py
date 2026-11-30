@@ -143,7 +143,9 @@ def test_request_to_dict_flattens_options():
     req = PlayRequest(seat=1, options={7: PlayOption(7, 1, (2, 3))})
     d = request_to_dict(req)
     assert d["kind"] == "play" and d["seat"] == 1
-    assert d["options"] == [{"card_id": 7, "target_count": 1, "candidates": [2, 3], "min_targets": None}]
+    assert d["options"] == [{"card_id": 7, "target_count": 1, "candidates": [2, 3], "min_targets": None, "futile": []}]
+    flagged = request_to_dict(PlayRequest(seat=1, options={7: PlayOption(7, 1, (2, 3), futile=((2, "rattan_armor"),))}))
+    assert flagged["options"][0]["futile"] == [[2, "rattan_armor"]]  # (seat, the armor that stops it)
     json.dumps(d)
 
 

@@ -183,7 +183,7 @@ export function LogTicker({
           </button>
         </div>
         <Button shape="pill" className="ticker-open" onClick={onOpen}>
-          {t(tab === "log" ? "table.fullLog" : "table.fullChat")}
+          {t("table.expand")}
         </Button>
       </div>
     </aside>

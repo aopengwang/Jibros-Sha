@@ -114,12 +114,19 @@ def test_cannot_target_player_with_no_cards():
     assert g.play_options(g.players[0])[d].candidates == (1,)
 
 
+def _play_first(r):
+    """Play the first card on offer; with none (asked anyway, under attack), take the hit."""
+    if isinstance(r, RespondRequest):
+        return r.options[0] if r.options else None
+    return r.default()
+
+
 def test_duel_alternates_strikes_target_first():
     g = game4()
     (du,) = give(g, 0, "duel")
     give(g, 2, "strike")
     give(g, 0, "strike", "strike")
-    drive(g.use_card(0, du, [2]), lambda r: r.options[0] if isinstance(r, RespondRequest) else r.default())
+    drive(g.use_card(0, du, [2]), _play_first)
     # P2 strikes, P0 strikes, P2 has none -> P2 damaged
     assert g.players[2].hp == 3 and g.players[0].hp == 4
     assert len(g.players[0].hand) == 1
@@ -127,7 +134,7 @@ def test_duel_alternates_strikes_target_first():
     g = game4()
     (du,) = give(g, 0, "duel")
     give(g, 2, "strike")
-    drive(g.use_card(0, du, [2]), lambda r: r.options[0] if isinstance(r, RespondRequest) else r.default())
+    drive(g.use_card(0, du, [2]), _play_first)
     assert g.players[0].hp == 3 and g.players[2].hp == 4  # the user can lose their own duel
 
 
@@ -141,11 +148,11 @@ def test_barbarians_hits_everyone_without_a_strike_in_seat_order():
 
     def agent(req):
         asked.append(req.seat)
-        return req.options[0]
+        return _play_first(req)
 
     drive(g.use_card(1, b, []), agent)
     assert [p.hp for p in g.players] == [3, 4, 3, 4]
-    assert asked == [3]
+    assert asked == [2, 3, 0]  # everyone hit is asked (those with no Strike take the damage)
     assert [e["targets"] for e in g.log if e["type"] == "use"] == [[2, 3, 0]]
 
 
@@ -153,7 +160,7 @@ def test_arrows_needs_dodges():
     g = game4()
     (a,) = give(g, 0, "arrows")
     give(g, 2, "dodge")
-    drive(g.use_card(0, a, []), lambda r: r.options[0])
+    drive(g.use_card(0, a, []), _play_first)
     assert [p.hp for p in g.players] == [4, 3, 4, 3]
 
 

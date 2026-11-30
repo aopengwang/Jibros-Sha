@@ -119,6 +119,8 @@ class PlayOption:
     target_count: int  # max targets
     candidates: tuple[int, ...]
     min_targets: int | None = None  # None = exactly target_count
+    # Targets this card would be wasted on, and why: (seat, the armor that stops it outright)
+    futile: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(kw_only=True)

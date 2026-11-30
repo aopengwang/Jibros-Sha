@@ -184,7 +184,7 @@ test("drawing: cards fly from the deck, face up to you and face down to others",
   await expect(page.locator('.card-transfer[data-face="up"]')).toHaveCount(2); // yours
   await expect(page.locator('.card-transfer[data-face="down"]')).toHaveCount(2, { timeout: 3000 }); // theirs
   await expect(page.locator(".card-transfer")).toHaveCount(0, { timeout: 3000 });
-  expect(await sounds(page)).toContain("select");
+  expect(await sounds(page)).toContain("card"); // cards moving make the card sound
 });
 
 test("the deck runs out: the discards are shuffled into a new deck before the draw", async ({ page }) => {

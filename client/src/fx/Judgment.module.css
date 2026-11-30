@@ -5,12 +5,15 @@
 .judgment {
   position: absolute;
   z-index: 3;
+  box-sizing: border-box;
+  min-width: 360px; /* (the same size as the reveals and the edict) */
+  max-width: 640px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 14px 24px 20px;
-  border-radius: 14px;
+  padding: 16px 24px 20px;
+  border-radius: var(--ik-radius-lg, 12px);
   /* the selected theme's floating panel, like the reveals */
   border: 1px solid var(--ik-gold-line-strong, rgba(201, 163, 90, 0.55));
   background: var(--ik-float, rgba(20, 10, 8, 0.92));
@@ -38,10 +41,9 @@
 
 /* what's being judged, whose */
 .title {
-  max-width: 360px;
   text-align: center;
   color: var(--ik-text-strong, #f6ecd8);
-  font: 700 18px / 1.25 var(--ik-font-display);
+  font: 700 var(--ik-text-xl, 22px) / 1.25 var(--ik-font-display);
 }
 
 /* the card's place in the panel: the card, the ring and the seal sit over it */
@@ -221,7 +223,7 @@
 
 .reason {
   color: #f4ead8; /* (the seal is dark in every theme) */
-  font: 600 11px / 1.2 var(--ik-font-body);
+  font: 600 13px / 1.2 var(--ik-font-body);
   letter-spacing: 0.05em;
 }
 

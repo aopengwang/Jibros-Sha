@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { cardInfo, cardText, cardTitle, reasonTitle, sealChar, skillText, skillTitle } from "../content";
 import { play } from "../sound";
-import { serverText, t, tMaybe } from "../i18n";
+import { joinList, serverText, t, tMaybe } from "../i18n";
 import { answer } from "../net";
 import { EMPTY, buildAnswer, chooseSkill, complete, hint, type Selection } from "../selection";
 import type { ActiveRequest, Card, GameRequest, GameView, RespondReq } from "../types";
@@ -12,6 +12,9 @@ import s from "./ActionBar.module.css";
 import { KEY } from "./shortcuts";
 
 type NameFn = (seat: number | null | undefined) => string;
+
+/** Responses where not answering means taking damage (= engine UNDER_ATTACK): "card:reason". */
+const UNDER_ATTACK = new Set(["dodge:strike", "dodge:arrows", "strike:duel", "strike:barbarians"]);
 
 /** A choice's label: its own text, or a card's name (Leather Jacket picks an armor). */
 export const optionLabel = (c: string): string => tMaybe(`opt.${c}`) ?? (cardInfo(c) ? cardTitle(c) : c);
@@ -197,6 +200,9 @@ const judgedCard = (r: GameRequest): Card | null =>
  */
 export function ActionBar({ request, view, sel, setSel, name, waitingText }: Props) {
   useCountdownTicks(request?.deadline ?? null);
+  // A card about to be wasted (a Strike the target's armor stops): the play warned about,
+  // so a second click goes ahead with it.
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
   if (!request) {
     return (
       <div className={`${s.bar} ${s.idle} action-bar idle`} role="status">
@@ -210,16 +216,37 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
   const findCard = (id: number): Card | undefined =>
     [...shown, ...view.hand, ...view.processing, ...view.players.flatMap((p) => [...p.equips, ...p.judge])].find((c) => c.id === id);
   const judgment = judgmentHint(r, name);
-  const submit = () => answer(buildAnswer(r, sel));
+  // Targets the picked card would be wasted on (their armor stops it outright).
+  const pickedOption =
+    r.kind === "play" && sel.mode?.type === "card" ? r.options.find((o) => sel.mode?.type === "card" && o.card_id === sel.mode.cardId) : undefined;
+  const wasted = (pickedOption?.futile ?? []).filter(([seat]) => sel.targets.includes(seat));
+  const warnKey = `${request.id}:${pickedOption?.card_id}:${sel.targets.join(",")}`;
+  const warning = wasted.length > 0 && warnedFor === warnKey;
+  const submit = () => {
+    if (wasted.length > 0 && !warning) {
+      setWarnedFor(warnKey); // first click: say why it would be wasted, ask again
+      return;
+    }
+    answer(buildAnswer(r, sel));
+  };
   const ready = complete(r, sel);
   const skillOn = (skill: string) => sel.mode?.type === "skill" && sel.mode.skill === skill;
   // A recastable card (Iron Chain) picked with no targets is recast: discard it, draw 1.
   const picked = sel.mode?.type === "card" ? view.hand.find((c) => sel.mode?.type === "card" && c.id === sel.mode.cardId) : undefined;
   const recastable = !!picked && !!cardInfo(picked.name)?.recast;
   const recast = recastable && sel.targets.length === 0;
+  // under attack (a Strike to Dodge, a Duel...): not answering means taking the damage
+  const underAttack = r.kind === "respond" && UNDER_ATTACK.has(`${r.card_name}:${r.reason}`);
+  // asked with nothing to play (the server still asks when you're under attack)
+  const nothingToPlay = r.kind === "respond" && r.options.length === 0 && r.conversions.length === 0;
   const hintText =
     r.kind === "play" || r.kind === "respond" || r.kind === "discard" || r.kind === "choose_player"
-      ? [hint(r, sel) || (r.kind === "respond" ? t("act.hintRespond") : ""), recastable ? t("act.recastHint") : ""]
+      ? [
+          nothingToPlay
+            ? t("act.nothingToPlay", { card: cardTitle(r.card_name) })
+            : hint(r, sel) || (r.kind === "respond" ? t("act.hintRespond") : ""),
+          recastable ? t("act.recastHint") : "",
+        ]
           .filter(Boolean)
           .join(" · ")
       : "";
@@ -260,7 +287,7 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
             {sel.mode && (
               <>
                 <Button variant="primary" disabled={!ready} onClick={submit} shortcut={KEY.main}>
-                  {recast ? t("act.recast") : t("act.use")}
+                  {recast ? t("act.recast") : warning ? t("act.useAnyway") : t("act.use")}
                 </Button>
                 <Button onClick={() => setSel(EMPTY)} shortcut={KEY.back}>
                   {t("act.cancel")}
@@ -290,11 +317,19 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
                 onClick={() => setSel(chooseSkill(sel, c.skill))}
               />
             ))}
-            <Button variant="primary" disabled={!ready} onClick={submit} shortcut={KEY.main}>
-              {t("act.play")}
-            </Button>
-            <Button onClick={() => answer(null)} shortcut={KEY.back}>
-              {t("act.dontPlay")}
+            {/* (nothing to play: no Play button, just the choice to take it) */}
+            {!nothingToPlay && (
+              <Button variant="primary" disabled={!ready} onClick={submit} shortcut={KEY.main}>
+                {t("act.play")}
+              </Button>
+            )}
+            <Button
+              variant={nothingToPlay ? "primary" : "secondary"}
+              className="dont-play"
+              onClick={() => answer(null)}
+              shortcut={nothingToPlay ? KEY.main : KEY.back}
+            >
+              {underAttack ? t("act.takeDamage") : t("act.dontPlay")}
             </Button>
           </>
         )}
@@ -358,6 +393,15 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
   const notes = (
     <>
       {r.error && <div className={s.error}>{serverText(r.error)}</div>}
+      {warning && (
+        <div className={`${s.error} waste-warning`} role="alert">
+          {t("act.wastedStrike", {
+            armor: cardTitle(wasted[0][1]),
+            names: joinList(wasted.map(([seat]) => name(seat))),
+            card: picked ? cardTitle(picked.name) : "",
+          })}
+        </div>
+      )}
       {judgment && <div className={s.hint}>{judgment}</div>}
       {hintText && <div className={s.hint}>{hintText}</div>}
     </>

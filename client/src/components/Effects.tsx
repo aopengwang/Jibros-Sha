@@ -105,7 +105,8 @@ export function soundsFor(entries: LogEntry[], you: number): SoundName[] {
     else if (e.type === "death") out.push("death");
     else if (e.type === "turn_start" && e.seat === you) out.push("turn");
     else if (e.type === "reshuffle") out.push("shuffle");
-    else if (e.type === "draw" && e.seat === you) out.push("select"); // your cards coming in
+    // cards moving from one place to another: drawn, discarded, taken, given, picked up
+    else if (["draw", "discard", "take", "give", "pick"].includes(e.type)) out.push("card");
     else if (e.type === "game_over" && Array.isArray(e.winners)) out.push((e.winners as number[]).includes(you) ? "victory" : "defeat");
   }
   return out;
@@ -603,7 +604,7 @@ export function Effects({
           {reveal.cards.length > 0 && (
             <span className={s.revealCards}>
               {reveal.cards.map((c) => (
-                <Card key={c.id} card={c} size="md" tip={false} />
+                <Card key={c.id} card={c} size="lg" tip={false} />
               ))}
             </span>
           )}

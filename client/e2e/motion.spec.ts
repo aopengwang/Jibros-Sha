@@ -1,6 +1,6 @@
 // Phase D: table effects and keyboard play, in a real game against hard bots.
 import { expect, test } from "@playwright/test";
-import { collectErrors, EN, startBotGame, step } from "./helpers";
+import { clickHandCard, collectErrors, EN, startBotGame, step } from "./helpers";
 
 test("effects play as the game happens, and keys drive your turn", async ({ browser }) => {
   const errors: string[] = [];
@@ -54,7 +54,7 @@ test("effects play as the game happens, and keys drive your turn", async ({ brow
       const card = page.locator(".hand .card.clickable").first();
       if (await card.isVisible().catch(() => false)) {
         const before = await page.locator(".hand .card").count();
-        await card.click(); // focus is now on this card
+        await clickHandCard(page, card); // focus is now on this card
         const seat = page.locator(".seat.clickable").first();
         if (await seat.isVisible().catch(() => false)) {
           await seat.click();
@@ -62,6 +62,8 @@ test("effects play as the game happens, and keys drive your turn", async ({ brow
         }
         if (await use.isEnabled().catch(() => false)) {
           await page.keyboard.press("Enter");
+          // (a Strike the target's armor would stop: warned first; Enter again goes ahead)
+          if (await page.locator(".waste-warning").isVisible().catch(() => false)) await page.keyboard.press("Enter");
           await expect(use).toBeHidden({ timeout: 3000 });
           expect(await page.locator(".hand .card").count()).toBeLessThan(before);
           enterUsed = true;

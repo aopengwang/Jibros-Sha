@@ -100,6 +100,9 @@ def test_dying_player_saved_by_someone_else():
     (pc,) = give(g, 3, "peach")
 
     def agent(req):
+        if (req.seat, req.card_name) == (2, "dodge"):  # (no Dodge: asked anyway, takes the hit)
+            assert req.options == []
+            return None
         assert (req.seat, req.card_name, req.about) == (3, "peach", 2)
         return pc
 

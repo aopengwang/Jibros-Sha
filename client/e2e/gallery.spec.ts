@@ -171,7 +171,7 @@ test("the full log is the whole right-hand column; closed, recent events show in
   await expect(page.locator(".log-panel")).toBeHidden();
   await expect(page.locator(".log-ticker .ticker-line")).not.toHaveCount(0);
   // opened: top bar to the bottom edge, beside both the table and the dock
-  await page.locator(".log-ticker").getByRole("button", { name: "Full log" }).click();
+  await page.locator(".log-ticker").getByRole("button", { name: "Expand" }).click();
   await expect(page.locator(".log-ticker")).toHaveCount(0);
   const [log, top, dock, arena] = [await box(".log-panel"), await box(".topbar"), await box(".dock"), await box(".arena")];
   expect(Math.round(log.top)).toBe(Math.round(top.bottom));

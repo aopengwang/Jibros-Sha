@@ -266,11 +266,25 @@ const SOUNDS: Record<SoundName, (c: AudioContext, t: number) => void> = {
   defeat: (c, t) => [N.A4, N.G4, N.E4, N.D4].forEach((f, i) => tone(c, t + i * 0.2, f, 0.7, 0.13, "triangle")),
 };
 
-/** Play a sound now (or `delay` seconds from now). Silent when muted or not yet unlocked. */
+/**
+ * Play a sound now (or `delay` seconds from now). Silent when muted or not yet unlocked.
+ * A file in client/public/sfx named after the sound (card.mp3, shuffle.mp3...) replaces the
+ * built-in one; until the list of files has loaded, the built-in one plays.
+ */
 export function play(name: SoundName, delay = 0): void {
   if (prefs.muted || prefs.volume === 0) return;
   const c = audio();
   if (!c || c.state !== "running") return;
+  const file = sfxKnown?.[name];
+  if (file) {
+    playFile(c, name, file, delay);
+    return;
+  }
+  if (sfxKnown === null) void sfxManifest(); // (load the list for next time)
+  playBuiltin(c, name, delay);
+}
+
+function playBuiltin(c: AudioContext, name: SoundName, delay: number): void {
   SOUNDS[name](c, c.currentTime + 0.01 + delay);
   // test hook: what played (browser tests check the right sounds fire)
   const w = window as unknown as { __sgsSounds?: string[] };
@@ -286,13 +300,32 @@ export function play(name: SoundName, delay = 0): void {
  * volume and mute as everything else.
  */
 let sfxList: Promise<Record<string, string>> | null = null;
+/** The files present, once the list has loaded (null before). */
+let sfxKnown: Record<string, string> | null = null;
 const sfxBuffers = new Map<string, Promise<AudioBuffer | null>>();
 
 function sfxManifest(): Promise<Record<string, string>> {
   sfxList ??= fetch("/api/sfx")
     .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
-    .catch(() => ({}));
+    .catch(() => ({}))
+    .then((list) => (sfxKnown = list));
   return sfxList;
+}
+
+/** Play a dropped-in sound file (decoded once), falling back to the built-in sound. */
+function playFile(c: AudioContext, name: SoundName, url: string, delay: number): void {
+  const w = window as unknown as { __sgsSounds?: string[] };
+  void sfxBuffer(c, url).then((buf) => {
+    if (!buf) {
+      playBuiltin(c, name, delay);
+      return;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(master!);
+    src.start(c.currentTime + 0.01 + delay);
+    (w.__sgsSounds ??= []).push(`sfx:${name}`);
+  });
 }
 
 function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {

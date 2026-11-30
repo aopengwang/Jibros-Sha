@@ -97,6 +97,7 @@ export function judgment(layer: HTMLElement, j: JudgmentShow): Promise<void> {
   div(seal, s.reason, j.note);
 
   return new Promise((done) => {
+    window.setTimeout(() => play("card"), total * 0.16); // the card turning over (CSS: 14-28%)
     window.setTimeout(() => {
       play(j.hit ? "judgeHit" : "judgeMiss");
       if (!j.hit) {

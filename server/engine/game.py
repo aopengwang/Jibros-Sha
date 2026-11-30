@@ -62,6 +62,9 @@ ROLE_TABLE: dict[int, tuple[Role, ...]] = {
 STARTING_HAND = 4
 DRAW_PER_TURN = 2
 REBEL_KILL_REWARD = 3
+# Responses where saying nothing means taking damage: a player is asked even with no card to
+# play, so they see the attack and choose to take it (card name, reason).
+UNDER_ATTACK = frozenset({("dodge", "strike"), ("dodge", "arrows"), ("strike", "duel"), ("strike", "barbarians")})
 
 
 @dataclass(eq=False)
@@ -375,6 +378,19 @@ class Game:
                 return False
         return True
 
+    def strike_blocked_by(self, target: int, source: int, card: Card) -> str | None:
+        """The armor that would stop this Strike on `target` outright (it'd be wasted), or None:
+        Benevolent Shield stops black Strikes, Rattan Armor ordinary ones (fire gets through)."""
+        armor = self.equip_in(self.players[target], EquipSlot.ARMOR)
+        if armor is None or not self.armor_against(target, source, card):
+            return None
+        name = self.equip_name(armor)
+        if name == "benevolent_shield" and card.is_black:
+            return name
+        if name == "rattan_armor" and card.nature in (None, "", "normal"):
+            return name
+        return None
+
     def conversions(self, p: Player) -> list[ViewAs]:
         return [
             s for s in self.skills_of(p)
@@ -487,7 +503,11 @@ class Game:
                 continue
             spec = self._target_spec(p, self.card_def(c), whole_hand=len(p.hand) == 1, free=free)
             if spec is not None:
-                opts[c.id] = PlayOption(c.id, spec[0], spec[2], min_targets=spec[1])
+                # a Strike some targets' armor would stop outright: say so (the player is warned)
+                futile = tuple(
+                    (t, armor) for t in spec[2] if (armor := self.strike_blocked_by(t, p.seat, c)) is not None
+                ) if c.name == "strike" else ()
+                opts[c.id] = PlayOption(c.id, spec[0], spec[2], min_targets=spec[1], futile=futile)
         return opts
 
     def play_conversions(self, p: Player) -> list[ConvertOption]:
@@ -851,9 +871,10 @@ class Game:
     ) -> Gen:
         """Ask `seat` for a `card_name` (real or converted) without moving anything.
 
-        Returns (Card, subcard ids) or None. Players with no possible card are
-        skipped without asking. (The server can add a short fake delay so this
-        doesn't leak hand information.)
+        Returns (Card, subcard ids) or None. Players with no possible card are skipped
+        without asking, except when they're under attack (a Strike to Dodge, a Duel...): they
+        still get the question, to answer with "take the damage" (which also keeps their hand
+        a secret: an instant skip would show they had nothing).
         """
         p = self.players[seat]
         if not p.alive:
@@ -862,7 +883,7 @@ class Game:
         fits = {card_name, "wine"} if card_name == "peach" and reason == "save" and about == seat else {card_name}
         options = [c.id for c in p.hand if c.name in fits]
         convs = self.response_conversions(p, card_name)
-        if not options and not convs:
+        if not options and not convs and (card_name, reason) not in UNDER_ATTACK:
             return None
         answer = yield from self.ask(
             RespondRequest(
