@@ -929,15 +929,15 @@ AURA_MAX = 4
 
 
 class AuraFarmer(Skill):
-    """Locked. When your turn ends, if you didn't use or play a Strike this turn, gain 1 Aura
-    token (at most 4)."""
+    """Locked. When your turn ends, if you didn't use any card this turn, gain 1 Aura token
+    (at most 4)."""
 
     name = "aura_farmer"
     locked = True
     events = (Event.TURN_END,)
 
     def can_trigger(self, game, owner, event, p):
-        return p is owner and not owner.turn_usage.get("_strikes") and owner.tokens.get("aura", 0) < AURA_MAX
+        return p is owner and not owner.turn_usage.get("_cards_used") and owner.tokens.get("aura", 0) < AURA_MAX
 
     def on_trigger(self, game, owner, event, p) -> Gen:
         game.set_token(owner.seat, "aura", owner.tokens.get("aura", 0) + 1)
@@ -945,8 +945,7 @@ class AuraFarmer(Skill):
 
 
 class DoNothingWin(ActiveSkill):
-    """In your play phase, any number of times: spend 1 Aura token to look at the top 2 cards
-    of the deck. Take 1 of them into your hand and discard the other."""
+    """In your play phase, any number of times: spend 1 Aura token to draw 3 cards."""
 
     name = "do_nothing_win"
     harmful = False
@@ -957,18 +956,7 @@ class DoNothingWin(ActiveSkill):
 
     def activate(self, game, owner, cards, targets) -> Gen:
         game.set_token(owner.seat, "aura", owner.tokens.get("aura", 0) - 1)
-        ids = game._take_from_pile(2)
-        game.held.update(ids)  # (a draw set off by taking one must not take the other)
-        cid = yield from game.ask(
-            ChooseCardRequest(seat=owner.seat, reason=self.name, options=list(ids),
-                              shown=[game.cards[i].to_dict() for i in ids])
-        )
-        game._log("draw", seat=owner.seat, count=1, reason=self.name,
-                  private=([owner.seat], {"cards": [game.cards[cid].to_dict()]}))
-        yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
-        rest = [i for i in ids if i != cid and game.location[i][0] == Zone.DRAW_PILE]
-        if rest:
-            yield from game.discard(owner.seat, rest, reason=self.name)
+        yield from game.draw(owner.seat, 3, reason=self.name)
 
 
 class WhatsUpBeijing(ActiveSkill, Skill):
@@ -1023,39 +1011,45 @@ class Communism(Skill):
         yield from game.draw(owner.seat, 1, reason=self.name)
 
 
-class Sharing(ActiveSkill):
-    """Once per turn, in your play phase: choose a player with the most hand cards, then a
-    player with the fewest (you may be either). The first gives the second a random hand card."""
+class Sharing(Skill):
+    """At the start of your turn, you may choose a player with the most hand cards, then a
+    player with the fewest (you may be either). The first gives the second random hand cards,
+    one at a time, until the second has as many as the first, or more."""
 
     name = "sharing"
-    min_targets = max_targets = 2
+    events = (Event.PHASE_START,)
+
+    @staticmethod
+    def _with(game, count: int, exclude: int | None = None) -> list[int]:
+        return [p.seat for p in game.alive_players() if len(p.hand) == count and p.seat != exclude]
 
     @staticmethod
     def _extremes(game) -> tuple[int, int]:
         counts = [len(p.hand) for p in game.alive_players()]
         return max(counts), min(counts)
 
-    def can_activate(self, game, owner):
-        return self._extremes(game)[0] > 0
-
-    def target_options(self, game, owner):
+    def can_trigger(self, game, owner, event, data):
+        if not _my_phase(game, owner, event, data, Phase.START):
+            return False
         hi, lo = self._extremes(game)
-        return [s for s in game.seats_from(owner.seat) if game.players[s].alive and len(game.players[s].hand) in (hi, lo)]
+        return hi > lo
 
-    def check(self, game, owner, cards, targets):
-        if len(targets) != 2:
-            return None
+    def on_trigger(self, game, owner, event, data) -> Gen:
         hi, lo = self._extremes(game)
-        giver, taker = targets
-        if len(game.players[giver].hand) != hi:
-            return "the first player must have the most hand cards"
-        if len(game.players[taker].hand) != lo:
-            return "the second player must have the fewest hand cards"
-        return None
-
-    def activate(self, game, owner, cards, targets) -> Gen:
-        giver, taker = (game.players[s] for s in targets)
-        if giver.hand and giver.alive and taker.alive:
+        g = yield from game.ask(
+            ChoosePlayerRequest(seat=owner.seat, reason=self.name, options=self._with(game, hi), optional=True)
+        )
+        if g is None:
+            return
+        t = yield from game.ask(
+            ChoosePlayerRequest(seat=owner.seat, reason=self.name, about=g, options=self._with(game, lo, g), optional=True)
+        )
+        if t is None:
+            return
+        game._log("skill", seat=owner.seat, skill=self.name, targets=[g, t], cards=0)
+        giver, taker = game.players[g], game.players[t]
+        # one random card at a time until the taker has caught up (as many as the giver, or more)
+        while giver.alive and taker.alive and giver.hand and len(taker.hand) < len(giver.hand):
             yield from _give(game, giver.seat, taker.seat, game.rng.choice(giver.hand).id, self.name)
 
 
@@ -1675,7 +1669,7 @@ HEROES: list[Hero] = [
     Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
     # (Blue)
     Hero("donald", "Donald", BLUE, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
-    Hero("diddy", "Diddy", BLUE, 3, "male", (BabyOil(),), custom=True),
+    Hero("diddy", "Diddy", BLUE, 4, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", BLUE, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("jensen_huang", "Jensen Huang", BLUE, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
     # (Purple)

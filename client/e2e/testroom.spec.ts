@@ -221,15 +221,12 @@ test("test room: the Chairman's aura tokens show on the seat and Do Nothing, Win
   await expect(aura).toHaveText(/气/);
   await panel.getByRole("button", { name: "Close" }).click();
 
-  // Do Nothing, Win: one aura token for the pick of the top 2 cards, with the big aura.
+  // Do Nothing, Win: one aura token to draw 3 cards, with the big aura.
   await page.getByRole("button", { name: /Do Nothing, Win/ }).click();
   await page.getByRole("button", { name: "Use", exact: true }).click();
   await expect(page.locator('.aura-fx[data-size="big"]')).toHaveCount(1);
-  const bar = page.locator(".action-bar.active");
-  await expect(bar.locator(".action-title")).toContainText("Do Nothing, Win: keep one of the top 2 cards");
-  await expect(bar.locator(".choice-cards .card")).toHaveCount(2);
-  await bar.locator(".choice-cards .card").first().click();
   await expect(aura).toHaveAttribute("data-count", "1");
+  await expect(page.locator(".log-panel")).toContainText(/Tester draws 3/);
   await expect(page.locator(".log-panel")).toContainText("Tester loses Aura tokens (1)");
 
   // The Lord's What's up Beijing!: shows the hand, and a marker until the next turn.
@@ -245,6 +242,6 @@ test("test room: the Chairman's aura tokens show on the seat and Do Nothing, Win
   await expect(reveal.locator(".reveal-title")).toContainText("shows their hand (What's up Beijing!)");
   const handSize = await page.locator(".hand .card").count();
   await expect(reveal.locator(".card")).toHaveCount(handSize);
-  await expect(reveal).toHaveCount(0, { timeout: 6000 });
+  await expect(reveal).toHaveCount(0, { timeout: 2000 + 500 * handSize + 3000 }); // (2s + 0.5s a card)
   expect(errors).toEqual([]);
 });

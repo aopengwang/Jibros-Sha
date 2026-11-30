@@ -4,6 +4,7 @@ import { _setLangForTests } from "./i18n";
 import { describe, recentPlays } from "./describe";
 import { HAND_MIN_STEP, LAYOUT, PROMPT_RESERVE, handRow, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
 import { soundsFor } from "./components/Effects";
+import { CARD_SILENCE, audibleSpan, cardSlot, playSchedule } from "./sound";
 import { PHONE_SCALE, SCALE, autoScale } from "./uiScale";
 import { _reset, getState, onMessage } from "./net";
 import {
@@ -285,16 +286,32 @@ group("sounds", () => {
       soundsFor([e("use"), e("respond"), e("equip"), e("damage"), e("recover"), e("death"), e("draw"), e("turn_start", { seat: 2 })], 2),
     ).toEqual(["card", "card", "equip", "damage", "heal", "death", "card", "turn"]);
     expect(soundsFor([e("turn_start", { seat: 1 })], 2)).toEqual([]); // someone else's turn: no bell
-    // cards moving anywhere make the card sound (anyone's draw, discards, cards changing hands)
-    expect(soundsFor([e("draw", { seat: 1, count: 2 }), e("discard", { seat: 1 }), e("take"), e("give")], 2)).toEqual([
-      "card",
-      "card",
-      "card",
-      "card",
-    ]);
+    // cards moving anywhere make the card sound, once per card (anyone's draw, discards,
+    // cards changing hands), so the count can be heard; capped for huge moves
+    const cards = (n: number) => Array.from({ length: n }, () => "card");
+    expect(soundsFor([e("draw", { seat: 1, count: 2 }), e("discard", { seat: 1 }), e("take"), e("give")], 2)).toEqual(cards(5));
+    expect(soundsFor([e("discard", { seat: 1, cards: [{}, {}, {}] })], 2)).toEqual(cards(3));
+    expect(soundsFor([e("draw", { seat: 1, count: 30 })], 2)).toEqual(cards(8));
+    // every card sound plays; other sounds once each
+    expect(playSchedule(["card", "damage", "card", "damage", "card"]).map(([n]) => n)).toEqual(["card", "damage", "card", "card"]);
     expect(soundsFor([e("reshuffle", { draw_pile: 80 })], 2)).toEqual(["shuffle"]);
     expect(soundsFor([e("game_over", { winners: [0, 2] })], 2)).toEqual(["victory"]);
     expect(soundsFor([e("game_over", { winners: [0, 1] })], 2)).toEqual(["defeat"]);
+  });
+
+  it("card sounds queue one after another, even across batches", () => {
+    // each waits for the one before to finish (its length) plus a short silence
+    const [a, free] = cardSlot(10, 0, 0.14);
+    expect(a).toBe(10);
+    const [b, free2] = cardSlot(10, free, 0.14);
+    expect(b).toBeCloseTo(10 + 0.14 + CARD_SILENCE);
+    // a later batch arriving mid-queue lines up behind it; one after the queue is idle plays at once
+    expect(cardSlot(10.1, free2, 0.14)[0]).toBeCloseTo(free2);
+    expect(cardSlot(20, free2, 0.14)[0]).toBe(20);
+    // the audible part of a sound file: its leading and trailing silence trimmed
+    const data = new Float32Array(100);
+    data.fill(0.5, 20, 50);
+    expect(audibleSpan(data, 100)).toEqual({ start: 0.2, length: 0.3 });
   });
 });
 

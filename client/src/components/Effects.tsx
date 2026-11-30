@@ -94,6 +94,9 @@ const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+/** Most card sounds one move makes (a huge discard shouldn't rattle on for seconds). */
+const MAX_CARD_SOUNDS = 8;
+
 /** The sounds for a batch of new log entries (exported for unit tests). */
 export function soundsFor(entries: LogEntry[], you: number): SoundName[] {
   const out: SoundName[] = [];
@@ -105,8 +108,12 @@ export function soundsFor(entries: LogEntry[], you: number): SoundName[] {
     else if (e.type === "death") out.push("death");
     else if (e.type === "turn_start" && e.seat === you) out.push("turn");
     else if (e.type === "reshuffle") out.push("shuffle");
-    // cards moving from one place to another: drawn, discarded, taken, given, picked up
-    else if (["draw", "discard", "take", "give", "pick"].includes(e.type)) out.push("card");
+    // cards moving from one place to another: drawn, discarded, taken, given, picked up.
+    // One sound per card, so you can count them by ear (draw 2 = two quick flicks).
+    else if (["draw", "discard", "take", "give", "pick"].includes(e.type)) {
+      const n = e.type === "draw" ? Number(e.count) || 1 : Array.isArray(e.cards) ? e.cards.length || 1 : 1;
+      for (let i = 0; i < Math.min(n, MAX_CARD_SOUNDS); i++) out.push("card");
+    }
     else if (e.type === "game_over" && Array.isArray(e.winners)) out.push((e.winners as number[]).includes(you) ? "victory" : "defeat");
   }
   return out;

@@ -312,20 +312,39 @@ function sfxManifest(): Promise<Record<string, string>> {
   return sfxList;
 }
 
-/** Play a dropped-in sound file (decoded once), falling back to the built-in sound. */
+/** Play a dropped-in sound file (decoded once), falling back to the built-in sound. The
+ *  file's leading silence is skipped, so the sound lands when it's scheduled. */
 function playFile(c: AudioContext, name: SoundName, url: string, delay: number): void {
   const w = window as unknown as { __sgsSounds?: string[] };
+  const when = c.currentTime + 0.01 + delay; // (fixed now: decoding mustn't push it later)
   void sfxBuffer(c, url).then((buf) => {
     if (!buf) {
-      playBuiltin(c, name, delay);
+      playBuiltin(c, name, Math.max(0, when - c.currentTime - 0.01));
       return;
     }
     const src = c.createBufferSource();
     src.buffer = buf;
     src.connect(master!);
-    src.start(c.currentTime + 0.01 + delay);
+    src.start(Math.max(when, c.currentTime), sfxAudible.get(url)?.start ?? 0);
     (w.__sgsSounds ??= []).push(`sfx:${name}`);
   });
+}
+
+/** Where each decoded file's sound actually is (seconds): it may open and end in silence. */
+const sfxAudible = new Map<string, { start: number; length: number }>();
+
+/** The audible part of a sound: from the first to the last sample above a whisper. */
+export function audibleSpan(data: Float32Array, rate: number, threshold = 0.02): { start: number; length: number } {
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < data.length; i++) {
+    if (Math.abs(data[i]) >= threshold) {
+      if (first < 0) first = i;
+      last = i;
+    }
+  }
+  if (first < 0) return { start: 0, length: data.length / rate };
+  return { start: first / rate, length: (last - first + 1) / rate };
 }
 
 function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {
@@ -334,6 +353,10 @@ function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {
     b = fetch(url)
       .then((r) => r.arrayBuffer())
       .then((data) => c.decodeAudioData(data))
+      .then((buf) => {
+        sfxAudible.set(url, audibleSpan(buf.getChannelData(0), buf.sampleRate));
+        return buf;
+      })
       .catch(() => null);
     sfxBuffers.set(url, b);
   }
@@ -390,9 +413,56 @@ export function playStreak(level: number, delay = 0.26): void {
   if (w.__sgsSounds.length > 100) w.__sgsSounds.shift();
 }
 
-/** Play a batch (several log entries at once): each distinct sound once, staggered. */
+/** Silence between one card sound ending and the next starting, so each is heard apart. */
+export const CARD_SILENCE = 0.07;
+/** The built-in card sound's length (its noise burst and thud). */
+const BUILTIN_CARD_LENGTH = 0.15;
+
+/** When the next card sound may start (AudioContext time): card sounds queue up, across
+ *  batches too, so two moves in quick succession never blur into one. */
+let cardFree = 0;
+
+/** A card sound's start, given the earliest it could start and when the queue frees up;
+ *  and when the queue frees up after it. (Pure, for unit tests.) */
+export function cardSlot(earliest: number, free: number, length: number): [start: number, free: number] {
+  const start = Math.max(earliest, free);
+  return [start, start + length + CARD_SILENCE];
+}
+
+/** One card sound, queued after any still to play. */
+function playCard(): void {
+  if (prefs.muted || prefs.volume === 0) return;
+  const c = audio();
+  if (!c || c.state !== "running") return;
+  const url = sfxKnown?.card;
+  const length = url ? (sfxAudible.get(url)?.length ?? 0.2) : BUILTIN_CARD_LENGTH;
+  const now = c.currentTime + 0.01;
+  const [start, free] = cardSlot(now, cardFree, length);
+  cardFree = free;
+  play("card", start - now);
+}
+
+/** Play a batch (several log entries at once). Every "card" plays, one after another, so
+ *  the number of cards moved can be heard; any other sound plays once, staggered. */
 export function playAll(names: SoundName[]): void {
-  [...new Set(names)].forEach((n, i) => play(n, i * 0.07));
+  playSchedule(names).forEach(([n, at]) => (n === "card" ? playCard() : play(n, at)));
+}
+
+/** The sounds of a batch to play and their stagger in seconds (exported for unit tests):
+ *  every card sound (spaced by the card queue), and each other sound once. */
+export function playSchedule(names: SoundName[]): [SoundName, number][] {
+  const out: [SoundName, number][] = [];
+  const seen = new Set<SoundName>();
+  let other = 0;
+  for (const n of names) {
+    if (n === "card") out.push([n, 0]);
+    else if (!seen.has(n)) {
+      seen.add(n);
+      out.push([n, other]);
+      other += 0.07;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- settings

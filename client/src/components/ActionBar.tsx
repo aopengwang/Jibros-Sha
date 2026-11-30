@@ -105,6 +105,8 @@ export function actionTitle(r: GameRequest, name: NameFn, you: number): string {
     }
     case "choose_player":
       return (
+        // (a second pick in the same skill, about the first: "choose.<reason>.to")
+        (r.about != null ? tMaybe(`choose.${r.reason}.to`, { name: name(r.about) }) : undefined) ??
         tMaybe(`choose.${r.reason}`, { name: name(r.about) }) ??
         (r.about != null
           ? t("act.choosePlayerFor", { reason: reasonTitle(r.reason), name: name(r.about) })

@@ -11,7 +11,7 @@ from engine.sandbox import set_tokens
 from engine.view import view_for
 
 from .helpers import L, R, S, Y, assert_cards_conserved, equip, give, give_where, pass_all, stack_top
-from .test_heroes import drawn, hand_ids, heroes, script, skill_names, skill_option
+from .test_heroes import drawn, hand_ids, heroes, script, skill_names, skill_option, start_phase
 
 FIVE = (L, Y, R, R, S)
 
@@ -23,7 +23,7 @@ def active(g, seat):
 # ================================================================= The Chairman
 
 
-def test_aura_farmer_gains_an_aura_token_per_turn_without_strikes_up_to_four():
+def test_aura_farmer_gains_an_aura_token_per_turn_without_using_a_card_up_to_four():
     g = heroes("chairman", None, None, None)
     for n in (1, 2, 3, 4, 4):
         drive(g.take_turn(0), pass_all)
@@ -37,23 +37,20 @@ def test_aura_farmer_gains_an_aura_token_per_turn_without_strikes_up_to_four():
     drive(g.take_turn(0), script(Play(s, (1,))))
     assert "aura" not in g.players[0].tokens
 
+    # any card used counts, not just a Strike (here a piece of equipment)
+    g = heroes("chairman", None, None, None)
+    (h,) = give(g, 0, "plus_horse")
+    drive(g.take_turn(0), script(Play(h, ())))
+    assert "aura" not in g.players[0].tokens
 
-def test_do_nothing_win_spends_an_aura_token_to_keep_one_of_the_top_two():
+
+def test_do_nothing_win_spends_an_aura_token_to_draw_three():
     g = heroes("chairman", None, None, None)
     assert "do_nothing_win" not in active(g, 0)  # no tokens yet
     g.players[0].tokens["aura"] = 1
-    a = stack_top(g, lambda c: c.name == "peach")
-    b = stack_top(g, lambda c: c.name == "strike")  # b is now on top
-    asked = []
-
-    def pick(req):
-        asked.append(req)
-        return a
-
-    drive(g.phase_play(g.players[0]), script(Play(skill="do_nothing_win"), choose_card=pick))
-    (req,) = asked
-    assert req.options == [b, a] and [c["id"] for c in req.shown] == [b, a]
-    assert hand_ids(g, 0) == [a] and g.cards[b] in g.discard_pile
+    top = [stack_top(g, lambda c, n=n: c.name == n) for n in ("peach", "strike", "dodge")]
+    drive(g.phase_play(g.players[0]), script(Play(skill="do_nothing_win")))
+    assert set(hand_ids(g, 0)) == set(top)  # the top 3 cards, all kept
     assert "aura" not in g.players[0].tokens and "do_nothing_win" not in active(g, 0)
     assert_cards_conserved(g)
 
@@ -126,17 +123,56 @@ def test_a_draw_set_off_by_deepseek_leaves_the_revealed_cards_alone():
     assert_cards_conserved(g)
 
 
-def test_sharing_the_most_gives_the_fewest_a_random_card():
+def _pick(*answers):
+    """Answer each ChoosePlayerRequest in turn, recording what was offered."""
+    left, offered = list(answers), []
+
+    def pick(req):
+        offered.append((req.about, req.options))
+        return left.pop(0)
+
+    return pick, offered
+
+
+def test_sharing_at_the_start_of_the_turn_the_most_gives_the_fewest_until_caught_up():
     g = heroes("marks", None, None, None)
     give(g, 1, "strike", "dodge", "peach")
     give(g, 2, "strike")
-    opt = skill_option(g, 0, "sharing")
-    assert set(opt.candidates) == {0, 1, 3}  # seat 1 has the most; Marks and seat 3 have none
-    assert g.check_skill_use(g.players[0], "sharing", [], [3, 0]) is not None  # the giver must have the most
-    assert g.check_skill_use(g.players[0], "sharing", [], [1, 2]) is not None  # the taker must have the fewest
-    drive(g.phase_play(g.players[0]), script(Play(skill="sharing", targets=(1, 3))))
-    assert len(g.players[1].hand) == 2 and len(g.players[3].hand) == 1
-    assert "sharing" not in active(g, 0)
+    assert "sharing" not in active(g, 0)  # no longer a play-phase skill
+    pick, offered = _pick(1, 3)
+    drive(start_phase(g), script(choose_player=pick))
+    # first the giver (only the most), then the taker (only the fewest: Marks or seat 3)
+    assert offered == [(None, [1]), (1, [0, 3])]
+    # 3 vs 0 -> 2 vs 1 -> 1 vs 2: the taker now has as many or more, so it stops
+    assert len(g.players[1].hand) == 1 and len(g.players[3].hand) == 2
+    assert len([e for e in g.log if e["type"] == "give" and e["reason"] == "sharing"]) == 2  # one card at a time
+    assert any(e["type"] == "skill" and e["skill"] == "sharing" and e["targets"] == [1, 3] for e in g.log)
+
+    g = heroes("marks", None, None, None)
+    give(g, 1, "strike", "dodge", "peach", "strike", "dodge")
+    give(g, 2, "strike", "dodge")
+    give(g, 3, "strike")
+    pick, _ = _pick(1, 0)
+    drive(start_phase(g), script(choose_player=pick))
+    assert [len(g.players[s].hand) for s in (1, 0)] == [2, 3]  # 5 vs 0 -> ... -> 2 vs 3
+
+
+def test_sharing_is_optional_and_only_on_his_own_turn():
+    g = heroes("marks", None, None, None)
+    give(g, 1, "strike", "dodge")
+    for answers in ((None,), (1, None)):  # skip at the giver, or back out at the taker
+        pick, _ = _pick(*answers)
+        drive(start_phase(g), script(choose_player=pick))
+        assert len(g.players[1].hand) == 2 and not [e for e in g.log if e["type"] == "give"]
+    g = heroes(None, "marks", None, None)  # seat 0's turn: Marks isn't asked
+    give(g, 2, "strike", "dodge")
+    asked = []
+    drive(start_phase(g), script(choose_player=lambda r: asked.append(r)))
+    assert asked == []
+    g = heroes("marks", None, None, None)  # everyone even: nothing to share
+    asked = []
+    drive(start_phase(g), script(choose_player=lambda r: asked.append(r)))
+    assert asked == []
 
 
 # ================================================================= Donald
@@ -611,6 +647,7 @@ def test_modern_heroes_have_names_in_both_languages():
     assert en["skills"]["aura_farmer"]["title"] == "Aura Farmer" and en["skills"]["do_nothing_win"]["title"] == "Do Nothing, Win"
     assert zh["skills"]["aura_farmer"]["title"] == "刷气场" and zh["skills"]["do_nothing_win"]["title"] == "躺赢"
     assert "气场" in zh["skills"]["do_nothing_win"]["text"] and "Aura" in en["skills"]["do_nothing_win"]["text"]
+    assert "draw 3" in en["skills"]["do_nothing_win"]["text"] and "摸三张牌" in zh["skills"]["do_nothing_win"]["text"]
 
 
 def test_test_room_sets_aura_tokens():

@@ -608,17 +608,10 @@ class SmartBot:
                 return None
             attacker = max(attackers, key=lambda t: (self.rel(game, me, t) <= ENEMY, self._hand_count(game, t)))
             return Play(skill=s, cards=cheap(1), targets=(attacker, victim))
-        if s == "do_nothing_win":  # a free look at the deck for each aura token
+        if s == "do_nothing_win":  # three free cards for each aura token
             return Play(skill=s)
         if s == "whats_up_beijing":  # hide when hurt: nobody can reach us until our next turn
             return Play(skill=s) if p.hp <= 2 else None
-        if s == "sharing":  # an enemy with the most cards hands one to a friend (or us) with the fewest
-            counts = [self._hand_count(game, t) for t in self._alive(game)]
-            hi, lo = max(counts), min(counts)
-            givers = [t for t in opt.candidates if self._hand_count(game, t) == hi and self.rel(game, me, t) <= ENEMY]
-            takers = [t for t in opt.candidates if self._hand_count(game, t) == lo and self.rel(game, me, t) >= FRIEND]
-            pairs = [(a, b) for a in givers for b in takers if a != b]
-            return Play(skill=s, targets=pairs[0]) if pairs else None
         if s == "tariffs":  # a spare Heart to tax the enemy most likely to need a response
             es = self._enemies(game, me, opt.candidates)
             if not es or self._value(game, me, cheap(1)[0]) > 5:
@@ -960,6 +953,16 @@ class SmartBot:
                 return None  # one card instead of drawing two: not worth it (draw instead)
             self._raiding = turn
             return max(pool, key=lambda s: self._hand_count(game, s)) if pool else None
+        if req.reason == "sharing":  # an enemy with the most cards hands a friend (or us) with the fewest enough to catch up
+            if req.about is None:  # the giver: an enemy, and only if a friend could take
+                friends = [t for t in self._alive(game) if t not in req.options and self.rel(game, me, t) >= FRIEND]
+                lo = min((self._hand_count(game, t) for t in self._alive(game)), default=0)
+                if not any(self._hand_count(game, t) == lo for t in friends):
+                    return None
+                givers = [t for t in req.options if self.rel(game, me, t) <= ENEMY]
+                return givers[0] if givers else None
+            takers = [t for t in req.options if self.rel(game, me, t) >= FRIEND]
+            return takers[0] if takers else None
         if req.reason == "deflect":  # pass the Strike to an enemy, the weaker the better
             return min(es, key=lambda s: game.players[s].hp) if es else None
         if es:
