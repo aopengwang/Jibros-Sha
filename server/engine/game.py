@@ -35,6 +35,7 @@ from .model import (
 from .requests import (
     HAND,
     REFRESH,
+    Beat,
     ChooseCardRequest,
     ChooseHeroRequest,
     Convert,
@@ -183,6 +184,10 @@ class Game:
         # Cards a skill is looking at on top of the draw pile: draws pass over them.
         self.held: set[int] = set()
         self.draft = draft
+        # Beats (the live room only; see requests.Beat): which log entries are big moments the
+        # table must finish showing before the game goes on, and how far the log was checked.
+        self.beat_on: Callable[[dict[str, Any]], bool] | None = None
+        self.beat_mark = 0
 
         if heroes is not None:
             if len(heroes) != num_players:
@@ -684,6 +689,14 @@ class Game:
     def trigger(self, event: Event, data: Any = None) -> Gen:
         """Fire `event` for every living player's skills (hero skills, then equipment),
         in seat order from the current player."""
+        # Nearly everything that happens passes through here, so this is where the game holds
+        # for a big moment just logged (a judgment's result, a death, an emblem, a reveal):
+        # whatever this event sets off waits until the table has shown it.
+        if self.beat_on is not None and len(self.log) > self.beat_mark:
+            new = self.log[self.beat_mark :]
+            self.beat_mark = len(self.log)
+            if any(self.beat_on(e) for e in new):
+                yield Beat()
         for seat in self.seats_from(self.current):
             p = self.players[seat]
             if not p.alive:

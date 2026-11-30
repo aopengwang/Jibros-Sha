@@ -72,10 +72,12 @@
   align-items: center;
   gap: var(--ik-space-2);
   padding: var(--ik-space-3) var(--ik-space-4, 20px);
+  /* the selected theme's floating panel (lacquer, jade felt, or daylight paper) */
   border: 1px solid var(--ik-gold-line-strong);
   border-radius: var(--ik-radius-lg);
-  background: rgba(20, 10, 8, 0.9);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  background: var(--ik-float);
+  color: var(--ik-text);
+  box-shadow: var(--ik-shadow-modal);
   transform: translate(-50%, -50%);
   animation: reveal calc(var(--reveal) * var(--fx-slow, 1)) var(--ik-ease-out) forwards;
 }
@@ -95,7 +97,7 @@
 
 .revealNote {
   font: 600 var(--ik-text-sm) var(--ik-font-body);
-  color: var(--ik-vermilion-bright);
+  color: var(--ik-danger-text); /* (readable on every theme's panel) */
   text-align: center;
 }
 

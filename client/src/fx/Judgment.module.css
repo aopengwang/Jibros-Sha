@@ -1,12 +1,54 @@
-/* A judgment (judgment.ts): the card flips face up over the judged seat, then a seal stamps
-   onto it. --life is the whole length. .hit = green, .miss = red, whatever was judged.
+/* A judgment (judgment.ts), announced like a reveal: a panel in the middle of the table, its
+   title saying what's judged; the card flips face up in it, then a seal stamps onto it.
+   --life is the whole length. .hit = green, .miss = red, whatever was judged.
    Keyframe percentages line up with JUDGE.stamp (46%). */
 .judgment {
   position: absolute;
   z-index: 3;
-  width: 0;
-  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px 20px;
+  border-radius: 14px;
+  /* the selected theme's floating panel, like the reveals */
+  border: 1px solid var(--ik-gold-line-strong, rgba(201, 163, 90, 0.55));
+  background: var(--ik-float, rgba(20, 10, 8, 0.92));
+  box-shadow: var(--ik-shadow-modal, 0 18px 40px rgba(0, 0, 0, 0.55));
   pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: panel var(--life) ease-out forwards;
+}
+
+@keyframes panel {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+/* what's being judged, whose */
+.title {
+  max-width: 360px;
+  text-align: center;
+  color: var(--ik-text-strong, #f6ecd8);
+  font: 700 18px / 1.25 var(--ik-font-display);
+}
+
+/* the card's place in the panel: the card, the ring and the seal sit over it */
+.stage {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
 }
 
 .hit {
@@ -24,10 +66,7 @@
 /* ---------------------------------------------------------------- the card */
 .card {
   position: absolute;
-  left: calc(var(--w) / -2);
-  top: calc(var(--w) * -0.75);
-  width: var(--w);
-  height: calc(var(--w) * 1.4);
+  inset: 0;
   perspective: 600px;
   animation: rise var(--life) cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
@@ -35,19 +74,12 @@
 @keyframes rise {
   0% {
     opacity: 0;
-    transform: translateY(26px) scale(0.7);
+    transform: translateY(14px) scale(0.85);
   }
-  10% {
-    opacity: 1;
-    transform: translateY(-6px) scale(1);
-  }
-  86% {
-    opacity: 1;
-    transform: translateY(-10px) scale(1);
-  }
+  10%,
   100% {
-    opacity: 0;
-    transform: translateY(-22px) scale(0.96);
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -125,19 +157,17 @@
     opacity: 0;
   }
   50%,
-  86% {
-    opacity: 1;
-  }
   100% {
-    opacity: 0;
+    opacity: 1;
   }
 }
 
 /* ---------------------------------------------------------------- the seal */
+/* stamped across the middle of the card */
 .seal {
   position: absolute;
-  left: 0;
-  top: calc(var(--w, 90px) * 0.1);
+  left: 50%;
+  top: 36%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -171,12 +201,8 @@
     scale: 1.05;
   }
   58%,
-  86% {
-    opacity: 1;
-    scale: 1;
-  }
   100% {
-    opacity: 0;
+    opacity: 1;
     scale: 1;
   }
 }
@@ -194,7 +220,7 @@
 }
 
 .reason {
-  color: var(--ik-text-strong, #f4ead8);
+  color: #f4ead8; /* (the seal is dark in every theme) */
   font: 600 11px / 1.2 var(--ik-font-body);
   letter-spacing: 0.05em;
 }
@@ -203,8 +229,8 @@
 /* a ring in the result's colour spreads out */
 .ring {
   position: absolute;
-  left: -60px;
-  top: -60px;
+  left: calc(50% - 60px);
+  top: calc(50% - 60px);
   width: 120px;
   height: 120px;
   border: 3px solid var(--ink);

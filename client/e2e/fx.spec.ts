@@ -122,10 +122,9 @@ test("skills stamp their seal on the hero card", async ({ page }) => {
   await expect(casts).toHaveCount(0, { timeout: 5000 });
 });
 
-test("judgment: the card turns over the judged seat and a seal stamps the outcome", async ({ page }) => {
+test("judgment: a panel in the middle of the table says what's judged, the card turns over and a seal stamps the outcome", async ({ page }) => {
   await openLab(page, "judge");
-  const victim = await page.getByLabel("Victim / target").inputValue();
-  const seatBox = (await page.locator(`[data-seat="${victim}"] .hero-face`).boundingBox())!;
+  const arena = (await (page.locator(".arena").count() ? page.locator(".arena") : page.locator(".fx-layer, body").first()).boundingBox())!;
   // Always green for a hit and red for a miss, whatever was judged.
   for (const [effect, word, result, colour, sound] of [
     ["judge", "Hit!", "hit", "rgb(95, 179, 145)", "judgeHit"],
@@ -133,16 +132,17 @@ test("judgment: the card turns over the judged seat and a seal stamps the outcom
   ] as const) {
     await page.getByLabel("Effect").selectOption(effect);
     await page.getByRole("button", { name: /^Play/ }).click(); // (the click also unlocks audio)
-    const fx = page.locator(".judgment-fx"); // (a 0×0 anchor at the seat's centre)
+    const fx = page.locator(".judgment-fx"); // the panel
     await expect(fx).toHaveCount(1);
     await expect(fx).toHaveAttribute("data-result", result);
+    await expect(fx.locator(".judgment-title")).toContainText(/judgment/); // whose, for what
     await expect(fx.locator(".judgment-seal")).toContainText(word);
     await expect(fx.locator(".judgment-seal")).toHaveCSS("border-top-color", colour);
     const card = fx.locator(".card"); // a copy of the judgment card...
     await expect(card).toHaveCount(1);
-    const box = (await card.boundingBox())!; // ...over the judged player's hero card
-    expect(Math.abs(box.x + box.width / 2 - (seatBox.x + seatBox.width / 2))).toBeLessThan(8);
-    await expect(fx).toHaveCount(0, { timeout: 4000 });
+    const box = (await card.boundingBox())!; // ...in the middle of the table
+    expect(Math.abs(box.x + box.width / 2 - (arena.x + arena.width / 2))).toBeLessThan(12);
+    await expect(fx).toHaveCount(0, { timeout: 10_000 });
     expect(await sounds(page)).toContain(sound);
   }
 });
@@ -441,7 +441,7 @@ test("judgment before the death it causes (Lightning)", async ({ page }) => {
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(page.locator(".judgment-fx")).toHaveCount(1);
   await expect(victim.locator(".death-stamp")).toBeHidden(); // the fall waits for the judgment
-  await expect(page.locator(".judgment-fx")).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator(".judgment-fx")).toHaveCount(0, { timeout: 10_000 });
   await expect(victim.locator(".death-stamp")).toBeVisible({ timeout: 6000 });
   expect((await blows(page)).seen).toBe(0); // (no killer: only the impact)
 });

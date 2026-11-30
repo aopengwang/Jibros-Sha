@@ -119,10 +119,15 @@ export interface Reveal {
   note: string | null;
 }
 
-/** How long a reveal stays up in games (ms): it's information, so its own fixed length rather
- * than the table's animation speed (the lab's slower speeds still stretch it). */
-export const REVEAL_MS = 4500;
-const revealMs = () => REVEAL_MS * Math.max(1, TABLE_FX_SPEED / fxSpeed());
+/**
+ * How long a reveal stays up in games (ms): 2s, plus half a second for each card shown. It's
+ * information to read, so its own length rather than the table's animation speed (the lab's
+ * slower speeds still stretch it). The server waits exactly this long (net/pacing.py reveal_s).
+ */
+export const REVEAL_BASE_MS = 2000;
+export const REVEAL_PER_CARD_MS = 500;
+export const revealMsFor = (cards: number) =>
+  (REVEAL_BASE_MS + REVEAL_PER_CARD_MS * cards) * Math.max(1, TABLE_FX_SPEED / fxSpeed());
 
 /** The reveal a log entry calls for, if any (exported for unit tests). */
 export function revealOf(e: LogEntry, you: number, hand: CardData[], nameOf?: (seat: number) => string): Reveal | null {
@@ -144,6 +149,22 @@ export function revealOf(e: LogEntry, you: number, hand: CardData[], nameOf?: (s
       cards: e.cards as CardData[],
       note: e.cards.length ? null : t("reveal.emptyHand"),
     };
+  }
+  // cards turned up from the deck for everyone (Harvest, DeepSeek)
+  if (e.type === "reveal" && Array.isArray(e.cards)) {
+    return {
+      title: e.seat != null && nameOf ? t("reveal.reveals", { name: who, reason }) : t("reveal.deck", { reason }),
+      cards: e.cards as CardData[],
+      note: null,
+    };
+  }
+  // a card drawn face up, shown to everyone, and kept (Probabilistic Model)
+  if (e.type === "draw" && e.shown && Array.isArray(e.cards)) {
+    return { title: t("reveal.draws", { name: who, reason }), cards: e.cards as CardData[], note: null };
+  }
+  // the judgment cards a run of judgments won, together (Rippling Steps, Probabilistic Model)
+  if (e.type === "keep" && Array.isArray(e.cards)) {
+    return { title: t("reveal.keeps", { name: who, reason, n: e.cards.length }), cards: e.cards as CardData[], note: null };
   }
   return null;
 }
@@ -198,13 +219,26 @@ export function Effects({
   hand?: CardData[];
 }) {
   const layer = useRef<HTMLDivElement>(null);
-  const [reveal, setReveal] = useState<(Reveal & { id: number }) | null>(null);
+  const [reveal, setReveal] = useState<(Reveal & { id: number; ms: number }) | null>(null);
   const revealTimer = useRef<number | undefined>(undefined);
+  // Reveals play one after another (the server waits for all of them), each for 2s + 0.5s a card.
+  const revealQueue = useRef<Reveal[]>([]);
+  const revealing = useRef(false);
+  const nextReveal = () => {
+    const r = revealQueue.current.shift();
+    if (!r) {
+      revealing.current = false;
+      setReveal(null);
+      return;
+    }
+    revealing.current = true;
+    const ms = revealMsFor(r.cards.length);
+    setReveal({ ...r, id: nextId.current++, ms });
+    revealTimer.current = window.setTimeout(nextReveal, ms);
+  };
   const showReveal = (r: Reveal) => {
-    const id = nextId.current++;
-    setReveal({ ...r, id });
-    window.clearTimeout(revealTimer.current);
-    revealTimer.current = window.setTimeout(() => setReveal((cur) => (cur?.id === id ? null : cur)), revealMs());
+    revealQueue.current.push(r);
+    if (!revealing.current) nextReveal();
   };
   useEffect(() => () => window.clearTimeout(revealTimer.current), []);
   const seen = useRef(log.length); // entries already on the table when we mounted
@@ -272,11 +306,15 @@ export function Effects({
     const judgeOf = (i: number): JudgmentShow => {
       const e = log[i];
       const reason = String(e.reason ?? "");
+      const who = nameOf ? nameOf(e.seat) : "";
       return {
         seat: e.seat,
         hit: !!e.hit,
         word: t(e.hit ? "fx.judgeHit" : "fx.judgeMiss"),
         reason: reason ? reasonTitle(reason) : "",
+        // the panel's title: whose judgment, for what ("Lin's judgment: Lightning")
+        title: reason ? t("fx.judgeTitle", { name: who, reason: reasonTitle(reason) }) : t("fx.judgeTitleBare", { name: who }),
+        note: t(e.hit ? "fx.judgeHitNote" : "fx.judgeMissNote"),
         zh: getLang() === "zh",
         cardEl: document.querySelector(`[data-play-key="${i}"]`),
       };
@@ -560,7 +598,7 @@ export function Effects({
         return null;
       })}
       {reveal && (
-        <div key={reveal.id} className={`${s.reveal} card-reveal`} style={{ "--reveal": `${revealMs()}ms` } as CSSProperties}>
+        <div key={reveal.id} className={`${s.reveal} card-reveal`} style={{ "--reveal": `${reveal.ms}ms` } as CSSProperties}>
           <span className={`${s.revealTitle} reveal-title`}>{reveal.title}</span>
           {reveal.cards.length > 0 && (
             <span className={s.revealCards}>

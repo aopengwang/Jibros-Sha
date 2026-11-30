@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { launchedAt, launchedHit, revealOf } from "./components/Effects";
+import { REVEAL_BASE_MS, REVEAL_PER_CARD_MS, launchedAt, launchedHit, revealMsFor, revealOf } from "./components/Effects";
 import { _setLangForTests } from "./i18n";
 import type { Card } from "./types";
 
@@ -58,6 +58,33 @@ describe("cards shown to the table", () => {
       hit(3), // 7: someone else's Strike
     ];
     expect([2, 3, 4, 5, 6, 7].map((i) => launchedHit(log, i))).toEqual([false, false, true, false, false, false]);
+  });
+
+  it("the top of the deck turned up for everyone (Harvest, DeepSeek)", () => {
+    const e = { type: "reveal", cards: [card(1, "spade"), card(2, "heart"), card(3, "club")], reason: "harvest" };
+    const r = revealOf(e, 0, [], names)!;
+    expect(r.title).toMatch(/^The top of the deck is revealed \(.+\)$/);
+    expect(r.cards).toHaveLength(3);
+  });
+
+  it("a card drawn face up for everyone (Probabilistic Model), but not your own private draws", () => {
+    const shown = { type: "draw", seat: 1, count: 1, cards: [card(4, "heart")], shown: true, reason: "probabilistic_model" };
+    expect(revealOf(shown, 0, [], names)!.title).toMatch(/^Bob draws a card for everyone to see/);
+    expect(revealOf({ ...shown, shown: undefined }, 1, [], names)).toBeNull(); // your own draw: just yours
+  });
+
+  it("the judgment cards a run won, together (Rippling Steps)", () => {
+    const e = { type: "keep", seat: 2, cards: [card(1, "spade"), card(2, "club")], reason: "rippling_steps" };
+    const r = revealOf(e, 0, [], names)!;
+    expect(r.title).toMatch(/^Cy keeps 2 judgment card\(s\)/);
+    expect(r.cards).toHaveLength(2);
+  });
+
+  it("stays up 2s plus half a second per card (the server waits as long)", () => {
+    expect(REVEAL_BASE_MS).toBe(2000);
+    expect(REVEAL_PER_CARD_MS).toBe(500);
+    expect(revealMsFor(0)).toBeGreaterThanOrEqual(2000);
+    expect(revealMsFor(4) - revealMsFor(0)).toBeGreaterThanOrEqual(2000);
   });
 
   it("other entries show nothing", () => {

@@ -21,6 +21,7 @@ from .requests import (
     HAND,
     REFRESH,
     ArrangeRequest,
+    Beat,
     ChooseCardRequest,
     ChooseHeroRequest,
     Simultaneous,
@@ -41,7 +42,7 @@ from .ruleset import Ruleset
 
 __all__ = [
     "HAND", "REFRESH", "ActiveSkill", "ArrangeRequest", "Card", "CardDef", "CardType", "CardUse", "ChooseCardRequest",
-    "ChooseHeroRequest", "Simultaneous", "ChooseOptionRequest", "ChoosePlayerRequest", "ConfirmRequest", "Convert",
+    "Beat", "ChooseHeroRequest", "Simultaneous", "ChooseOptionRequest", "ChoosePlayerRequest", "ConfirmRequest", "Convert",
     "ConvertOption", "Damage", "DiscardRequest", "EquipDef", "EquipSlot", "Event", "Game", "GameOver",
     "GameResult", "Hero", "Judgment", "Kingdom", "Phase", "Play", "PlayOption", "PlayRequest", "Player",
     "ROLE_TABLE", "Request", "RespondRequest", "Role", "Ruleset", "Skill", "SkillBase", "SkillOption",

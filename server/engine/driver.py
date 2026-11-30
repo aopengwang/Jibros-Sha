@@ -9,7 +9,7 @@ from typing import Any, Callable, Sequence
 
 from .game import Game
 from .model import GameResult, Gen
-from .requests import Request, Simultaneous
+from .requests import Beat, Request, Simultaneous
 
 Agent = Callable[[Game, Request], Any]
 
@@ -27,7 +27,9 @@ def drive(gen: Gen, answer: Callable[[Request], Any], max_steps: int = 100_000) 
             return stop.value
         if req.error:
             raise InvalidAnswer(f"seat {req.seat}: {req.error}")
-        if isinstance(req, Simultaneous):  # several players at once: each answers their own
+        if isinstance(req, Beat):  # a pause point, not a question (only when a game turns them on)
+            reply = None
+        elif isinstance(req, Simultaneous):  # several players at once: each answers their own
             reply = {r.seat: answer(r) for r in req.requests}
         else:
             reply = answer(req)

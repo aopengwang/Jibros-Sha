@@ -23,11 +23,11 @@ from typing import Any, Protocol
 from bots import BOT_LEVELS, make_bot
 from content.heroes import HERO_MAP
 from content.standard import new_game
-from engine import REFRESH, ROLE_TABLE, Game, PlayRequest, Request, Role, Simultaneous
+from engine import REFRESH, ROLE_TABLE, Beat, Game, PlayRequest, Request, Role, Simultaneous
 from engine import sandbox
 from engine.view import log_for, view_for
 
-from .pacing import pause_for
+from .pacing import is_moment, pause_for
 from .protocol import ProtocolError, parse_answer, request_to_dict
 
 MIN_PLAYERS, MAX_PLAYERS = 4, 8
@@ -539,12 +539,25 @@ class Room:
         reply: Any = None
         last: Request | None = None
         paced = 0  # log entries the table has had time to animate
+        if self.settings.anim_pause > 0:
+            # hold after every big moment (a judgment, a death, a reveal...) until it's shown
+            game.beat_on = is_moment
         try:
             while True:
                 try:
                     req = gen.send(reply)
                 except StopIteration:
                     break
+                if isinstance(req, Beat):
+                    # Not a question: show everyone what just happened, wait for it to play,
+                    # then go on (so what it sets off doesn't arrive while it's still showing).
+                    await self.push_all()
+                    pause = pause_for(game.log[paced:], self.settings.anim_pause)
+                    paced = game.beat_mark = len(game.log)
+                    if pause > 0:
+                        await asyncio.sleep(pause)
+                    reply = None
+                    continue
                 if req is not last:  # a new question (not the same one re-asked): fresh deadlines
                     last = req
                     self._deadlines = {}
@@ -552,7 +565,7 @@ class Room:
                 await self.push_all(waiting=req)
                 # Let the table play what just happened before anyone is asked for more.
                 pause = pause_for(game.log[paced:], self.settings.anim_pause)
-                paced = len(game.log)
+                paced = game.beat_mark = len(game.log)
                 if pause > 0:
                     await asyncio.sleep(pause)
                 reply = await self._answer(req)

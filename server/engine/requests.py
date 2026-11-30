@@ -102,6 +102,17 @@ class Request:
         return None
 
 
+@dataclass(kw_only=True)
+class Beat(Request):
+    """Not a question: a pause point. The live room has the game yield one right after a big
+    moment on the table (a judgment, a death, a skill's emblem, cards shown to everyone...),
+    so it can show it and wait for its animation before anything that follows happens.
+    Nobody answers it (drivers send None straight back); off unless `Game.beat_on` is set."""
+
+    kind: ClassVar[str] = "beat"
+    seat: int = -1
+
+
 @dataclass(frozen=True)
 class PlayOption:
     card_id: int

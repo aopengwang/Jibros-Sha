@@ -44,26 +44,93 @@ def _stack(g, *preds):
     return list(reversed(ids))
 
 
-def test_probabilistic_model_takes_the_top_card_then_alternating_judgments():
+def _draw_phase(g, seat=0):
+    """Sam's draw phase, start to finish (the extra card, the judgments, the usual 2)."""
+    g.current = seat
+    return g.phase_draw(g.players[seat])
+
+
+def test_probabilistic_model_shows_an_extra_card_then_keeps_judgments_of_its_suit():
     g = heroes("sam_altman", None, None, None)
-    red, black, black2 = _stack(g, lambda c: c.is_red, lambda c: c.is_black, lambda c: c.is_black)
+    shown, same, same2, other = _stack(
+        g,
+        lambda c: c.suit == Suit.HEART,
+        lambda c: c.suit == Suit.HEART,
+        lambda c: c.suit == Suit.HEART,
+        lambda c: c.suit == Suit.SPADE,
+    )
     asked = []
-    drive(g.trigger(Event.PHASE_START, Phase.PLAY), lambda r: asked.append(r.reason) or True)
-    assert hand_ids(g, 0) == [red, black]  # the card on top, then a black judgment after a red
-    assert g.cards[black2] in g.discard_pile  # black after black: the run ends
-    assert [e["hit"] for e in g.log if e["type"] == "judge_result"] == [True, False]
-    assert asked == ["probabilistic_model"]  # (locked: only "judge again?" is asked)
+    drive(_draw_phase(g), lambda r: asked.append((r.reason, r.context.get("step"))) or True)
+    hand = hand_ids(g, 0)
+    assert hand[:3] == [shown, same, same2]  # the shown card, then each ♥ judgment after it
+    assert g.cards[other] in g.discard_pile  # a ♠: the run ends
+    assert len(hand) == 3 + 2  # ...and his usual 2 cards
+    assert [e["hit"] for e in g.log if e["type"] == "judge_result"] == [True, True, False]
     draw = next(e for e in g.log if e["type"] == "draw" and e["reason"] == "probabilistic_model")
-    assert draw["cards"][0]["id"] == red  # face up for everyone
+    assert draw["cards"][0]["id"] == shown  # face up for everyone
+    # optional throughout: asked to draw, then before every judgment (always about ♥)
+    assert asked == [("probabilistic_model", None)] + [("probabilistic_model", "judge")] * 3
+    assert draw.get("shown") is True  # (the table announces it)
+    (keep,) = [e for e in g.log if e["type"] == "keep"]  # ...and the judgment cards he won, together
+    assert [c["id"] for c in keep["cards"]] == [same, same2]
     assert_cards_conserved(g)
 
 
-def test_probabilistic_model_repeat_is_optional():
+def test_the_game_holds_after_a_judgment_until_the_table_has_shown_it():
+    """With beats on (the live room), a failed judgment is shown before his usual 2 cards come:
+    the game stops right after the result, and only then goes on."""
+    from engine import Beat
+    from net.pacing import is_moment
+
     g = heroes("sam_altman", None, None, None)
-    red, black, _ = _stack(g, lambda c: c.is_red, lambda c: c.is_black, lambda c: c.is_red)
-    drive(g.trigger(Event.PHASE_START, Phase.PLAY), script(confirm=False))
-    assert hand_ids(g, 0) == [red, black]
-    assert len([e for e in g.log if e["type"] == "judge_result"]) == 1
+    _stack(g, lambda c: c.suit == Suit.HEART, lambda c: c.suit == Suit.SPADE)  # shown ♥, then a ♠: fails
+    g.beat_on = is_moment
+    gen, reply, beats = _draw_phase(g), None, []
+    while True:
+        try:
+            req = gen.send(reply)
+        except StopIteration:
+            break
+        if isinstance(req, Beat):
+            beats.append([e["type"] for e in g.log])
+            reply = None
+        else:
+            reply = True
+    judged = next(b for b in beats if "judge_result" in b)
+    assert judged[-1] in ("judge_result", "keep")  # held right after the result...
+    usual = [e for e in g.log if e["type"] == "draw" and e.get("count") == 2]
+    assert usual and g.log.index(usual[0]) >= len(judged)  # ...before his usual 2 cards are drawn
+    assert any("draw" in b for b in beats)  # (and the face-up extra card was held for too)
+
+
+def test_beats_are_off_unless_turned_on():
+    g = heroes("sam_altman", None, None, None)
+    assert g.beat_on is None
+    drive(_draw_phase(g), lambda r: True)  # (drive would see a Beat as a question otherwise)
+
+
+def test_probabilistic_model_compares_with_the_shown_card_every_time():
+    g = heroes("sam_altman", None, None, None)
+    shown, same, near = _stack(
+        g, lambda c: c.suit == Suit.CLUB, lambda c: c.suit == Suit.CLUB, lambda c: c.suit == Suit.SPADE
+    )
+    drive(_draw_phase(g), lambda r: True)
+    assert hand_ids(g, 0)[:2] == [shown, same]
+    assert g.cards[near] in g.discard_pile  # ♠ isn't ♣ (same colour isn't enough)
+
+
+def test_probabilistic_model_is_optional_at_every_step():
+    g = heroes("sam_altman", None, None, None)
+    drive(_draw_phase(g), script(confirm=False))  # no: just his usual 2 cards
+    assert len(hand_ids(g, 0)) == 2
+    assert not [e for e in g.log if e.get("reason") == "probabilistic_model"]
+
+    g = heroes("sam_altman", None, None, None)
+    (shown,) = _stack(g, lambda c: True)
+    answers = iter([True, False])  # draw the extra card, but don't judge
+    drive(_draw_phase(g), lambda r: next(answers) if r.kind == "confirm" else r.default())
+    assert hand_ids(g, 0)[0] == shown and len(hand_ids(g, 0)) == 3
+    assert not [e for e in g.log if e["type"] == "judge_result"]
 
 
 # ================================================================= Dario

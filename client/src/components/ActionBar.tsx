@@ -91,9 +91,15 @@ export function actionTitle(r: GameRequest, name: NameFn, you: number): string {
           ? t("act.chooseTheirCard", { reason: reasonTitle(r.reason), name: name(r.about) })
           : t("act.chooseCard", { reason: reasonTitle(r.reason) }))
       );
-    case "confirm":
-      if ((r.context as { again?: boolean }).again) return t("act.again", { reason: reasonTitle(r.reason) });
+    case "confirm": {
+      const ctx = r.context as { again?: boolean; step?: string; suit?: string };
+      if (ctx.again) return t("act.again", { reason: reasonTitle(r.reason) });
+      // a later step of a skill (Probabilistic Model: judge?), with the suit it's about
+      const stepText =
+        ctx.step && tMaybe(`confirm.${r.reason}.${ctx.step}`, { suit: ctx.suit ? tMaybe(`opt.${ctx.suit}`) ?? ctx.suit : "" });
+      if (stepText) return stepText;
       return tMaybe(`confirm.${r.reason}`, { name: name(r.about) }) ?? t("act.useConfirm", { reason: reasonTitle(r.reason) });
+    }
     case "choose_player":
       return (
         tMaybe(`choose.${r.reason}`, { name: name(r.about) }) ??

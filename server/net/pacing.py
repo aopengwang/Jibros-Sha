@@ -18,7 +18,6 @@ EMBLEM_SKILLS = frozenset({
     "the_island", "fake_death", "gigafactory", "tax",
 })
 EMBLEM_MS = 1300
-JUDGE_MS = 1500  # judgment.ts
 KILL_MS = 1500 + 500  # killBlow.ts: the blow, then the fall lingers
 STAMP_MS = 2000  # tariff.ts / babyOil.ts
 LAUNCH_MS = 3000  # launch.ts
@@ -29,8 +28,6 @@ HAMMER_MS = 1100  # hammer.ts (Marks)
 def moment_ms(e: dict[str, Any]) -> int:
     """How long (ms at speed 1) the table spends showing log entry `e` (0: no big moment)."""
     t = e.get("type")
-    if t == "judge_result":
-        return JUDGE_MS
     if t == "death":
         return KILL_MS
     if t == "token" and e.get("delta", 0) > 0 and e.get("token") in ("tariff", "slippery"):
@@ -48,9 +45,44 @@ def moment_ms(e: dict[str, Any]) -> int:
     return 0
 
 
+# Cards shown to the whole table are announced (held up in the middle, client Effects.tsx
+# revealMsFor): information to read, so a fixed time, longer the more cards there are.
+REVEAL_BASE_S = 2.0
+REVEAL_PER_CARD_S = 0.5
+
+
+def revealed_cards(e: dict[str, Any]) -> int | None:
+    """How many cards log entry `e` shows the whole table (None: it isn't a reveal)."""
+    t = e.get("type")
+    if t in ("show", "judge_result"):  # one card (Fire Attack; a judgment, announced in a panel too)
+        return 1
+    if t in ("show_hand", "reveal"):  # a hand (What's up Beijing!), the top of the deck (Harvest, DeepSeek)
+        return len(e.get("cards") or [])
+    if t == "draw" and e.get("shown"):  # drawn face up and kept (Probabilistic Model)
+        return len(e.get("cards") or [])
+    if t == "keep":  # the cards a run of judgments won (Rippling Steps, Probabilistic Model)
+        return len(e.get("cards") or [])
+    return None
+
+
+def reveal_s(e: dict[str, Any]) -> float:
+    """Seconds the table announces the cards entry `e` shows (2 + 0.5 per card), or 0."""
+    n = revealed_cards(e)
+    return 0.0 if n is None else REVEAL_BASE_S + REVEAL_PER_CARD_S * n
+
+
+def is_moment(e: dict[str, Any]) -> bool:
+    """Is log entry `e` a big moment the table must finish showing before the game goes on?
+    (The room hands this to the game as `beat_on`: see engine Beat.)"""
+    return moment_ms(e) > 0 or revealed_cards(e) is not None
+
+
 def pause_for(entries: Iterable[dict[str, Any]], scale: float = 1.0) -> float:
-    """Seconds to wait for these new log entries' animations (they play one after another)."""
+    """Seconds to wait for these new log entries' animations (they play one after another),
+    plus the time the table holds up any cards shown to everyone (not sped up or capped:
+    those are for reading)."""
     if scale <= 0:
         return 0.0
+    entries = list(entries)
     ms = sum(moment_ms(e) for e in entries)
-    return min(MAX_PAUSE, ms / 1000 / TABLE_FX_SPEED) * scale
+    return (min(MAX_PAUSE, ms / 1000 / TABLE_FX_SPEED) + sum(reveal_s(e) for e in entries)) * scale

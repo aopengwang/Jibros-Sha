@@ -55,6 +55,13 @@ def _announce(game, owner, skill) -> None:
     game._log("skill", seat=owner.seat, skill=skill.name)
 
 
+def _announce_kept(game, owner, skill, card_ids: list[int]) -> None:
+    """The judgment cards a run of judgments won, held up together for the table to see
+    (one announcement at the end, not one per card: each already had its judgment)."""
+    if card_ids:
+        game._log("keep", seat=owner.seat, reason=skill.name, cards=[game.cards[i].to_dict() for i in card_ids])
+
+
 def _ask_yes(game, owner, skill, about=None, context=None) -> Gen:
     return (yield from game.ask(ConfirmRequest(seat=owner.seat, reason=skill.name, about=about, context=context or {})))
 
@@ -381,14 +388,17 @@ class RipplingSteps(Skill):
         if not (yield from _ask_yes(game, owner, self)):
             return
         _announce(game, owner, self)
+        kept: list[int] = []
         while owner.alive:
             j = yield from game.judge(owner.seat, self.name, lambda c: c.is_black)
             if not j.hit:
-                return
+                break
             if game.location[j.card.id][0] == Zone.DISCARD_PILE:
                 yield from _take_loose(game, owner.seat, [j.card.id], self.name)
+                kept.append(j.card.id)
             if not (yield from _ask_yes(game, owner, self, context={"again": True})):
-                return
+                break
+        _announce_kept(game, owner, self, kept)
 
 
 # ================================================================= SHU
@@ -1351,30 +1361,35 @@ class RamOverflow(Skill):
 
 
 class ProbabilisticModel(Skill):
-    """Locked. At the start of your play phase, reveal the top card of the deck and take it.
-    Then judge: if the judgment card is the other colour from the card you just took, take it
-    too, and you may judge again (each time against the card you took last)."""
+    """In your draw phase, you may draw 1 extra card and show it to everyone. Then you may
+    judge: if the judgment card is the same suit as the card you showed, you take it and may
+    judge again (always against the suit of the card you showed), until a judgment isn't."""
 
     name = "probabilistic_model"
-    locked = True
-    events = (Event.PHASE_START,)
+    events = (Event.DRAW_PHASE,)
 
     def can_trigger(self, game, owner, event, data):
-        return _my_phase(game, owner, event, data, Phase.PLAY)
+        return data.seat == owner.seat and owner.alive
 
     def on_trigger(self, game, owner, event, data) -> Gen:
+        if not (yield from _ask_yes(game, owner, self)):
+            return
+        _announce(game, owner, self)
         (cid,) = game._take_from_pile(1)
-        game._log("draw", seat=owner.seat, count=1, reason=self.name, cards=[game.cards[cid].to_dict()])  # face up
+        shown = game.cards[cid]
+        # face up, for everyone (shown: the table announces it, like a reveal)
+        game._log("draw", seat=owner.seat, count=1, reason=self.name, cards=[shown.to_dict()], shown=True)
         yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
-        last_red = game.cards[cid].is_red
-        while owner.alive:
-            j = yield from game.judge(owner.seat, self.name, lambda c, red=last_red: c.is_red != red)
+        suit = shown.suit
+        kept: list[int] = []
+        # judge (each time only if he wants to) while the judgment matches the shown card's suit
+        while owner.alive and (yield from _ask_yes(game, owner, self, context={"step": "judge", "suit": str(suit)})):
+            j = yield from game.judge(owner.seat, self.name, lambda c, s=suit: c.suit == s)
             if not j.hit or game.location[j.card.id][0] != Zone.DISCARD_PILE:
-                return
+                break
             yield from _take_loose(game, owner.seat, [j.card.id], self.name)
-            last_red = j.card.is_red
-            if not (yield from _ask_yes(game, owner, self, context={"again": True})):
-                return
+            kept.append(j.card.id)
+        _announce_kept(game, owner, self, kept)
 
 class Safety(Skill):
     """Whenever another player uses a basic card or a trick (not a delayed one) during their

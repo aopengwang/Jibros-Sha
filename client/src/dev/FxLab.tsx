@@ -1,4 +1,4 @@
-// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, emblems, island, fakeDeath, turn). Replays table effects on a real
+// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, emblems, island, fakeDeath, turn). Replays table effects on a real
 // captured table, with the seats and speed you choose, so an animation can be tuned in
 // seconds instead of playing games until the moment comes up. Press P to replay.
 import { useEffect, useRef, useState } from "react";
@@ -153,6 +153,26 @@ const EFFECTS: Record<string, Effect> = {
     label: "Judgment misses (Lightning): red",
     uses: ["victim"],
     steps: ({ victim }) => [{ entries: [judged(victim, "lightning", "heart", 12, false)] }],
+  },
+  reveal: {
+    label: "Cards shown to everyone (a hand, What's up Beijing!)",
+    uses: ["victim"],
+    steps: ({ victim }) => [
+      {
+        entries: [
+          {
+            type: "show_hand",
+            seat: victim,
+            reason: "whats_up_beijing",
+            cards: [
+              { id: nextCardId++, name: "strike", suit: "spade", rank: 7 },
+              { id: nextCardId++, name: "peach", suit: "heart", rank: 12 },
+              { id: nextCardId++, name: "dodge", suit: "diamond", rank: 2 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   judgeKill: {
     label: "Judgment: Lightning hits and kills (they queue)",

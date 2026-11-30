@@ -319,7 +319,18 @@ def test_rippling_steps_keeps_black_cards_until_a_red():
     b1 = stack_top(g, lambda c: c.is_black)
     drive(start_phase(g), script(confirm=True))
     assert hand_ids(g, 0) == [b1, b2] and g.cards[red] in g.discard_pile
+    # ...then the cards she kept, together, for the table to see (an announcement)
+    (keep,) = [e for e in g.log if e["type"] == "keep"]
+    assert keep["seat"] == 0 and keep["reason"] == "rippling_steps"
+    assert [c["id"] for c in keep["cards"]] == [b1, b2]
     assert_cards_conserved(g)
+
+
+def test_rippling_steps_with_nothing_kept_announces_nothing():
+    g = heroes("zhen_ji", None, None, None)
+    stack_top(g, lambda c: c.is_red)
+    drive(start_phase(g), script(confirm=True))
+    assert not [e for e in g.log if e["type"] == "keep"]
 
 
 # ================================================================= SHU

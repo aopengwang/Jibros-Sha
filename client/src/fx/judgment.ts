@@ -1,19 +1,25 @@
 import { play } from "../sound";
-import { fxSpeed } from "./stage";
+import { fxSpeed, TABLE_FX_SPEED } from "./stage";
 import s from "./Judgment.module.css";
 
 /*
- * A judgment: the judgment card rises over the judged player's hero card face down, flips
- * face up, and a seal stamps onto it: "Hit" or "Miss", with what was judged underneath.
- * Always the same colours, whatever was judged: a hit is green (with a chime), a miss is
- * red (with a thud, and the seat shakes).
+ * A judgment, announced like a reveal: a panel in the middle of the table titled with what
+ * is being judged ("Lin's judgment: Lightning"); the judgment card rises face down, turns
+ * over, and a seal stamps onto it: "Hit" or "Miss", and what that means. Always the same
+ * colours, whatever was judged: a hit is green (with a chime), a miss is red (with a thud,
+ * and the judged seat shakes).
  *
  * Drawn on the effects layer with a copy of the judgment card from the battlefield, so the
- * table itself never moves.
+ * table itself never moves. It plays in the stage queue, so a Lightning's judgment still
+ * finishes before the death it causes.
  */
 
-/** Timings at speed 1 (ms); `stamp` is when the seal lands (fraction of `total`). */
-export const JUDGE = { total: 1500, stamp: 0.46 } as const;
+/**
+ * Timings: `total` is how long it's up (ms) at the table's speed, like a one-card reveal
+ * (2s + 0.5s a card: the server waits as long, net/pacing.py); `stamp` is when the seal
+ * lands (fraction of `total`).
+ */
+export const JUDGE = { total: 2500, stamp: 0.46 } as const;
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -41,6 +47,10 @@ export interface JudgmentShow {
   word: string;
   /** What was judged ("Indulgence", "Eight Trigrams"...). */
   reason: string;
+  /** The panel's title: whose judgment, for what. */
+  title: string;
+  /** What the outcome means ("It takes effect" / "No effect"). */
+  note: string;
   zh: boolean;
   /** A copy of the judgment card as drawn on the battlefield, if it was there... */
   cardEl: Element | null;
@@ -49,20 +59,24 @@ export interface JudgmentShow {
 }
 
 export function judgment(layer: HTMLElement, j: JudgmentShow): Promise<void> {
-  const k = 1 / fxSpeed();
   const seatEl = document.querySelector(`[data-seat="${j.seat}"]`);
-  const at = rectIn(layer, seatEl?.querySelector(".hero-face") ?? seatEl ?? null);
+  // in the middle of the table (the arena), like the reveals
+  const at = rectIn(layer, document.querySelector(".arena")) ?? rectIn(layer, layer);
   if (!at) return Promise.resolve();
-  const total = JUDGE.total * k;
+  // a fixed length to read, like a reveal (the lab's slower speeds still stretch it)
+  const total = JUDGE.total * Math.max(1, TABLE_FX_SPEED / fxSpeed());
   const root = div(layer, `${s.judgment} ${j.hit ? s.hit : s.miss} judgment-fx`);
   root.dataset.result = j.hit ? "hit" : "miss";
   Object.assign(root.style, { left: `${at.x}px`, top: `${at.y}px` });
   root.style.setProperty("--life", `${total}ms`);
 
-  // The card: about two thirds of the hero card's width, never bigger than a hand card.
-  const cardW = Math.min(110, Math.max(64, at.w * 0.68));
+  const title = div(root, `${s.title} judgment-title`, j.title);
+  if (j.zh) title.lang = "zh-CN";
+
+  const cardW = 120;
   root.style.setProperty("--w", `${cardW}px`);
-  const card = div(root, s.card);
+  const stage = div(root, s.stage);
+  const card = div(stage, s.card);
   const back = div(card, s.back);
   div(back, s.backMark, "判");
   const front = div(card, s.front);
@@ -71,17 +85,16 @@ export function judgment(layer: HTMLElement, j: JudgmentShow): Promise<void> {
     const fit = cardW / j.cardSize.w;
     Object.assign(copy.style, { transform: `scale(${fit})`, transformOrigin: "top left", margin: "0" });
     front.appendChild(copy);
-    card.style.height = `${j.cardSize.h * fit}px`;
   } else {
     // no card to copy (it scrolled off the battlefield): a plain face with the outcome
     front.classList.add(s.blank);
   }
+  div(stage, s.ring);
 
-  const seal = div(root, `${s.seal} judgment-seal`);
+  const seal = div(stage, `${s.seal} judgment-seal`);
   const word = div(seal, s.word, j.word);
   if (j.zh) word.lang = "zh-CN";
-  div(seal, s.reason, j.reason);
-  div(root, s.ring);
+  div(seal, s.reason, j.note);
 
   return new Promise((done) => {
     window.setTimeout(() => {
@@ -95,7 +108,7 @@ export function judgment(layer: HTMLElement, j: JudgmentShow): Promise<void> {
             { transform: "translate(-2px, 1px)" },
             { transform: "none" },
           ],
-          { duration: 320 * k, easing: "ease-out" },
+          { duration: 320 / fxSpeed(), easing: "ease-out" },
         );
       }
     }, total * JUDGE.stamp);
