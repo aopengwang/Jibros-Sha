@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { cardInfo, cardText, faceOf, heroName, useContent } from "../content";
 import { recentPlays } from "../describe";
 import { joinList, memberName, t, tMaybe, useLang } from "../i18n";
-import { LAYOUT, PROMPT_RESERVE, handRow, opponentOrder, sizeTier, tableLayout } from "../layout";
+import { PROMPT_RESERVE, handRow, opponentOrder, sizeTier, tableLayout } from "../layout";
 import { leave, type NetState } from "../net";
 import { EMPTY, cardClickable, clickCard, clickSeat, seatClickable, type Selection } from "../selection";
 import { Button } from "../ui/Button";
@@ -78,7 +78,8 @@ export function Table({ net }: { net: NetState }) {
   const [hideResultFor, setHideResultFor] = useState<number | null>(null);
   const [arenaRef, arena] = useSize<HTMLDivElement>();
   const [handRef, hand] = useSize<HTMLDivElement>();
-  const [handFocus, setHandFocus] = useState<number | null>(null); // the hand card pointed at
+  // where the pointer is along the hand (px from the row's left edge at rest), or null
+  const [handPointer, setHandPointer] = useState<number | null>(null);
   const win = useWindowSize();
   const scale = useUiScale(); // the window in the app's own (zoomed) pixels picks card sizes
   const tier = sizeTier(win.width / scale, win.height / scale);
@@ -151,12 +152,27 @@ export function Table({ net }: { net: NetState }) {
   // Portrait phones always stack, at any interface size (the phone styles expect it; a
   // shrunk interface would otherwise measure wide enough for the desktop layout).
   const phone = win.width <= 760;
+  // (your seat matches the others; it may rise out of the dock, whose inside is dockH - 20)
   const layout =
-    arena.width > 0 && !phone ? tableLayout(opponents.length, arena.width, arena.height, tier.centerH, PROMPT_RESERVE) : null;
-  const focus = handFocus != null && handFocus < handCards.length ? handFocus : null;
-  const row = handRow(handCards.length, hand.width, tier.handW, focus);
-  // The floating prompt stays between the outermost seats (they can reach the table's bottom edge).
-  const promptMax = layout ? Math.max(380, arena.width - 2 * (layout.plaqueWidth + LAYOUT.pad + 8)) : null;
+    arena.width > 0 && !phone
+      ? tableLayout(opponents.length, arena.width, arena.height, tier.centerH, PROMPT_RESERVE, tier.dockH - 20)
+      : null;
+  const restRow = handRow(handCards.length, hand.width, tier.handW);
+  const row = handPointer == null ? restRow : handRow(handCards.length, hand.width, tier.handW, handPointer);
+  /** The middle of a card's visible strip at rest (where a keyboard focus "points"). */
+  const stripMiddle = (i: number) => {
+    const l = restRow.lefts[i];
+    return l + Math.min(tier.handW, (restRow.lefts[i + 1] ?? l + tier.handW) - l) / 2;
+  };
+  /** The pointer's spot along the row, in the row's own px (the interface may be zoomed). */
+  const pointerAt = (e: MouseEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 ? ((e.clientX - r.left) * el.offsetWidth) / r.width : null;
+  };
+  // The floating prompt stays between the outermost seats (they can reach the table's bottom
+  // edge) and clear of your own seat rising out of the dock on the left.
+  const promptMax = layout ? Math.max(380, arena.width - 2 * (layout.plaqueWidth + 28)) : null;
   /** Which side of the table a seat touches (emotes and chat bubbles there turn inward). */
   const edgeOf = (i: number): "left" | "right" | null => {
     const b = layout?.seats[i];
@@ -201,7 +217,14 @@ export function Table({ net }: { net: NetState }) {
   return (
     <div
       className={`table-screen ${showLog ? "log-open" : ""}`}
-      style={{ "--dock-h": `${tier.dockH}px`, "--hand-w": `${tier.handW}px`, "--hand-h": `${tier.handH}px` } as CSSProperties}
+      style={
+        {
+          "--dock-h": `${tier.dockH}px`,
+          "--hand-w": `${tier.handW}px`,
+          "--hand-h": `${tier.handH}px`,
+          ...(layout ? { "--self-w": `${layout.plaqueWidth}px` } : {}), // your seat: the same size as the others
+        } as CSSProperties
+      }
     >
       <header className="topbar">
         <span className="brand">{t("app.title")}</span>
@@ -342,8 +365,14 @@ export function Table({ net }: { net: NetState }) {
               </span>
             )}
             {handCards.length === 0 && <span className="turn-note">{t("table.noCards")}</span>}
-            {/* A straight, sorted stack; pointing at a card thins the stack there (layout.ts handRow). */}
-            <div className="hand-row" style={{ width: row.width }} onMouseLeave={() => setHandFocus(null)}>
+            {/* A straight, sorted stack that spreads out from the pointer (layout.ts handRow). */}
+            <div
+              className="hand-row"
+              style={{ width: row.width }}
+              onMouseMove={(e) => setHandPointer(pointerAt(e))}
+              onMouseLeave={() => setHandPointer(null)}
+              onBlur={() => setHandPointer(null)}
+            >
               {handCards.map(({ c }, i) => {
                 const clickable = cardClickable(req, sel, c.id);
                 const selected = sel.cards.includes(c.id) || (sel.mode?.type === "card" && sel.mode.cardId === c.id);
@@ -353,8 +382,8 @@ export function Table({ net }: { net: NetState }) {
                     key={c.id}
                     className={`hand-slot ${selected ? "is-selected" : ""}`}
                     style={{ left: row.lefts[i] }}
-                    onMouseEnter={() => setHandFocus(i)}
-                    onFocus={() => setHandFocus(i)}
+                    // keyboard focus spreads the stack there too (a click's focus doesn't move it)
+                    onFocus={(e) => e.target.matches(":focus-visible") && setHandPointer(stripMiddle(i))}
                   >
                     <Card
                       card={c}

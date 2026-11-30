@@ -22,6 +22,8 @@ export interface TableLayout {
   /** Size of every opponent's seat: a 5:7 hero card plus its info rows (never grows). */
   plaqueWidth: number;
   plaqueHeight: number;
+  /** How far your own seat (the same size) sticks up out of the dock into the table. */
+  rise: number;
 }
 
 /**
@@ -112,6 +114,10 @@ export function sizeTier(windowW: number, windowH: number): SizeTier {
  * ones level at the top and the outer ones curving down the sides like a table edge;
  * the battlefield sits under the middle seats, as wide as the curved seats allow, and
  * `reserve` px above the bottom edge (the floating prompt's lane).
+ *
+ * Your own seat is as big as everyone else's: in a dock only `dockInner` px tall it rises
+ * out of the dock into the table's bottom-left corner (`rise` px), so the outermost seats
+ * stop short of the bottom by that much.
  */
 export function tableLayout(
   count: number,
@@ -119,6 +125,7 @@ export function tableLayout(
   h: number,
   centerH: number = LAYOUT.centerH,
   reserve = 0,
+  dockInner = Infinity,
 ): TableLayout | null {
   const L = LAYOUT;
   // Seat width: as wide as fits across the table, and short enough that a seat (5:7 card
@@ -129,9 +136,12 @@ export function tableLayout(
   // Too narrow or short for one row of seats over the battlefield: the caller stacks them.
   if (pw < L.plaqueMinW) return null;
   const plaqueHeight = plaqueHeightFor(pw);
+  // your seat, this size, sticks up out of the dock by this much (plus a little air)
+  const rise = Math.max(0, plaqueHeight - dockInner);
+  const clear = rise > 0 ? rise + L.gap : 0;
 
-  // How far the outermost seats may drop: down to the bottom of the table.
-  const drop = Math.max(0, Math.min(h - plaqueHeight - 2 * L.pad, 260));
+  // How far the outermost seats may drop: down to the bottom of the table (clear of yours).
+  const drop = Math.max(0, Math.min(h - plaqueHeight - 2 * L.pad - clear, 260));
   const seats: Box[] = [];
   for (let i = 0; i < count; i++) {
     // u: 1 (far right) .. -1 (far left); a lone opponent sits in the middle, two sit apart.
@@ -157,7 +167,7 @@ export function tableLayout(
   let top = Math.max(highest, Math.round((highest + h - reserve - L.pad - centerH) / 2));
   if (widthAt(top) < L.centerMinW) top = highest;
   const cw = Math.max(L.centerMinW, widthAt(top));
-  return { seats, center: { left: Math.round(w / 2 - cw / 2), top, width: cw, height: centerH }, plaqueWidth: pw, plaqueHeight };
+  return { seats, center: { left: Math.round(w / 2 - cw / 2), top, width: cw, height: centerH }, plaqueWidth: pw, plaqueHeight, rise };
 }
 
 /** True if two boxes overlap (touching edges don't count). For tests. */
@@ -178,39 +188,64 @@ const HAND_REST_STEP = 40;
 
 /**
  * The hand as a straight stack (sorted by type, Table.tsx): cards overlap more the more you
- * hold (handOverlap) and squeeze to fit the room. Pointing at a card (`focus`) thins the
- * stack there: the next card moves aside so the one you point at shows in full, and when
- * there's no room for that, every other gap gives a little (down to a corner seal each) so
- * the row keeps its width. Returns each card's left edge and the row's width (px).
+ * hold (handOverlap) and squeeze to fit the room. Returns each card's left edge and the
+ * row's width at rest (px); the row is laid out at rest, and `pointer` (where the pointer
+ * is along it, in the same px; null when it isn't over the hand) spreads it like a dock:
+ *
+ * - the gaps nearest the pointer widen, so the card under it shows whole and its
+ *   neighbours open out on both sides, fading off over a couple of cards;
+ * - the point under the pointer stays put, so the hand spreads outward from it;
+ * - when the room is full, the far gaps give the space back (down to a corner seal each).
+ *
+ * Everything follows from the pointer's position alone, smoothly: no card ever jumps under
+ * the pointer (which would make a different card "hovered" and the stack stutter).
+ * Lefts can go below 0 or past the rest width while spread (the row shows them).
  */
-export function handRow(n: number, width: number, cardW = 88, focus: number | null = null): { lefts: number[]; width: number } {
+export function handRow(n: number, width: number, cardW = 88, pointer: number | null = null): { lefts: number[]; width: number } {
   if (n <= 0) return { lefts: [], width: 0 };
   // the hand's width less its side padding (not measured yet: as much as it likes, so the
   // cards don't start squeezed and then slide apart)
   const room = width > 0 ? Math.max(cardW, width - 16) : Infinity;
   const natural = Math.round(cardW * (1 - handOverlap(n)));
   const fit = n > 1 ? (room - cardW) / (n - 1) : natural;
-  const base = Math.floor(Math.max(HAND_REST_STEP, Math.min(natural, fit)));
-  const gaps = Array.from({ length: n - 1 }, () => base);
+  const s = Math.floor(Math.max(HAND_REST_STEP, Math.min(natural, fit)));
+  const rest = Array.from({ length: n }, (_, i) => i * s);
+  const restWidth = (n - 1) * s + cardW;
+  const whole = cardW + 4; // a gap this wide shows the card before it in full
+  if (pointer == null || n < 2 || s >= whole) return { lefts: rest, width: restWidth };
+  // Past either end of the stack (over the last card, or off its sides) the spread stays as
+  // it is at that end: the cards don't follow the pointer out to the edge of the screen.
+  pointer = Math.max(0, Math.min(rest[n - 1], pointer));
 
-  // Thin the stack where you point: the card after it moves aside to show it whole.
-  if (focus != null && focus >= 0 && focus < n - 1 && gaps[focus] < cardW + 4) {
-    gaps[focus] = cardW + 4;
-    let over = gaps.reduce((a, b) => a + b, 0) + cardW - Math.max(room, (n - 1) * base + cardW);
-    // ...taken evenly from the other gaps, none below a corner seal
-    let others = gaps.map((_, i) => i).filter((i) => i !== focus && gaps[i] > HAND_MIN_STEP);
-    while (over > 0.5 && others.length) {
-      const each = over / others.length;
-      for (const i of others) {
-        const take = Math.min(each, gaps[i] - HAND_MIN_STEP);
-        gaps[i] -= take;
-        over -= take;
-      }
-      others = others.filter((i) => gaps[i] > HAND_MIN_STEP + 0.01);
-    }
+  // How much each gap opens: fully for the card under the pointer, fading over ~2 cards.
+  const reach = Math.max(cardW, 2.5 * s);
+  const bump = rest.slice(0, -1).map((l) => {
+    const d = Math.max(0, Math.abs(l + s / 2 - pointer) - s / 2); // from the card's visible strip
+    return d >= reach ? 0 : (1 + Math.cos((Math.PI * d) / reach)) / 2;
+  });
+  const opened = bump.reduce((a, b) => a + b, 0);
+  // gap i = base + (whole - base) * bump_i; the base shrinks (never below a corner seal) when
+  // the spread row would be wider than the room
+  const limit = Math.max(room, restWidth) - cardW;
+  let base = s;
+  if ((n - 1) * s + (whole - s) * opened > limit && n - 1 > opened) {
+    base = Math.max(HAND_MIN_STEP, Math.min(s, (limit - whole * opened) / (n - 1 - opened)));
   }
-
+  const gaps = bump.map((b) => base + (whole - base) * b);
   const lefts = [0];
   for (let i = 1; i < n; i++) lefts.push(lefts[i - 1] + gaps[i - 1]);
-  return { lefts: lefts.map(Math.round), width: Math.round(lefts[n - 1] + cardW) };
+
+  // Keep the point under the pointer where it is: find it in the rest row (strip j, a
+  // fraction t along it) and shift the spread row so that spot lands back under the pointer.
+  const j = Math.max(0, Math.min(n - 2, Math.floor(pointer / s)));
+  const t = Math.max(0, Math.min(1, (pointer - rest[j]) / s));
+  let shift = pointer - (lefts[j] + t * gaps[j]);
+  // ...but don't let the row leave the hand's room (when there is a room to leave)
+  if (room !== Infinity) {
+    const margin = Math.max(0, (room - restWidth) / 2);
+    const spreadWidth = lefts[n - 1] + cardW;
+    shift = Math.min(shift, restWidth + margin - spreadWidth);
+    shift = Math.max(shift, -margin);
+  }
+  return { lefts: lefts.map((l) => Math.round(l + shift)), width: restWidth };
 }

@@ -185,11 +185,11 @@
   gap: var(--ik-space-3);
 }
 
-/* hero showcase: each hero as hero-pick card, seat and your seat, side by side */
+/* hero showcase: each hero once, as a seat at the table */
 .heroes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(700px, 1fr));
-  gap: 28px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 28px 20px;
 }
 
 .heroGroup {

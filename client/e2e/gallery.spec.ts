@@ -72,13 +72,14 @@ for (const id of FIXTURES) {
           window: window.innerHeight,
         }));
         expect(fit).toEqual({ table: view.size.height, page: view.size.height, window: view.size.height });
-        // The floating prompt pill keeps to its lane: it never covers a seat or the battlefield.
+        // The floating prompt pill keeps to its lane: it never covers a seat (yours included,
+        // rising out of the dock) or the battlefield.
         // (The edict is meant to sit over the middle of the table.)
         const covered = await page.evaluate(() => {
           const bar = document.querySelector(".action-bar:not(.edict)");
           if (!bar) return [];
           const b = bar.getBoundingClientRect();
-          return Array.from(document.querySelectorAll<HTMLElement>(".seat-slot, .center"))
+          return Array.from(document.querySelectorAll<HTMLElement>(".seat-slot, .center, .dock-self"))
             .map((el) => ({ el, r: el.getBoundingClientRect() }))
             .filter(({ r }) => b.left < r.right - 1 && r.left < b.right - 1 && b.top < r.bottom - 1 && r.top < b.bottom - 1)
             .map(({ el }) => `${el.className} ${(el.textContent ?? "").slice(0, 20)}`);

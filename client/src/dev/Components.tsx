@@ -1,7 +1,6 @@
 // Gallery: every Ink & Lacquer component in each of its states (developer tool).
 import { useState } from "react";
 import { ActionBar } from "../components/ActionBar";
-import { HeroCard } from "../components/Overlays";
 import { EMPTY } from "../selection";
 import type { Card as CardData, PlayerView } from "../types";
 import { Beads, RoleSeal, TimerRing } from "../ui/Bits";
@@ -61,8 +60,9 @@ function ArtShowcase() {
 }
 
 /**
- * Every hero the three ways a portrait is shown, so you can check how your art crops:
- * the hero-pick card, an opponent's seat (a wide strip) and your own seat (taller).
+ * Every hero as a seat at the table, so you can check how your art crops. (The hero-pick
+ * card, the opponents' seats and your own all show the portrait the same way now, at the
+ * same 5:7 size, so one card per hero says it all.)
  * Images go in client/public/art/heroes/<id>.png|webp|jpg.
  */
 function HeroShowcase() {
@@ -91,14 +91,8 @@ function HeroShowcase() {
           return (
             <figure key={h.id} className={`${s.heroGroup} hero-showcase`}>
               <div className={s.heroViews}>
-                <div style={{ width: 250 }}>
-                  <HeroCard id={h.id} />
-                </div>
-                <div style={{ width: 176 }}>
+                <div style={{ width: 188 }}>
                   <Plaque player={player} name="Lin" />
-                </div>
-                <div style={{ width: 236 }}>
-                  <Plaque player={{ ...player, role: "lord" }} name="Mei" variant="self" isYou />
                 </div>
               </div>
               <figcaption className={`${s.caption} art-source`}>

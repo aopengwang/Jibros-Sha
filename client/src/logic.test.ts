@@ -2,7 +2,7 @@ import { beforeEach, describe as group, expect, it } from "vitest";
 import { setContent } from "./content";
 import { _setLangForTests } from "./i18n";
 import { describe, recentPlays } from "./describe";
-import { HAND_MIN_STEP, PROMPT_RESERVE, handRow, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
+import { HAND_MIN_STEP, LAYOUT, PROMPT_RESERVE, handRow, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
 import { soundsFor } from "./components/Effects";
 import { PHONE_SCALE, SCALE, autoScale } from "./uiScale";
 import { _reset, getState, onMessage } from "./net";
@@ -212,17 +212,42 @@ group("layout", () => {
     expect(steps[0]).toBeGreaterThanOrEqual(84); // two cards: barely touching
   });
 
-  it("pointing at a card in a crowded hand thins the stack there, keeping the row's width", () => {
+  it("pointing at a crowded hand spreads it outward from the pointer, smoothly", () => {
     const rest = handRow(15, 700); // 15 cards: squeezed to fit
-    const pointed = handRow(15, 700, 88, 5);
-    const gaps = gapsOf(pointed.lefts);
-    expect(gaps[5]).toBe(92); // the card pointed at shows whole
-    expect(pointed.width).toBeLessThanOrEqual(700 - 16 + 1); // the others closed up: still fits
-    for (const [i, g] of gaps.entries()) if (i !== 5) expect(g).toBeGreaterThanOrEqual(HAND_MIN_STEP); // corner seals still show
-    // with room to spare it simply opens up; the last card is already whole
-    const roomy = handRow(12, 700);
-    expect(handRow(12, 700, 88, 5).width).toBe(roomy.width + 92 - gapsOf(roomy.lefts)[0]);
-    expect(handRow(15, 700, 88, 14)).toEqual(rest);
+    const s = gapsOf(rest.lefts)[0];
+    const at = (i: number) => rest.lefts[i] + s / 2; // the middle of card i's visible strip
+    const spread = handRow(15, 700, 88, at(7));
+    const gaps = gapsOf(spread.lefts);
+    expect(Math.round(gaps[7])).toBeGreaterThanOrEqual(91); // the card under the pointer shows whole
+    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(HAND_MIN_STEP - 1); // corner seals still show
+    // outward: cards to the left moved left, cards to the right moved right
+    expect(spread.lefts[5]).toBeLessThan(rest.lefts[5]);
+    expect(spread.lefts[9]).toBeGreaterThan(rest.lefts[9]);
+    // and the row stays within the room
+    const margin = (700 - 16 - rest.width) / 2;
+    expect(spread.lefts[0]).toBeGreaterThanOrEqual(-margin - 1);
+    expect(spread.lefts[14] + 88).toBeLessThanOrEqual(rest.width + margin + 1);
+    // smooth: a pixel of pointer movement never jumps a card more than a few pixels
+    for (let x = at(3); x < at(11); x += 1) {
+      const a = handRow(15, 700, 88, x).lefts;
+      const b = handRow(15, 700, 88, x + 1).lefts;
+      for (let i = 0; i < 15; i++) expect(Math.abs(a[i] - b[i])).toBeLessThanOrEqual(4);
+    }
+    // two cards are already nearly side by side: pointing barely moves them
+    const two = handRow(2, 3000);
+    handRow(2, 3000, 88, 50).lefts.forEach((l, i) => expect(Math.abs(l - two.lefts[i])).toBeLessThanOrEqual(8));
+  });
+
+  it("your seat matches the others, rising out of the dock; the corner seats keep clear of it", () => {
+    for (const n of [3, 5, 7]) {
+      const free = tableLayout(n, 1140, 560, 160, PROMPT_RESERVE)!;
+      const l = tableLayout(n, 1140, 560, 160, PROMPT_RESERVE, 200)!;
+      expect(l.plaqueWidth).toBe(free.plaqueWidth); // the same seats
+      expect(l.rise).toBe(Math.max(0, l.plaqueHeight - 200));
+      // every seat ends above your seat's top (which is `rise` above the table's bottom edge)
+      for (const s of l.seats) expect(s.top + s.height).toBeLessThanOrEqual(560 - LAYOUT.pad - l.rise);
+    }
+    expect(tableLayout(5, 1140, 560, 160, PROMPT_RESERVE)!.rise).toBe(0); // no dock limit: nothing rises
   });
 
   it("keeps the battlefield out of the floating prompt's lane", () => {

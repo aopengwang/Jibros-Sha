@@ -112,7 +112,8 @@ select:focus-visible {
 .brand:lang(zh-CN) { font: 26px var(--ik-font-brush); }
 .spacer { flex: 1; }
 
-.table-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: clip; }
+/* (overflow-clip-margin: the floating prompt's shadow may spill past the bottom edge) */
+.table-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: clip; overflow-clip-margin: 40px; }
 /* The full log (when open) is the whole right-hand column, beside the table and the dock. */
 @media (min-width: 1100px) {
   .table-screen.log-open { grid-template-columns: minmax(0, 1fr) 300px; }
@@ -323,9 +324,16 @@ select:focus-visible {
   overflow: visible;
 }
 .dock.with-ticker { grid-template-columns: auto minmax(0, 1fr) 250px; }
-/* your hero card: as wide as fits the dock's height (5:7 card + 52px of rows, 20px padding),
-   plus the rail beside it (PLAQUE_RAIL_W) */
-.dock-self { width: calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7 + 22px); }
+/* Your hero card: the same size as everyone else's (--self-w, layout.ts), standing on the
+   dock's floor and rising out of it into the table's bottom-left corner when it's taller
+   (the seats there stop short of it; the prompt keeps clear of it). Before the table is
+   laid out: as wide as fits the dock's height, plus the rail. */
+.dock-self {
+  position: relative;
+  z-index: 16; /* over the table it rises into */
+  align-self: end;
+  width: var(--self-w, calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7 + 22px));
+}
 
 /* the latest few log lines, newest at the bottom, and a button for the full log */
 .log-ticker {
