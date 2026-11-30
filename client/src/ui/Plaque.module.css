@@ -84,7 +84,18 @@
 
 .kingdomDot text {
   fill: currentColor;
-  font: 700 11px "Noto Serif SC", var(--ik-font-display);
+  font: 700 11px "Noto Serif SC", var(--ik-font-display); /* (in the circle's own units: it scales with it) */
+}
+
+/* the kingdom seal top-left on the cards in the room's hero list and the hero pick,
+   a little bigger on bigger cards */
+.cornerSeal {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  width: clamp(20px, 16cqw, 30px);
+  height: clamp(20px, 16cqw, 30px);
 }
 
 /* ---------------------------------------------------------------- status tag
@@ -315,25 +326,10 @@
   inset: 0;
 }
 
-/* frosted glass: badges and the name strip stay readable over any art */
-.faction,
+/* frosted glass: the name strip stays readable over any art */
 .nameplate {
   backdrop-filter: blur(6px) saturate(1.2);
   -webkit-backdrop-filter: blur(6px) saturate(1.2);
-}
-
-.faction {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 1px 7px;
-  border-radius: var(--ik-radius-pill);
-  /* the kingdom colour, deepened so the light label reads over pale art */
-  background: color-mix(in srgb, color-mix(in srgb, var(--kingdom) 66%, #140a08) 92%, transparent);
-  color: var(--ik-on-vermilion);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
-  font: 700 clamp(9px, 7.5cqw, 12px) / 1.5 var(--ik-font-body);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .role {

@@ -132,7 +132,7 @@ export function LogTicker({
   log,
   name,
   onOpen,
-  count = 5,
+  count = 9, // (as many as fit; the oldest clip off the top)
 }: {
   log: LogEntry[];
   name: (s: number | null | undefined) => string;

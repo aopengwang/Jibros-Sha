@@ -171,8 +171,10 @@ export function Table({ net }: { net: NetState }) {
     return r.width > 0 ? ((e.clientX - r.left) * el.offsetWidth) / r.width : null;
   };
   // The floating prompt stays between the outermost seats (they can reach the table's bottom
-  // edge) and clear of your own seat rising out of the dock on the left.
-  const promptMax = layout ? Math.max(380, arena.width - 2 * (layout.plaqueWidth + 28)) : null;
+  // edge), clear of your own seat rising out of the dock on the left and of the recent
+  // events rising on the right (250 wide + the dock's padding + a gap).
+  const promptSide = layout ? Math.max(layout.plaqueWidth + 28, showLog ? 0 : 278) : 0;
+  const promptMax = layout ? Math.max(380, arena.width - 2 * promptSide) : null;
   /** Which side of the table a seat touches (emotes and chat bubbles there turn inward). */
   const edgeOf = (i: number): "left" | "right" | null => {
     const b = layout?.seats[i];
@@ -222,7 +224,8 @@ export function Table({ net }: { net: NetState }) {
           "--dock-h": `${tier.dockH}px`,
           "--hand-w": `${tier.handW}px`,
           "--hand-h": `${tier.handH}px`,
-          ...(layout ? { "--self-w": `${layout.plaqueWidth}px` } : {}), // your seat: the same size as the others
+          // your seat: the same size as the others (and the recent events, as tall as it)
+          ...(layout ? { "--self-w": `${layout.plaqueWidth}px`, "--self-h": `${layout.plaqueHeight}px` } : {}),
         } as CSSProperties
       }
     >

@@ -317,6 +317,9 @@ select:focus-visible {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  /* one row exactly the dock's height: a taller seat rises out of the top of it rather
+     than stretching the dock past the bottom of the window */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--ik-space-4);
   padding: 10px var(--ik-space-4);
   /* (not clipped: lifted cards rise over the table, and the outer ones dip under the
@@ -331,12 +334,17 @@ select:focus-visible {
 .dock-self {
   position: relative;
   z-index: 16; /* over the table it rises into */
-  align-self: end;
+  align-self: unsafe end; /* (unsafe: overflow upward, out of the dock, never down off the screen) */
   width: var(--self-w, calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7 + 22px));
 }
 
-/* the latest few log lines, newest at the bottom, and a button for the full log */
+/* the latest few log lines, newest at the bottom, and a button for the full log; as tall as
+   your seat, rising out of the dock beside it (the oldest lines clip off the top) */
 .log-ticker {
+  position: relative;
+  z-index: 16; /* over the table it rises into */
+  align-self: unsafe end;
+  height: var(--self-h, auto);
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -423,7 +431,10 @@ select:focus-visible {
   left: 0;
   right: 0;
   bottom: 10px;
-  z-index: 14; /* over the seats; under the log drawer, the effects and dialogs */
+  /* over the seats and the effects layer (15: flying cards, emblems), so an animation never
+     draws across a question you're answering; under the hand (18), the log drawer (20),
+     the top bar and dialogs */
+  z-index: 17;
   display: flex;
   justify-content: center;
   padding: 0 12px;
@@ -508,7 +519,7 @@ select:focus-visible {
     box-shadow: var(--ik-shadow-modal);
   }
   /* (minmax: the column is the screen's width, never the hand's: the hand fits itself to it) */
-  .dock, .dock.with-ticker { grid-template-columns: minmax(0, 1fr); padding: var(--ik-space-2); }
+  .dock, .dock.with-ticker { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: var(--ik-space-2); }
   /* the page scrolls here, so the fan's outer cards mustn't widen it */
   .hand { overflow-x: clip; }
   .dock-self { width: 180px; }

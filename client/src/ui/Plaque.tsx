@@ -217,26 +217,35 @@ const KINGDOM_CHAR: Record<string, string> = {
 const ROLE_CHAR: Record<string, string> = { lord: "主", loyalist: "忠", rebel: "反", spy: "内" };
 
 /**
+ * A kingdom as a small round seal with its character (the name on hover). Seats wear it on
+ * their rail; the cards in the room's hero list and the hero pick wear it top-left.
+ */
+function KingdomSeal({ kingdom, className }: { kingdom: string; className?: string }) {
+  const name = kingdomName(kingdom);
+  return (
+    <Tip content={<span>{name}</span>}>
+      <span className={`${s.kingdomDot} ${className ?? ""} kingdom-dot`} role="img" aria-label={name} lang="zh-CN">
+        {/* SVG text centred on the circle's middle (em box, both ways), so the character
+            sits the same in every circle wherever it lands on the pixel grid; the viewBox
+            scales it with the circle */}
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <text x="10" y="9" textAnchor="middle" dominantBaseline="central">
+            {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
+          </text>
+        </svg>
+      </span>
+    </Tip>
+  );
+}
+
+/**
  * The rail down the right edge of a hero card: the kingdom as a small round seal, and under
  * it the HP beads hanging like a scroll's cord.
  */
 function Rail({ kingdom, hp, max, dying, large }: { kingdom: string; hp: number; max: number; dying: boolean; large: boolean }) {
-  const name = kingdomName(kingdom);
   return (
     <span className={`${s.rail} seat-rail`}>
-      {kingdom && (
-        <Tip content={<span>{name}</span>}>
-          <span className={`${s.kingdomDot} kingdom-dot`} role="img" aria-label={name} lang="zh-CN">
-            {/* SVG text centred on the circle's exact middle (em box, both ways), so the
-                character sits dead centre wherever the circle lands on the pixel grid */}
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <text x="10" y="9" textAnchor="middle" dominantBaseline="central">
-                {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
-              </text>
-            </svg>
-          </span>
-        </Tip>
-      )}
+      {kingdom && <KingdomSeal kingdom={kingdom} />}
       <Beads hp={hp} max={max} size={large ? "lg" : "md"} dying={dying} vertical />
     </span>
   );
@@ -280,7 +289,7 @@ export function HeroFace({
   /** an alternate portrait a skill switched to (see Portrait) */
   portrait?: string | null;
   kingdom: string;
-  /** the kingdom badge top-left (seats show theirs as a circle on the rail instead) */
+  /** the kingdom seal top-left (seats wear theirs on the rail instead) */
   chip?: boolean;
   role?: string | null;
   title: ReactNode;
@@ -293,7 +302,7 @@ export function HeroFace({
   return (
     <span className={`${s.face} ${s[kingdom] ?? ""} ${className ?? ""} hero-face`}>
       <Portrait hero={hero} variant={portrait} width="100%" height="100%" charSize="58cqw" />
-      {kingdom && chip && <span className={s.faction}>{kingdomName(kingdom)}</span>}
+      {kingdom && chip && <KingdomSeal kingdom={kingdom} className={s.cornerSeal} />}
       {role !== undefined && (
         <span className={s.role}>
           <RoleSeal role={role} abbr />

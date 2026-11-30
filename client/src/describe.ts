@@ -79,7 +79,15 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
     case "discard":
       return line(t("log.discard", { name: name(e.seat), cards: cards(e.cards) }));
     case "judge_result":
-      return line(t("log.judge", { name: name(e.seat), card: cardText(e.card), result: t(e.hit ? "act.hit" : "act.miss") }));
+      // (what's being judged: Lightning, Indulgence, Eight Trigrams, a skill...)
+      return line(
+        t("log.judge", {
+          name: name(e.seat),
+          reason: reasonTitle(String(e.reason ?? "")),
+          card: cardText(e.card),
+          result: t(e.hit ? "act.hit" : "act.miss"),
+        }),
+      );
     case "nullify":
       return line(t(e.cancelled ? "log.nullifyCancelled" : "log.nullifyRestored"), "skill");
     case "take": {

@@ -29,9 +29,15 @@
   border-color: rgba(217, 179, 108, 0.7);
 }
 
-/* the pill's buttons are round-ended too, echoing its border */
+/* the pill's buttons are round-ended too, echoing its border... */
 .bar button {
   border-radius: var(--ik-radius-pill);
+}
+
+/* ...and a skill's seal is a round seal, nested into the button's rounded end
+   (SealButton's brush-character seal, the only lang="zh-CN" span in a button) */
+.bar button > span[lang="zh-CN"] {
+  border-radius: 50%;
 }
 
 /* nothing asked of you: a quiet note of who we're waiting for */

@@ -85,6 +85,14 @@ for (const id of FIXTURES) {
             .map(({ el }) => `${el.className} ${(el.textContent ?? "").slice(0, 20)}`);
         });
         expect(covered, "the prompt pill covers part of the table").toEqual([]);
+        // Your seat (equipment slots included) and the recent events end inside the window:
+        // a taller seat rises out of the dock, it never pushes the dock off the bottom.
+        const below = await page.evaluate(() =>
+          Array.from(document.querySelectorAll<HTMLElement>(".dock-self, .log-ticker, .ticker-open"))
+            .filter((el) => el.getBoundingClientRect().bottom > window.innerHeight + 1)
+            .map((el) => `${el.className} ends at ${Math.round(el.getBoundingClientRect().bottom)}`),
+        );
+        expect(below, "off the bottom of the window").toEqual([]);
         // ...and every opponent's plaque fits on the table (none cut off by the top bar or dock).
         const clipped = await page.evaluate(() => {
           const table = document.querySelector(".table-main")!.getBoundingClientRect();
