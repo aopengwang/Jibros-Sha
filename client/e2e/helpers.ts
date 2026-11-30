@@ -10,6 +10,9 @@ export const ZH: Labels = { endPhase: "结束出牌", pass: ["不出", "否", "�
  * `holdPlay`: answer everything except your own play phase, which is left waiting (for
  * tests that want to act in it themselves).
  */
+/** Where a player points at a hand card: its left strip, which shows even in a crowded hand. */
+const CARD_EDGE = { position: { x: 12, y: 40 } };
+
 export async function step(page: Page, labels: Labels, { holdPlay = false } = {}) {
   const bar = page.locator(".action-bar.active");
   if (await page.locator(".hero-card").first().isVisible().catch(() => false)) {
@@ -28,7 +31,7 @@ export async function step(page: Page, labels: Labels, { holdPlay = false } = {}
     // Our turn: try the first playable card on the first legal target, else end the phase.
     const card = page.locator(".hand .card.clickable").first();
     if (await card.isVisible().catch(() => false)) {
-      await card.click();
+      await card.click(CARD_EDGE);
       const seat = page.locator(".seat.clickable").first();
       if (await seat.isVisible().catch(() => false)) await seat.click();
       const use = page.getByRole("button", { name: labels.use, exact: true });
@@ -55,7 +58,10 @@ export async function step(page: Page, labels: Labels, { holdPlay = false } = {}
   const confirm = page.getByRole("button", { name: labels.confirm, exact: true });
   if (await confirm.isVisible().catch(() => false)) {
     const cards = page.locator(".hand .card.clickable, .equip-pick"); // (your equipment counts too)
-    for (let i = 0; i < (await cards.count()) && !(await confirm.isEnabled()); i++) await cards.nth(i).click();
+    for (let i = 0; i < (await cards.count()) && !(await confirm.isEnabled()); i++) {
+      const c = cards.nth(i);
+      await ((await c.evaluate((el) => el.classList.contains("equip-pick"))) ? c.click() : c.click(CARD_EDGE));
+    }
     const seat = page.locator(".seat.clickable").first();
     if (!(await confirm.isEnabled()) && (await seat.isVisible().catch(() => false))) await seat.click();
     if (await confirm.isEnabled()) await confirm.click();

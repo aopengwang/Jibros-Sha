@@ -70,9 +70,20 @@ for (const id of FIXTURES) {
           table: Math.round(document.querySelector(".table-screen")!.getBoundingClientRect().height),
           page: document.documentElement.scrollHeight,
           window: window.innerHeight,
-          bar: Math.round(document.querySelector(".action-bar")!.getBoundingClientRect().height),
         }));
-        expect(fit).toEqual({ table: view.size.height, page: view.size.height, window: view.size.height, bar: 108 });
+        expect(fit).toEqual({ table: view.size.height, page: view.size.height, window: view.size.height });
+        // The floating prompt pill keeps to its lane: it never covers a seat or the battlefield.
+        // (The edict is meant to sit over the middle of the table.)
+        const covered = await page.evaluate(() => {
+          const bar = document.querySelector(".action-bar:not(.edict)");
+          if (!bar) return [];
+          const b = bar.getBoundingClientRect();
+          return Array.from(document.querySelectorAll<HTMLElement>(".seat-slot, .center"))
+            .map((el) => ({ el, r: el.getBoundingClientRect() }))
+            .filter(({ r }) => b.left < r.right - 1 && r.left < b.right - 1 && b.top < r.bottom - 1 && r.top < b.bottom - 1)
+            .map(({ el }) => `${el.className} ${(el.textContent ?? "").slice(0, 20)}`);
+        });
+        expect(covered, "the prompt pill covers part of the table").toEqual([]);
         // ...and every opponent's plaque fits on the table (none cut off by the top bar or dock).
         const clipped = await page.evaluate(() => {
           const table = document.querySelector(".table-main")!.getBoundingClientRect();
@@ -140,6 +151,43 @@ test("hero cards: 5:7 art, skills only on hover", async ({ page }) => {
   const firstSkill = ((await tip.locator("b, strong, [class*=title]").first().textContent()) ?? "").trim();
   expect(firstSkill.length).toBeGreaterThan(0);
   expect(await seat.locator(".seat").textContent()).not.toContain(firstSkill);
+});
+
+test("the full log is the whole right-hand column; closed, recent events show in the dock", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?gallery=play_strike&lang=en");
+  await page.locator(".table-screen").waitFor();
+  const box = (sel: string) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  // closed by default: the last few events at the dock's right
+  await expect(page.locator(".log-panel")).toBeHidden();
+  await expect(page.locator(".log-ticker .ticker-line")).not.toHaveCount(0);
+  // opened: top bar to the bottom edge, beside both the table and the dock
+  await page.locator(".log-ticker").getByRole("button", { name: "Full log" }).click();
+  await expect(page.locator(".log-ticker")).toHaveCount(0);
+  const [log, top, dock, arena] = [await box(".log-panel"), await box(".topbar"), await box(".dock"), await box(".arena")];
+  expect(Math.round(log.top)).toBe(Math.round(top.bottom));
+  expect(Math.round(log.bottom)).toBe(900);
+  expect(Math.round(log.right)).toBe(1440);
+  expect(dock.right).toBeLessThanOrEqual(log.left + 1);
+  expect(arena.right).toBeLessThanOrEqual(log.left + 1);
+});
+
+test("the hand is a sorted stack; pointing at a card thins the stack there", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?gallery=play_strike&lang=en");
+  const slots = page.locator(".hand .hand-slot");
+  await expect(slots).not.toHaveCount(0);
+  // sorted by type: basic cards first, then tricks, then equipment
+  const order = { basic: 0, trick: 1, equipment: 2 } as Record<string, number>;
+  const types = await page.locator(".hand .hand-slot .card").evaluateAll((els) => els.map((el) => el.getAttribute("data-type") ?? ""));
+  const ranks = types.map((tp) => order[tp] ?? 0);
+  expect(types.length).toBeGreaterThan(1);
+  expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  // the gap after a card widens when you point at it, so it shows whole
+  const lefts = () => slots.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  const before = await lefts();
+  await slots.nth(1).hover({ position: { x: 10, y: 40 } });
+  await expect.poll(async () => (await lefts())[2] - (await lefts())[1]).toBeGreaterThan(before[2] - before[1]);
 });
 
 test("arranging the top of the deck: move cards to the bottom and reorder", async ({ page }) => {

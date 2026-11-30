@@ -19,6 +19,25 @@
   --size: 13px;
 }
 
+/* down the side of a hero card (a hanging scroll's cord of beads) */
+.vertical {
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* a long life (7+): smaller beads so the cord still fits beside the card */
+.many {
+  gap: 3px;
+}
+
+.many .bead {
+  --size: 8px;
+}
+
+.many.lg .bead {
+  --size: 10px;
+}
+
 .on {
   border: none;
   background: radial-gradient(circle at 35% 30%, var(--ik-jade-light), var(--ik-jade) 58%, var(--ik-jade-deep));

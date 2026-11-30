@@ -71,6 +71,8 @@ test("a password keeps strangers out; chat works in the lobby and at the table",
 
   await expect(guest.locator('.seat-slot[data-seat="0"] .chat-bubble')).toHaveText("good luck");
   await expect(guest.locator(".log-toggle .unread, .chat-tab .unread").first()).toHaveText("1");
+  // the side panel starts closed (recent events show in the dock): open it, then its Chat tab
+  await guest.locator(".log-toggle").click();
   await guest.getByRole("tab", { name: /Chat/ }).click();
   await expect(guest.locator(".side-chat .chat-msg").last()).toContainText("good luck");
   await expect(guest.locator(".unread")).toHaveCount(0); // read now

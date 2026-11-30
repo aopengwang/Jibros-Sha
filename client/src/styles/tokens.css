@@ -166,6 +166,42 @@
   color-scheme: light;
 }
 
+/*
+ * Jade Felt theme (Settings > Theme): a green card-table felt instead of the lacquer, with
+ * the same paper cards and lamplit gold. Calmer for long games; red suits stand out more.
+ */
+:root[data-theme="jade"] {
+  --ik-lacquer: #0b1714;
+  --ik-ember: #24473c;
+  --ik-panel: #13241f;
+  --ik-panel-raised: #1a2f29;
+  --ik-scrim: rgba(5, 12, 10, 0.6);
+
+  --ik-text: #e8efe6;
+  --ik-text-strong: #f3f7f1;
+  --ik-text-muted: #a9c2b6;
+  --ik-text-faint: #8fa89c;
+
+  --ik-gold: #e0bd77;
+  --ik-gold-muted: #cfa95f;
+  --ik-gold-line: rgba(224, 189, 119, 0.25);
+  --ik-gold-line-strong: rgba(224, 189, 119, 0.5);
+  --ik-jade: #4fb892;
+  --ik-bead-empty: #4f6b61;
+
+  --ik-table-bg: radial-gradient(ellipse 70% 60% at 50% 44%, #24473c 0%, #163029 50%, #0b1714 100%);
+
+  --ik-panel-grad: linear-gradient(180deg, rgba(26, 47, 41, 0.96), rgba(19, 36, 31, 0.96));
+  --ik-glass: rgba(19, 36, 31, 0.8);
+  --ik-float: rgba(8, 18, 15, 0.93);
+  --ik-sunken: rgba(4, 10, 8, 0.5);
+  --ik-tint: rgba(232, 239, 230, 0.05);
+  --ik-slot-text: rgba(232, 239, 230, 0.3);
+  --ik-log-heal: #9fe3c4;
+  --ik-log-skill: #ecd39a;
+  color-scheme: dark;
+}
+
 /* Chinese pages: Noto Serif SC headings, Noto Sans SC body (Latin falls back sensibly). */
 :root:lang(zh-CN) {
   --ik-font-display: "Noto Serif SC", "Cormorant Garamond", serif;

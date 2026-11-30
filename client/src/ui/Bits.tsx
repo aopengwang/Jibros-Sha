@@ -23,10 +23,24 @@ function useHpChange(hp: number): { prev: number; kind: "" | "hit" | "heal" } {
   return change;
 }
 
-export function Beads({ hp, max, size = "md", dying }: { hp: number; max: number; size?: "md" | "lg"; dying?: boolean }) {
+export function Beads({
+  hp,
+  max,
+  size = "md",
+  dying,
+  vertical,
+}: {
+  hp: number;
+  max: number;
+  size?: "md" | "lg";
+  dying?: boolean;
+  /** a column hanging down the side of a hero card, full beads at the top */
+  vertical?: boolean;
+}) {
   const { prev, kind } = useHpChange(hp);
+  const cls = [s.beads, size === "lg" ? s.lg : "", dying ? s.dying : "", vertical ? s.vertical : "", max > 6 ? s.many : "", "hp"];
   return (
-    <span className={`${s.beads} ${size === "lg" ? s.lg : ""} ${dying ? s.dying : ""} hp`} role="img" aria-label={t("seat.hp", { hp, max })}>
+    <span className={cls.join(" ")} role="img" aria-label={t("seat.hp", { hp, max })}>
       {Array.from({ length: Math.max(max, 0) }, (_, i) => {
         const lost = kind === "hit" && i >= hp && i < prev;
         const gained = kind === "heal" && i < hp && i >= prev;

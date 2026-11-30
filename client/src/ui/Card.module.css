@@ -168,8 +168,21 @@
   transform: translateY(-18px);
 }
 
-.dim {
-  filter: saturate(0.55) brightness(0.68);
+/* Not playable now: a lacquer veil darkens the card but keeps its colours, and the corner
+   seal stays above it at full strength, so the suit still reads (it matters in judgments). */
+.dim::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: rgba(19, 9, 8, 0.45);
+  pointer-events: none;
+}
+
+.dim .seal {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .note {

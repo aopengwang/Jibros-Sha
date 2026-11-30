@@ -180,6 +180,9 @@ test("test room: Jensen's Leather Jacket asks which armor, and the seat shows th
   // the armor choice: Rattan Armor too, since the Battle expansion is on by default
   const bar = page.locator(".action-bar.active");
   await expect(bar.locator(".action-title")).toContainText("Leather Jacket: wear this card as which armor?");
+  // a choice that needs explaining: the paper edict, with the skill's rules and the armors as cards
+  await expect(bar).toHaveClass(/edict/);
+  await expect(bar.locator(".choice-cards .card")).toHaveCount(3);
   await expect(bar.getByRole("button", { name: "Rattan Armor" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Silver Lion" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Benevolent Shield" }).click();

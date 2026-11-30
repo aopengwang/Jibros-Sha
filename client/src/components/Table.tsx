@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { cardText, heroName, useContent } from "../content";
+import { cardInfo, cardText, faceOf, heroName, useContent } from "../content";
 import { recentPlays } from "../describe";
 import { joinList, memberName, t, tMaybe, useLang } from "../i18n";
-import { handFan, opponentOrder, sizeTier, tableLayout } from "../layout";
+import { LAYOUT, PROMPT_RESERVE, handRow, opponentOrder, sizeTier, tableLayout } from "../layout";
 import { leave, type NetState } from "../net";
 import { EMPTY, cardClickable, clickCard, clickSeat, seatClickable, type Selection } from "../selection";
 import { Button } from "../ui/Button";
@@ -12,7 +12,7 @@ import { useSize, useWindowSize } from "../useSize";
 import { setTableMode, useUiScale } from "../uiScale";
 import { play } from "../sound";
 import { MuteButton, SettingsButton } from "./Settings";
-import { ActionBar } from "./ActionBar";
+import { ActionBar, isEdict } from "./ActionBar";
 import { Arrange } from "./Arrange";
 import { ChatBox, useBubbles } from "./Chat";
 import { EmoteButton, EmotePop, useEmotePops } from "./Emotes";
@@ -20,9 +20,14 @@ import { Effects } from "./Effects";
 import { useShortcuts } from "./shortcuts";
 import { TestPanel } from "./TestPanel";
 import { LangToggle } from "./LangToggle";
-import { GameOver, HeroPick, LogPanel } from "./Overlays";
+import { GameOver, HeroPick, LogPanel, LogTicker } from "./Overlays";
 
-const LOG_KEY = "sgs.logOpen";
+// (a new key: the full log used to open by default on wide screens; now it starts closed,
+// with the recent events at the dock's right, so everyone starts with the open table)
+const LOG_KEY = "sgs.logPanel";
+
+/** The hand is sorted by card type, in this order. */
+const TYPE_ORDER: Record<string, number> = { basic: 0, trick: 1, equipment: 2 };
 const TAB_KEY = "sgs.sideTab";
 
 /** A small setting remembered per browser (nothing breaks if storage is blocked). */
@@ -47,9 +52,9 @@ function useRemembered<T extends string>(key: string, initial: () => T): [T, (v:
   return [value, set];
 }
 
-/** Side panel open/closed. Default: open where there's room for it. */
+/** Side panel (full log / chat) open or closed. Closed by default: the dock shows recent events. */
 function useLogOpen() {
-  const [open, setOpen] = useRemembered<"1" | "0">(LOG_KEY, () => (window.innerWidth >= 1280 ? "1" : "0"));
+  const [open, setOpen] = useRemembered<"1" | "0">(LOG_KEY, () => "0");
   return [open === "1", (v: boolean) => setOpen(v ? "1" : "0")] as const;
 }
 
@@ -73,6 +78,7 @@ export function Table({ net }: { net: NetState }) {
   const [hideResultFor, setHideResultFor] = useState<number | null>(null);
   const [arenaRef, arena] = useSize<HTMLDivElement>();
   const [handRef, hand] = useSize<HTMLDivElement>();
+  const [handFocus, setHandFocus] = useState<number | null>(null); // the hand card pointed at
   const win = useWindowSize();
   const scale = useUiScale(); // the window in the app's own (zoomed) pixels picks card sizes
   const tier = sizeTier(win.width / scale, win.height / scale);
@@ -132,7 +138,11 @@ export function Table({ net }: { net: NetState }) {
   const nameFor = (you: number) => (seat: number | null | undefined) => (seat == null ? "?" : seat === you ? t("name.you") : nameOf(seat));
   const name = nameFor(view.you);
   const actName = nameFor(acting.you); // the prompt you're answering
-  const handCards = acting.hand;
+  // the hand, sorted by type (basic, trick, equipment), keeping the order within each type
+  const typeOf = (c: (typeof acting.hand)[number]) => TYPE_ORDER[cardInfo(faceOf(c))?.type ?? "basic"] ?? 0;
+  const handCards = acting.hand
+    .map((c, i) => ({ c, i, g: typeOf(c) }))
+    .sort((a, b) => a.g - b.g || a.i - b.i);
 
   const n = view.players.length;
   const opponents = opponentOrder(view.you, n);
@@ -141,8 +151,12 @@ export function Table({ net }: { net: NetState }) {
   // Portrait phones always stack, at any interface size (the phone styles expect it; a
   // shrunk interface would otherwise measure wide enough for the desktop layout).
   const phone = win.width <= 760;
-  const layout = arena.width > 0 && !phone ? tableLayout(opponents.length, arena.width, arena.height, tier.centerH) : null;
-  const fan = handFan(handCards.length, hand.width, tier.handW);
+  const layout =
+    arena.width > 0 && !phone ? tableLayout(opponents.length, arena.width, arena.height, tier.centerH, PROMPT_RESERVE) : null;
+  const focus = handFocus != null && handFocus < handCards.length ? handFocus : null;
+  const row = handRow(handCards.length, hand.width, tier.handW, focus);
+  // The floating prompt stays between the outermost seats (they can reach the table's bottom edge).
+  const promptMax = layout ? Math.max(380, arena.width - 2 * (layout.plaqueWidth + LAYOUT.pad + 8)) : null;
   /** Which side of the table a seat touches (emotes and chat bubbles there turn inward). */
   const edgeOf = (i: number): "left" | "right" | null => {
     const b = layout?.seats[i];
@@ -186,7 +200,7 @@ export function Table({ net }: { net: NetState }) {
 
   return (
     <div
-      className="table-screen"
+      className={`table-screen ${showLog ? "log-open" : ""}`}
       style={{ "--dock-h": `${tier.dockH}px`, "--hand-w": `${tier.handW}px`, "--hand-h": `${tier.handH}px` } as CSSProperties}
     >
       <header className="topbar">
@@ -216,7 +230,7 @@ export function Table({ net }: { net: NetState }) {
         </Button>
       </header>
 
-      <div className={`table-main ${showLog ? "log-open" : ""}`}>
+      <div className="table-main">
         <div
           ref={arenaRef}
           className={`arena ${layout ? "placed" : "stacked"}`}
@@ -292,26 +306,16 @@ export function Table({ net }: { net: NetState }) {
           </div>
         </div>
 
-        <aside className={`log-panel ${showLog ? "open" : ""}`}>
-          <div className="side-tabs" role="tablist" aria-label={t("table.sidePanel")}>
-            <button type="button" role="tab" aria-selected={tab === "log"} onClick={() => setTab("log")}>
-              {t("table.logTab")}
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "chat"} className="chat-tab" onClick={() => setTab("chat")}>
-              {t("chat.title")}
-              {unread > 0 && <span className="unread">{unread}</span>}
-            </button>
-          </div>
-          {tab === "log" ? (
-            // Log lines are third-person sentences ("X draws 2"), so use real names there.
-            <LogPanel log={log} name={(seat) => (seat == null ? "?" : nameOf(seat))} />
-          ) : (
-            <ChatBox messages={chat} you={view.you} inputRef={chatInput} className="side-chat" />
-          )}
-        </aside>
+        {/* The prompt floats over the table: a pill at the bottom, or the edict in the middle. */}
+        <div
+          className={`prompt-layer ${isEdict(req) ? "at-center" : ""}`}
+          style={promptMax ? ({ "--prompt-max": `${promptMax}px` } as CSSProperties) : undefined}
+        >
+          <ActionBar request={request} view={acting} sel={sel} setSel={setSel} name={actName} waitingText={waitingText} />
+        </div>
       </div>
 
-      <footer className="dock">
+      <footer className={`dock ${showLog ? "" : "with-ticker"}`}>
         <div className="dock-self" data-seat={view.you}>
           {bubbles.get(view.you) && <span className="chat-bubble">{bubbles.get(view.you)!.text}</span>}
           {pops.get(view.you) && <EmotePop key={pops.get(view.you)!.key} event={pops.get(view.you)!} />}
@@ -327,7 +331,6 @@ export function Table({ net }: { net: NetState }) {
           />
         </div>
         <div className="dock-main">
-          <ActionBar request={request} view={acting} sel={sel} setSel={setSel} name={actName} waitingText={waitingText} />
           <div
             ref={handRef}
             className={`hand ${actor ? "acting" : ""}`}
@@ -339,35 +342,68 @@ export function Table({ net }: { net: NetState }) {
               </span>
             )}
             {handCards.length === 0 && <span className="turn-note">{t("table.noCards")}</span>}
-            {handCards.map((c, i) => {
-              const clickable = cardClickable(req, sel, c.id);
-              const selected = sel.cards.includes(c.id) || (sel.mode?.type === "card" && sel.mode.cardId === c.id);
-              const tilt = fan.tilt(i);
-              return (
-                // The slot fans the card (overlap + tilt); the card's own lift stays separate.
-                <span
-                  key={c.id}
-                  className={`hand-slot ${selected ? "is-selected" : ""}`}
-                  style={{ marginLeft: i === 0 ? 0 : fan.step - tier.handW, transform: `translateY(${Math.abs(tilt) * 0.6}px) rotate(${tilt}deg)` }}
-                >
-                  <Card
-                    card={c}
-                    size={tier.name === "large" ? "lg" : "md"}
-                    clickable={clickable}
-                    selected={selected}
-                    dim={!!req && !clickable && req.kind !== "choose_hero"}
-                    onClick={() => {
-                      if (!req) return;
-                      play("select");
-                      setSel(clickCard(req, sel, c.id));
-                    }}
-                  />
-                </span>
-              );
-            })}
+            {/* A straight, sorted stack; pointing at a card thins the stack there (layout.ts handRow). */}
+            <div className="hand-row" style={{ width: row.width }} onMouseLeave={() => setHandFocus(null)}>
+              {handCards.map(({ c }, i) => {
+                const clickable = cardClickable(req, sel, c.id);
+                const selected = sel.cards.includes(c.id) || (sel.mode?.type === "card" && sel.mode.cardId === c.id);
+                return (
+                  // The slot places the card in the stack; the card's own lift (picked) stays separate.
+                  <span
+                    key={c.id}
+                    className={`hand-slot ${selected ? "is-selected" : ""}`}
+                    style={{ left: row.lefts[i] }}
+                    onMouseEnter={() => setHandFocus(i)}
+                    onFocus={() => setHandFocus(i)}
+                  >
+                    <Card
+                      card={c}
+                      size="lg" /* (the width comes from the tier: --hand-w) */
+                      clickable={clickable}
+                      selected={selected}
+                      dim={!!req && !clickable && req.kind !== "choose_hero"}
+                      onClick={() => {
+                        if (!req) return;
+                        play("select");
+                        setSel(clickCard(req, sel, c.id));
+                      }}
+                    />
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </div>
+        {!showLog && (
+          <LogTicker
+            log={log}
+            name={(seat) => (seat == null ? "?" : nameOf(seat))}
+            onOpen={() => {
+              setTab("log");
+              setShowLog(true);
+            }}
+          />
+        )}
       </footer>
+
+      {/* The full log and chat: the whole right-hand column, top bar to bottom edge. */}
+      <aside className={`log-panel ${showLog ? "open" : ""}`}>
+        <div className="side-tabs" role="tablist" aria-label={t("table.sidePanel")}>
+          <button type="button" role="tab" aria-selected={tab === "log"} onClick={() => setTab("log")}>
+            {t("table.logTab")}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "chat"} className="chat-tab" onClick={() => setTab("chat")}>
+            {t("chat.title")}
+            {unread > 0 && <span className="unread">{unread}</span>}
+          </button>
+        </div>
+        {tab === "log" ? (
+          // Log lines are third-person sentences ("X draws 2"), so use real names there.
+          <LogPanel log={log} name={(seat) => (seat == null ? "?" : nameOf(seat))} />
+        ) : (
+          <ChatBox messages={chat} you={view.you} inputRef={chatInput} className="side-chat" />
+        )}
+      </aside>
 
       <Effects log={log} you={view.you} aimFrom={acting.you} aim={sel.targets} playSize={tier.playSize} nameOf={nameOf} hand={view.hand} />
       {req?.kind === "choose_hero" && (

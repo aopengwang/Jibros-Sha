@@ -124,6 +124,45 @@ export function GameOver({ view, room, name, onClose }: { view: GameView; room: 
   );
 }
 
+/**
+ * The last few things that happened, at the dock's right while the full log is closed: so
+ * the table keeps its width, and nobody has to read a side panel to follow the game.
+ */
+export function LogTicker({
+  log,
+  name,
+  onOpen,
+  count = 5,
+}: {
+  log: LogEntry[];
+  name: (s: number | null | undefined) => string;
+  onOpen: () => void;
+  count?: number;
+}) {
+  useContent();
+  useLang();
+  const lines: (LogLine & { key: number })[] = [];
+  // newest first, until we have enough (describing the whole log every render is wasteful)
+  for (let i = log.length - 1; i >= 0 && lines.length < count; i--) {
+    const l = describe(log[i], name);
+    if (l) lines.unshift({ ...l, key: i });
+  }
+  return (
+    <aside className="log-ticker" aria-label={t("table.recentLog")}>
+      <div className="log-ticker-lines" aria-live="polite">
+        {lines.map((l) => (
+          <div key={l.key} className={`ticker-line log-line tone-${l.tone}`}>
+            {l.text}
+          </div>
+        ))}
+      </div>
+      <Button shape="pill" className="ticker-open" onClick={onOpen}>
+        {t("table.fullLog")}
+      </Button>
+    </aside>
+  );
+}
+
 export function LogPanel({ log, name }: { log: LogEntry[]; name: (s: number | null | undefined) => string }) {
   useContent();
   useLang();

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { cardInfo, cardText, cardTitle, reasonTitle, sealChar, skillTitle } from "../content";
+import { cardInfo, cardText, cardTitle, reasonTitle, sealChar, skillText, skillTitle } from "../content";
 import { play } from "../sound";
 import { serverText, t, tMaybe } from "../i18n";
 import { answer } from "../net";
@@ -154,7 +154,41 @@ function useCountdownTicks(deadline: number | null) {
   }, [deadline]);
 }
 
-/** The prompt banner: what the game is asking you, a timer ring, and your options. */
+/**
+ * Requests that get the paper edict in the middle of the table instead of the floating pill:
+ * picking cards that aren't in your hand, picking between options that need explaining (a
+ * skill's choice, Leather Jacket's armors), a judgment you may change, and saving someone
+ * who is dying.
+ */
+export function isEdict(r: GameRequest | null | undefined): boolean {
+  if (!r) return false;
+  switch (r.kind) {
+    case "choose_card":
+    case "choose_option":
+      return true;
+    case "confirm":
+      return !!r.context && "judge_reason" in r.context;
+    case "respond":
+      return r.card_name === "peach" && r.reason === "save";
+    default:
+      return false;
+  }
+}
+
+/** A card name offered as an option, as a card face (Leather Jacket: which armor to wear it as). */
+const optionCard = (name: string, i: number): Card => ({ id: -1 - i, name, suit: "none", rank: 0, virtual: true });
+
+/** The judgment card a skill may change (Omen: judge again? Bend Fate: replace it with which?). */
+const judgedCard = (r: GameRequest): Card | null =>
+  (r.kind === "confirm" || r.kind === "choose_card") && r.context && "judge_reason" in r.context
+    ? ((r.context as { card?: Card }).card ?? null)
+    : null;
+
+/**
+ * The prompt: what the game is asking you, a timer ring, and your options. Usually a pill
+ * floating over the bottom of the table; for the big moments (isEdict) a rice-paper edict
+ * in the middle of it, with the cards to pick from and the skill's rules.
+ */
 export function ActionBar({ request, view, sel, setSel, name, waitingText }: Props) {
   useCountdownTicks(request?.deadline ?? null);
   if (!request) {
@@ -165,6 +199,7 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
     );
   }
   const r = request.req;
+  const edict = isEdict(r);
   const shown = r.kind === "choose_card" ? r.shown ?? [] : [];
   const findCard = (id: number): Card | undefined =>
     [...shown, ...view.hand, ...view.processing, ...view.players.flatMap((p) => [...p.equips, ...p.judge])].find((c) => c.id === id);
@@ -183,16 +218,10 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
           .join(" · ")
       : "";
 
-  return (
-    <div className={`${s.bar} ${s.active} action-bar active`} role="group" aria-label={actionTitle(r, name, view.you)}>
-      <TimerRing deadline={request.deadline} total={request.total} />
-      <div className={s.text}>
-        <div className={`${s.title} action-title`}>{actionTitle(r, name, view.you)}</div>
-        {r.error && <div className={s.error}>{serverText(r.error)}</div>}
-        {judgment && <div className={s.hint}>{judgment}</div>}
-        {hintText && <div className={s.hint}>{hintText}</div>}
-      </div>
-
+  const title = actionTitle(r, name, view.you);
+  const cardChoices = r.kind === "choose_option" && r.choices.every((c) => !!cardInfo(c));
+  const judged = judgedCard(r);
+  const controls = (
       <div className={`${s.buttons} action-buttons`}>
         {r.kind === "play" && (
           <>
@@ -279,10 +308,19 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
         )}
 
         {r.kind === "choose_option" &&
-          r.choices.map((c, i) => (
-            <Button key={c} variant={i === 0 ? "primary" : "secondary"} onClick={() => answer(c)} shortcut={i === 0 ? KEY.main : undefined}>
-              {optionLabel(c)}
-            </Button>
+          (cardChoices ? (
+            // the options are cards (Leather Jacket's armors): show them, rules on hover
+            <div className={`${s.choices} choice-cards`}>
+              {r.choices.map((c, i) => (
+                <CardFace key={c} card={optionCard(c, i)} clickable onClick={() => answer(c)} />
+              ))}
+            </div>
+          ) : (
+            r.choices.map((c, i) => (
+              <Button key={c} variant={i === 0 ? "primary" : "secondary"} onClick={() => answer(c)} shortcut={i === 0 ? KEY.main : undefined}>
+                {optionLabel(c)}
+              </Button>
+            ))
           ))}
 
         {r.kind === "choose_card" && (
@@ -290,7 +328,7 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
             <div className={`${s.choices} choice-cards`}>
               {r.options.map((id) => {
                 const c = findCard(id);
-                return c ? <CardFace key={id} card={c} size="sm" clickable onClick={() => answer(id)} /> : null;
+                return c ? <CardFace key={id} card={c} clickable onClick={() => answer(id)} /> : null;
               })}
             </div>
             {r.hidden_count > 0 && <Button onClick={() => answer("hand")}>{t("act.randomHand", { n: r.hidden_count })}</Button>}
@@ -302,6 +340,53 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
           </>
         )}
       </div>
+  );
+  const notes = (
+    <>
+      {r.error && <div className={s.error}>{serverText(r.error)}</div>}
+      {judgment && <div className={s.hint}>{judgment}</div>}
+      {hintText && <div className={s.hint}>{hintText}</div>}
+    </>
+  );
+
+  if (!edict) {
+    return (
+      <div className={`${s.bar} ${s.active} action-bar active`} role="group" aria-label={title}>
+        <TimerRing deadline={request.deadline} total={request.total} size={40} />
+        <div className={s.text}>
+          <div className={`${s.title} action-title`}>{title}</div>
+          {notes}
+        </div>
+        {controls}
+      </div>
+    );
+  }
+
+  // The edict: a rice-paper slip in the middle of the table. A skill's choice shows its rules.
+  const dying = r.kind === "respond";
+  const reason = "reason" in r ? String(r.reason) : "";
+  const rules = !dying && r.kind !== "confirm" && reason ? skillText(reason) : undefined;
+  // the brush character heading the edict: the first of the skill's (or card's) Chinese name
+  const glyph = dying ? sealChar("card", "peach") : sealChar(cardInfo(reason) ? "card" : "skill", reason);
+  return (
+    <div className={`${s.edict} action-bar active edict`} role="group" aria-label={title}>
+      <div className={s.edictHead}>
+        <span className={s.edictGlyph} lang="zh-CN" aria-hidden="true">
+          {glyph}
+        </span>
+        <div className={s.text}>
+          <div className={`${s.edictTitle} action-title`}>{title}</div>
+          {rules && <div className={s.rules}>{rules}</div>}
+          {notes}
+        </div>
+        <TimerRing deadline={request.deadline} total={request.total} size={40} />
+      </div>
+      {judged && (
+        <div className={s.choices}>
+          <CardFace card={judged} />
+        </div>
+      )}
+      {controls}
     </div>
   );
 }

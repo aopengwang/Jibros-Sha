@@ -313,4 +313,13 @@ test("theme: light repaints the table, and the choice is remembered", async ({ p
   await page.reload();
   await page.locator(".table-screen").waitFor();
   expect(await theme()).toBe("light");
+  // Jade felt: a green table, also remembered
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator(".theme-settings").getByRole("button", { name: "Jade felt" }).click();
+  expect(await theme()).toBe("jade");
+  expect(await bg()).not.toBe(dark);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.reload();
+  await page.locator(".table-screen").waitFor();
+  expect(await theme()).toBe("jade");
 });

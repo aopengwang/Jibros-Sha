@@ -113,8 +113,13 @@ select:focus-visible {
 .spacer { flex: 1; }
 
 .table-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: clip; }
+/* The full log (when open) is the whole right-hand column, beside the table and the dock. */
 @media (min-width: 1100px) {
-  .table-main.log-open { grid-template-columns: minmax(0, 1fr) 300px; }
+  .table-screen.log-open { grid-template-columns: minmax(0, 1fr) 300px; }
+  .table-screen.log-open > .topbar { grid-column: 1 / -1; }
+  .table-screen.log-open > .table-main { grid-column: 1; grid-row: 2; }
+  .table-screen.log-open > .dock { grid-column: 1; grid-row: 3; }
+  .table-screen.log-open > .log-panel { grid-column: 2; grid-row: 2 / 4; }
 }
 
 .arena { position: relative; min-height: 0; min-width: 0; overflow: clip; }
@@ -216,7 +221,7 @@ select:focus-visible {
 @media (max-width: 1099px) {
   .log-open .log-panel {
     position: absolute;
-    top: 0;
+    top: 48px; /* (under the top bar, down to the bottom edge) */
     right: 0;
     bottom: 0;
     width: min(320px, 90%);
@@ -305,19 +310,63 @@ select:focus-visible {
 .log-line.tone-skill { color: var(--ik-log-skill); }
 .log-line.tone-end { font-weight: 700; color: var(--ik-gold); }
 
-/* Dock: your plaque, the prompt bar (fixed height) and your fanned hand (fixed height). */
+/* Dock: your seat, your fanned hand and (while the full log is closed) the recent events.
+   No border or band of its own: your hand lies on the same table as everyone's seats. */
 .dock {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--ik-space-4);
   padding: 10px var(--ik-space-4);
-  overflow: clip;
-  border-top: 1px solid var(--ik-gold-line);
-  background: var(--ik-sunken);
+  /* (not clipped: lifted cards rise over the table, and the outer ones dip under the
+     window's edge, where the table screen clips them) */
+  overflow: visible;
 }
-/* your hero card: as wide as fits the dock's height (5:7 card + 52px of rows, 20px padding) */
-.dock-self { width: calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7); }
+.dock.with-ticker { grid-template-columns: auto minmax(0, 1fr) 250px; }
+/* your hero card: as wide as fits the dock's height (5:7 card + 52px of rows, 20px padding),
+   plus the rail beside it (PLAQUE_RAIL_W) */
+.dock-self { width: calc((var(--dock-h, 280px) - 20px - 52px) * 5 / 7 + 22px); }
+
+/* the latest few log lines, newest at the bottom, and a button for the full log */
+.log-ticker {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow: clip;
+}
+.log-ticker-lines {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  overflow: clip;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ticker-line {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: var(--ik-radius-md);
+  background: var(--ik-glass);
+  color: var(--ik-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  animation: slide-in var(--ik-dur-card) var(--ik-ease-out);
+}
+.ticker-line.tone-turn { margin-top: 0; padding: 0 2px; background: none; font-size: var(--ik-text-md); }
+.ticker-line:last-child:not(.tone-turn) { border: 1px solid var(--ik-gold-line-strong); }
+.ticker-open { align-self: flex-end; flex: none; }
+@media (max-width: 1000px) {
+  .dock.with-ticker { grid-template-columns: auto minmax(0, 1fr); }
+  .log-ticker { display: none; }
+}
 /* test room: you're choosing from a bot's hand (it shows in your dock while you answer for it) */
 .hand.acting {
   position: relative;
@@ -338,29 +387,58 @@ select:focus-visible {
   font: 700 var(--ik-text-xs) / 1.5 var(--ik-font-body);
   white-space: nowrap;
 }
-.dock-main { display: grid; grid-template-rows: 108px calc(var(--hand-h, 124px) + 20px); gap: 8px; min-width: 0; }
+/* (minmax: the hand is as wide as its column, never as wide as its cards; it fits them to it) */
+.dock-main { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+/* The hand: a straight stack, sorted by type, centred; cards overlap more as the hand grows,
+   and pointing at one thins the stack there (layout.ts handRow). It's the top layer of the
+   table: a picked card lifts over everything but dialogs (z-index: over the effects layer,
+   15; under modals, 40). */
 .hand {
-  box-sizing: border-box;
-  height: calc(var(--hand-h, 124px) + 20px);
-  display: flex;
-  align-items: flex-start;
-  padding: 16px 8px 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-.hand-slot {
   position: relative;
-  flex: none;
-  display: inline-flex;
-  transform-origin: 50% 100%;
-  transition: transform var(--ik-dur-fast) var(--ik-ease-out), margin var(--ik-dur-fast) var(--ik-ease-out);
+  z-index: 18;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: calc(var(--hand-h, 124px) + 24px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px 8px 0; /* room above for the picked card's lift */
+  overflow: visible;
 }
-/* the card you point at or picked comes to the front of the fan */
+.hand-row { position: relative; flex: none; height: var(--hand-h, 124px); }
+
+/* The prompt floats over the table (ActionBar): a pill in the lane at the bottom that the
+   battlefield keeps clear (layout.ts PROMPT_RESERVE), or the edict in the middle. It never
+   takes room of its own, so a prompt coming and going can't move anything. */
+.prompt-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  z-index: 14; /* over the seats; under the log drawer, the effects and dialogs */
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none; /* only the prompt itself takes clicks */
+}
+.prompt-layer > * { max-width: min(var(--prompt-max, 820px), 100%); }
+.prompt-layer.at-center { top: 0; bottom: 0; align-items: center; }
+.prompt-layer.at-center > * { max-width: 100%; }
+/* stacked seats scroll: leave room to scroll the last ones clear of the pill */
+.arena.stacked { padding-bottom: calc(var(--ik-space-2) + 72px); }
+/* each card sits at its place in the stack; the stack thinning slides them aside */
+.hand-slot {
+  position: absolute;
+  top: 0;
+  display: inline-flex;
+  transition: left var(--ik-dur-fast) var(--ik-ease-out);
+}
+/* (a picked card lifts: Card's .selected) */
 /* hand cards take the window's size tier (the Card's own size class has lower specificity) */
 .hand .hand-slot .card { --w: var(--hand-w, 88px); } /* height follows at 5:7 */
 .hand-slot:hover,
 .hand-slot:focus-within,
-.hand-slot.is-selected { z-index: 2; }
+.hand-slot.is-selected { z-index: 30; }
 
 .toasts {
   position: fixed;
@@ -421,9 +499,16 @@ select:focus-visible {
     background: var(--ik-float);
     box-shadow: var(--ik-shadow-modal);
   }
-  .dock { grid-template-columns: 1fr; padding: var(--ik-space-2); }
+  /* (minmax: the column is the screen's width, never the hand's: the hand fits itself to it) */
+  .dock, .dock.with-ticker { grid-template-columns: minmax(0, 1fr); padding: var(--ik-space-2); }
+  /* the page scrolls here, so the fan's outer cards mustn't widen it */
+  .hand { overflow-x: clip; }
   .dock-self { width: 180px; }
-  .dock-main { grid-template-rows: auto 144px; }
+  /* the prompt sits in the page, stuck to the bottom of the screen while the seats scroll */
+  .prompt-layer { position: sticky; top: auto; bottom: 8px; padding: 0 8px; }
+  /* the edict can be tall: it sits in the page after the table instead */
+  .prompt-layer.at-center { position: relative; top: auto; bottom: auto; padding: 8px; }
+  .arena.stacked, .arena.placed { padding-bottom: var(--ik-space-2); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

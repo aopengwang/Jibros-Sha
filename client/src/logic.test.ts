@@ -2,7 +2,7 @@ import { beforeEach, describe as group, expect, it } from "vitest";
 import { setContent } from "./content";
 import { _setLangForTests } from "./i18n";
 import { describe, recentPlays } from "./describe";
-import { handFan, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
+import { HAND_MIN_STEP, PROMPT_RESERVE, handRow, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
 import { soundsFor } from "./components/Effects";
 import { PHONE_SCALE, SCALE, autoScale } from "./uiScale";
 import { _reset, getState, onMessage } from "./net";
@@ -178,7 +178,7 @@ group("layout", () => {
     // the bigger tiers still leave room for seats over the big battlefield (48px top bar)
     for (const [w, h] of [[1280, 820], [1440, 900], [1920, 1000], [1920, 1080]]) {
       const tier = sizeTier(w, h);
-      expect(tableLayout(5, w - 300, h - 48 - tier.dockH, tier.centerH), `${w}x${h}`).not.toBeNull();
+      expect(tableLayout(5, w - 300, h - 48 - tier.dockH, tier.centerH, PROMPT_RESERVE), `${w}x${h}`).not.toBeNull();
     }
   });
 
@@ -193,15 +193,43 @@ group("layout", () => {
     }
   });
 
-  it("fanned hand keeps at least half of every card visible", () => {
-    for (const n of [1, 4, 8, 15, 30]) {
-      const { step, tilt } = handFan(n, 700);
-      expect(step).toBeGreaterThanOrEqual(44);
-      expect(step).toBeLessThanOrEqual(96);
-      expect(Math.abs(tilt(0))).toBeLessThanOrEqual(8);
-      expect(tilt(0) + tilt(n - 1)).toBe(0);
+  const gapsOf = (lefts: number[]) => lefts.slice(1).map((l, i) => l - lefts[i]);
+
+  it("the hand is a straight stack that fits its room", () => {
+    expect(handRow(0, 700).lefts).toEqual([]);
+    expect(handRow(1, 700)).toEqual({ lefts: [0], width: 88 });
+    for (const n of [4, 8, 12, 15]) {
+      const row = handRow(n, 700);
+      expect(row.width).toBeLessThanOrEqual(700 - 16); // fits (the hand's padding aside)
+      expect(new Set(gapsOf(row.lefts)).size).toBe(1); // evenly stacked, no gaps
+      expect(gapsOf(row.lefts)[0]).toBeGreaterThanOrEqual(40); // at rest, plenty of each card shows
     }
-    expect(handFan(4, 1000).step).toBe(96); // room to spare: no overlap
+  });
+
+  it("cards overlap more as the hand grows", () => {
+    const steps = [2, 4, 6, 8, 10].map((n) => gapsOf(handRow(n, 3000).lefts)[0]); // (room to spare)
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]);
+    expect(steps[0]).toBeGreaterThanOrEqual(84); // two cards: barely touching
+  });
+
+  it("pointing at a card in a crowded hand thins the stack there, keeping the row's width", () => {
+    const rest = handRow(15, 700); // 15 cards: squeezed to fit
+    const pointed = handRow(15, 700, 88, 5);
+    const gaps = gapsOf(pointed.lefts);
+    expect(gaps[5]).toBe(92); // the card pointed at shows whole
+    expect(pointed.width).toBeLessThanOrEqual(700 - 16 + 1); // the others closed up: still fits
+    for (const [i, g] of gaps.entries()) if (i !== 5) expect(g).toBeGreaterThanOrEqual(HAND_MIN_STEP); // corner seals still show
+    // with room to spare it simply opens up; the last card is already whole
+    const roomy = handRow(12, 700);
+    expect(handRow(12, 700, 88, 5).width).toBe(roomy.width + 92 - gapsOf(roomy.lefts)[0]);
+    expect(handRow(15, 700, 88, 14)).toEqual(rest);
+  });
+
+  it("keeps the battlefield out of the floating prompt's lane", () => {
+    for (const n of [3, 5, 7]) {
+      const l = tableLayout(n, 1140, 560, 160, PROMPT_RESERVE)!;
+      expect(l.center.top + l.center.height).toBeLessThanOrEqual(560 - PROMPT_RESERVE);
+    }
   });
 });
 

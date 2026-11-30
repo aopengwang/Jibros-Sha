@@ -24,7 +24,8 @@ function frame() {
     topbar: box(document.querySelector(".topbar")),
     arena: box(document.querySelector(".arena")),
     dock: box(document.querySelector(".dock")),
-    bar: box(document.querySelector(".action-bar")),
+    // (not the prompt: it floats over the table and may change size freely; gallery.spec
+    // checks it never covers a seat or the battlefield)
     hand: box(document.querySelector(".hand")),
     self: box(document.querySelector(".dock-self")),
     center: box(document.querySelector(".center")),

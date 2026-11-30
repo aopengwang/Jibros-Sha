@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { cardInfo, cardTitle, heroInfo, kingdomName, sealChar, skillText, skillTitle, useContent } from "../content";
+import { cardInfo, cardTitle, heroInfo, kingdomName, roleName, sealChar, skillText, skillTitle, useContent } from "../content";
 import { getLang, t, tMaybe } from "../i18n";
 import type { Card as CardData, PlayerView } from "../types";
 import { Beads, Portrait, RoleSeal } from "./Bits";
@@ -208,6 +208,34 @@ function IslandAway() {
   );
 }
 
+/** A kingdom as one seal character (both languages, like the other seals). */
+const KINGDOM_CHAR: Record<string, string> = {
+  wei: "魏", shu: "蜀", wu: "吴", qun: "群", red: "红", blue: "蓝", purple: "混",
+};
+
+/** The role a fallen player turned out to have, as the seal pressed onto their card. */
+const ROLE_CHAR: Record<string, string> = { lord: "主", loyalist: "忠", rebel: "反", spy: "内" };
+
+/**
+ * The rail down the right edge of a hero card: the kingdom as a small round seal, and under
+ * it the HP beads hanging like a scroll's cord.
+ */
+function Rail({ kingdom, hp, max, dying, large }: { kingdom: string; hp: number; max: number; dying: boolean; large: boolean }) {
+  const name = kingdomName(kingdom);
+  return (
+    <span className={`${s.rail} seat-rail`}>
+      {kingdom && (
+        <Tip content={<span>{name}</span>}>
+          <span className={`${s.kingdomDot} kingdom-dot`} role="img" aria-label={name} lang="zh-CN">
+            {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
+          </span>
+        </Tip>
+      )}
+      <Beads hp={hp} max={max} size={large ? "lg" : "md"} dying={dying} vertical />
+    </span>
+  );
+}
+
 /** Screen-reader name for a seat's card: the skills, since they're no longer printed. */
 const skillsLabel = (p: PlayerView) => `${t("seat.skills")}: ${p.skills.map((sk) => skillTitle(sk.id)).join(", ")}`;
 
@@ -240,11 +268,14 @@ export function HeroFace({
   judge,
   children,
   className,
+  chip = true,
 }: {
   hero: string;
   /** an alternate portrait a skill switched to (see Portrait) */
   portrait?: string | null;
   kingdom: string;
+  /** the kingdom badge top-left (seats show theirs as a circle on the rail instead) */
+  chip?: boolean;
   role?: string | null;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -256,7 +287,7 @@ export function HeroFace({
   return (
     <span className={`${s.face} ${s[kingdom] ?? ""} ${className ?? ""} hero-face`}>
       <Portrait hero={hero} variant={portrait} width="100%" height="100%" charSize="58cqw" />
-      {kingdom && <span className={s.faction}>{kingdomName(kingdom)}</span>}
+      {kingdom && chip && <span className={s.faction}>{kingdomName(kingdom)}</span>}
       {role !== undefined && (
         <span className={s.role}>
           <RoleSeal role={role} />
@@ -276,10 +307,11 @@ export function HeroFace({
 }
 
 /**
- * A player's seat, laid out like the hero card template: the 5:7 hero card, then HP and
- * hand count, then the four equipment slots. Skills appear on hover (SkillsTip). The rows
- * under the card have a fixed height (PLAQUE_INFO_H), so a seat is always card + rows
- * tall: nothing a player gains makes it grow, and seats never shift.
+ * A player's seat: the 5:7 hero card with a status tag on its bottom edge, the rail beside
+ * it (kingdom seal over the HP beads), then hand count and the four equipment slots.
+ * Skills appear on hover (SkillsTip). The rail and the rows under the card have fixed
+ * sizes (PLAQUE_RAIL_W, PLAQUE_INFO_H): nothing a player gains makes a seat grow, and
+ * seats never shift.
  */
 export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, isWaitedOn, offline, clickable, selected, onClick, range, equipPick }: Props) {
   useContent();
@@ -319,11 +351,25 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
     ) : null;
   // Fake Death: playing dead, the card goes pale and ghostly until their next turn
   const ghost = p.alive && (p.tokens?.playing_dead ?? 0) > 0;
+  // what's happening to this seat, as a tag on the card's bottom edge (most urgent first)
+  const status: { key: string; text: string } | null = !p.alive
+    ? null
+    : dying
+      ? { key: "dying", text: t("seat.tag.dying") }
+      : selected
+        ? { key: "target", text: t("seat.tag.target") }
+        : isCurrent
+          ? { key: "turn", text: t(isYou ? "seat.tag.yourTurn" : "seat.tag.turn") }
+          : isWaitedOn
+            ? { key: "waiting", text: t("seat.tag.waiting") }
+            : null;
+  const zh = getLang() === "zh";
   const face = (
     <HeroFace
       hero={p.hero}
       portrait={p.portrait}
       kingdom={p.kingdom}
+      chip={false}
       role={p.role}
       judge={p.judge}
       className={[beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : ""].join(" ").trim() || undefined}
@@ -347,34 +393,51 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
         </Tip>
       )}
       {p.alive && <Tokens tokens={p.tokens} />}
-      {!p.alive && (
-        <span className={`${s.stamp} death-stamp`} lang={getLang() === "zh" ? "zh-CN" : undefined}>
-          {t("seat.fallen")}
-        </span>
-      )}
+      {!p.alive &&
+        (p.role && ROLE_CHAR[p.role] ? (
+          // the seal of the role they turned out to have, pressed onto the card
+          <span
+            className={`${s.stamp} ${s.roleStamp} death-stamp`}
+            role="img"
+            aria-label={`${t("seat.fallen")}: ${roleName(p.role)}`}
+            lang="zh-CN"
+          >
+            {ROLE_CHAR[p.role]}
+          </span>
+        ) : (
+          <span className={`${s.stamp} death-stamp`} lang={zh ? "zh-CN" : undefined}>
+            {t("seat.fallen")}
+          </span>
+        ))}
     </HeroFace>
   );
 
   const inner = (
     <>
-      {/* hover or focus the card for the hero's skills */}
-      {p.skills.length > 0 ? (
-        <Tip content={<SkillsTip skills={p.skills} spent={p.spent} />} side="right">
-          <span className={s.faceWrap} tabIndex={clickable ? undefined : 0} role="group" aria-label={skillsLabel(p)}>
+      <span className={s.body}>
+        {/* hover or focus the card for the hero's skills */}
+        {p.skills.length > 0 ? (
+          <Tip content={<SkillsTip skills={p.skills} spent={p.spent} />} side="right">
+            <span className={s.faceWrap} tabIndex={clickable ? undefined : 0} role="group" aria-label={skillsLabel(p)}>
+              {face}
+              {wall}
+            </span>
+          </Tip>
+        ) : (
+          <span className={s.faceWrap}>
             {face}
             {wall}
           </span>
-        </Tip>
-      ) : (
-        <span className={s.faceWrap}>
-          {face}
-          {wall}
-        </span>
-      )}
+        )}
+        <Rail kingdom={p.kingdom} hp={p.hp} max={p.max_hp} dying={dying} large={self} />
+        {status && (
+          <span className={`${s.tag} ${s[`tag_${status.key}`] ?? ""} seat-tag`} data-status={status.key}>
+            {status.text}
+          </span>
+        )}
+      </span>
       <div className={s.info}>
         <div className={s.stats}>
-          <Beads hp={p.hp} max={p.max_hp} size={self ? "lg" : "md"} dying={dying} />
-          <span className={s.spacer} />
           <span className={s.stat} title={t("seat.handCount")} aria-label={`${t("seat.handCount")}: ${p.hand_count}`}>
             <svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true">
               <rect x="0.75" y="0.75" width="9.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />

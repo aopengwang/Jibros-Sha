@@ -30,26 +30,33 @@ export interface TableLayout {
  */
 export const PLAQUE_INFO_H = 52;
 
+/**
+ * Width of the rail beside a hero card: the kingdom circle over the HP beads, hanging down
+ * the card's right edge. A seat is card + rail wide. Must match Plaque.module.css (.rail).
+ */
+export const PLAQUE_RAIL_W = 22;
+
 /** Fixed sizes the layout is built from. */
 export const LAYOUT = {
   pad: 8, // table edge to seats
   gap: 10, // between a seat and the battlefield
-  plaqueMinW: 90, // narrower than this and the seats stack instead
-  plaqueMaxW: 144,
+  plaqueMinW: 86 + PLAQUE_RAIL_W, // narrower than this and the seats stack instead
+  plaqueMaxW: 144 + PLAQUE_RAIL_W,
   centerH: 126,
   centerMaxW: 600,
   centerMinW: 300,
 } as const;
 
-/** A seat's height for its width: the 5:7 hero card plus the info rows. */
-export const plaqueHeightFor = (w: number): number => Math.ceil((w * 7) / 5) + PLAQUE_INFO_H;
+/** A seat's height for its width: the 5:7 hero card (beside its rail) plus the info rows. */
+export const plaqueHeightFor = (w: number): number => Math.ceil(((w - PLAQUE_RAIL_W) * 7) / 5) + PLAQUE_INFO_H;
 
 export interface SizeTier {
   name: "compact" | "roomy" | "large";
   /** hand card size */
   handW: number;
   handH: number;
-  /** dock height: prompt bar (108) + hand row (card + 20 for the lift) + padding */
+  /** dock height: your seat (5:7 card + info rows) + padding; the fanned hand fits beside it.
+   *  (The prompt floats over the table: PROMPT_RESERVE.) */
   dockH: number;
   /** battlefield height and the size of the cards played on it */
   centerH: number;
@@ -60,19 +67,42 @@ export interface SizeTier {
 /** Card height for a width: every card is a playing card, 5:7 (see Card.module.css). */
 export const cardHeight = (w: number): number => Math.ceil((w * 7) / 5);
 
+/** Dock height for your seat's width: its card + info rows + the dock's padding. */
+const dockFor = (selfW: number) => cardHeight(selfW) + PLAQUE_INFO_H + 20;
+
+/**
+ * Hand card width that fills the dock's height: the dock's padding (20) and the room above
+ * the cards for a picked card's lift (20) aside, with a few px to spare at the bottom.
+ */
+export const handCardFor = (dockH: number): number => Math.floor(((dockH - 20 - 20 - 4) * 5) / 7);
+
+function tier(name: SizeTier["name"], selfW: number, rest: Pick<SizeTier, "centerH" | "playSize" | "playW">): SizeTier {
+  const dockH = dockFor(selfW);
+  const handW = handCardFor(dockH);
+  return { name, handW, handH: cardHeight(handW), dockH, ...rest };
+}
+
 const TIERS: SizeTier[] = [
-  { name: "compact", handW: 88, handH: cardHeight(88), dockH: 280, centerH: 126, playSize: "sm", playW: 64 },
-  { name: "roomy", handW: 110, handH: cardHeight(110), dockH: 310, centerH: 160, playSize: "md", playW: 88 },
-  { name: "large", handW: 125, handH: cardHeight(125), dockH: 332, centerH: 160, playSize: "md", playW: 88 },
+  tier("compact", 112, { centerH: 126, playSize: "sm", playW: 64 }),
+  tier("roomy", 128, { centerH: 160, playSize: "md", playW: 88 }),
+  tier("large", 140, { centerH: 160, playSize: "md", playW: 88 }),
 ];
+
+/** Phones: the compact tier, with hand cards that fit a narrow screen. */
+const PHONE: SizeTier = { ...TIERS[0], handW: 88, handH: cardHeight(88) };
+
+/** Room kept clear under the battlefield for the floating prompt (ActionBar's pill). */
+export const PROMPT_RESERVE = 76;
 
 /**
  * Card sizes for a window. Picked from the window size alone (never from what's on the
  * table), so they only change when you resize the window, not while you play. Phones
- * (<= 760 wide) keep the compact size; their page scrolls instead.
+ * (<= 760 wide) keep the compact size, with hand cards sized for a narrow screen rather
+ * than to fill the dock's height (their page scrolls instead).
  */
 export function sizeTier(windowW: number, windowH: number): SizeTier {
-  if (windowW <= 760 || windowH < 820) return TIERS[0];
+  if (windowW <= 760) return PHONE;
+  if (windowH < 820) return TIERS[0];
   return windowH < 1000 ? TIERS[1] : TIERS[2];
 }
 
@@ -80,14 +110,21 @@ export function sizeTier(windowW: number, windowH: number): SizeTier {
  * Lay the table out in pixels for an arena of `w` x `h`. Pure and size-only: what's on
  * the plaques never moves anything. Seats spread in one row (none overlap), the middle
  * ones level at the top and the outer ones curving down the sides like a table edge;
- * the battlefield sits under the middle seats, as wide as the curved seats allow.
+ * the battlefield sits under the middle seats, as wide as the curved seats allow, and
+ * `reserve` px above the bottom edge (the floating prompt's lane).
  */
-export function tableLayout(count: number, w: number, h: number, centerH: number = LAYOUT.centerH): TableLayout | null {
+export function tableLayout(
+  count: number,
+  w: number,
+  h: number,
+  centerH: number = LAYOUT.centerH,
+  reserve = 0,
+): TableLayout | null {
   const L = LAYOUT;
   // Seat width: as wide as fits across the table, and short enough that a seat (5:7 card
   // + info rows) still leaves room for the battlefield underneath.
   const byWidth = (w - L.pad * (count + 1)) / Math.max(count, 1);
-  const byHeight = ((h - L.pad - L.gap - centerH - PLAQUE_INFO_H) * 5) / 7;
+  const byHeight = ((h - reserve - L.pad - L.gap - centerH - PLAQUE_INFO_H) * 5) / 7 + PLAQUE_RAIL_W;
   const pw = Math.floor(Math.min(L.plaqueMaxW, byWidth, byHeight));
   // Too narrow or short for one row of seats over the battlefield: the caller stacks them.
   if (pw < L.plaqueMinW) return null;
@@ -117,7 +154,7 @@ export function tableLayout(count: number, w: number, h: number, centerH: number
     }
     return Math.floor(half * 2);
   };
-  let top = Math.max(highest, Math.round((highest + h - L.pad - centerH) / 2));
+  let top = Math.max(highest, Math.round((highest + h - reserve - L.pad - centerH) / 2));
   if (widthAt(top) < L.centerMinW) top = highest;
   const cw = Math.max(L.centerMinW, widthAt(top));
   return { seats, center: { left: Math.round(w / 2 - cw / 2), top, width: cw, height: centerH }, plaqueWidth: pw, plaqueHeight };
@@ -129,19 +166,51 @@ export function overlaps(a: Box, b: Box): boolean {
 }
 
 /**
- * Fanned hand: how far apart cards sit (px between left edges) and each card's tilt.
- * Cards overlap when the hand is wide but always show at least half of themselves, so
- * every card stays clickable; past that the hand scrolls sideways.
+ * How much of each card the next one covers: a few cards lie almost side by side, a big hand
+ * crowds together (from 4% for two cards up to 45%).
  */
-export function handFan(n: number, width: number, cardW = 88): { step: number; tilt: (i: number) => number } {
-  const natural = cardW + 8;
-  // Minimum step: over half a card, plus slack for the tilt, so each card's middle shows.
-  const room = width - 16; // the hand's side padding
-  const step = n <= 1 ? natural : Math.max(Math.ceil(cardW / 2) + 8, Math.min(natural, (room - cardW) / (n - 1)));
-  const spread = Math.min(1.5, 10 / Math.max(n, 1)); // degrees per card from the middle
-  const tilt = (i: number) => {
-    const deg = (i - (n - 1) / 2) * spread;
-    return (Math.sign(deg) * Math.round(Math.abs(deg) * 10)) / 10 || 0; // symmetric, no -0
-  };
-  return { step: Math.floor(step), tilt };
+export const handOverlap = (n: number): number => Math.min(0.45, Math.max(0.04, 0.04 + (n - 2) * 0.04));
+
+/** The least of a card that ever shows: its corner seal (rank and suit). */
+export const HAND_MIN_STEP = 26;
+/** At rest the hand squeezes to this before it overflows (pointing at a card opens it up). */
+const HAND_REST_STEP = 40;
+
+/**
+ * The hand as a straight stack (sorted by type, Table.tsx): cards overlap more the more you
+ * hold (handOverlap) and squeeze to fit the room. Pointing at a card (`focus`) thins the
+ * stack there: the next card moves aside so the one you point at shows in full, and when
+ * there's no room for that, every other gap gives a little (down to a corner seal each) so
+ * the row keeps its width. Returns each card's left edge and the row's width (px).
+ */
+export function handRow(n: number, width: number, cardW = 88, focus: number | null = null): { lefts: number[]; width: number } {
+  if (n <= 0) return { lefts: [], width: 0 };
+  // the hand's width less its side padding (not measured yet: as much as it likes, so the
+  // cards don't start squeezed and then slide apart)
+  const room = width > 0 ? Math.max(cardW, width - 16) : Infinity;
+  const natural = Math.round(cardW * (1 - handOverlap(n)));
+  const fit = n > 1 ? (room - cardW) / (n - 1) : natural;
+  const base = Math.floor(Math.max(HAND_REST_STEP, Math.min(natural, fit)));
+  const gaps = Array.from({ length: n - 1 }, () => base);
+
+  // Thin the stack where you point: the card after it moves aside to show it whole.
+  if (focus != null && focus >= 0 && focus < n - 1 && gaps[focus] < cardW + 4) {
+    gaps[focus] = cardW + 4;
+    let over = gaps.reduce((a, b) => a + b, 0) + cardW - Math.max(room, (n - 1) * base + cardW);
+    // ...taken evenly from the other gaps, none below a corner seal
+    let others = gaps.map((_, i) => i).filter((i) => i !== focus && gaps[i] > HAND_MIN_STEP);
+    while (over > 0.5 && others.length) {
+      const each = over / others.length;
+      for (const i of others) {
+        const take = Math.min(each, gaps[i] - HAND_MIN_STEP);
+        gaps[i] -= take;
+        over -= take;
+      }
+      others = others.filter((i) => gaps[i] > HAND_MIN_STEP + 0.01);
+    }
+  }
+
+  const lefts = [0];
+  for (let i = 1; i < n; i++) lefts.push(lefts[i - 1] + gaps[i - 1]);
+  return { lefts: lefts.map(Math.round), width: Math.round(lefts[n - 1] + cardW) };
 }

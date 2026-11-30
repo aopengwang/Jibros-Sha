@@ -4,7 +4,7 @@ import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { play, setMuted, setVolume, useSoundPrefs } from "../sound";
 import { ALL, OFF, loadMusic, setMusicVolume, setTrack, useMusic } from "../music";
-import { setTheme, useTheme, type ThemeChoice } from "../theme";
+import { THEMES, setTheme, useTheme, type ThemeChoice } from "../theme";
 import { SCALE, autoScale, setScaleChoice, useScaleChoice, useUiScale } from "../uiScale";
 import { LangToggle } from "./LangToggle";
 import { KEY } from "./shortcuts";
@@ -131,7 +131,7 @@ function MusicSettings() {
 
 function ThemeSettings() {
   const theme = useTheme();
-  const choices: ThemeChoice[] = ["dark", "light", "system"];
+  const choices: ThemeChoice[] = THEMES;
   return (
     <section className={`${s.section} theme-settings`}>
       <h3 className={s.label}>{t("settings.theme")}</h3>
@@ -153,9 +153,14 @@ export function SettingsButton() {
   return (
     <>
       <Button shape="pill" className="settings-open" onClick={() => setOpen(true)} aria-label={t("settings.open")} title={t("settings.open")}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3.2" />
-          <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+        {/* a cog: a ring with eight square teeth and a hole in the middle */}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="12" cy="12" r="6.5" strokeWidth="2.2" />
+          <circle cx="12" cy="12" r="2.4" strokeWidth="2" />
+          <path
+            strokeWidth="3.6"
+            d="M18.5 12H22M16.6 16.6l2.5 2.5M12 18.5V22M7.4 16.6l-2.5 2.5M5.5 12H2M7.4 7.4 4.9 4.9M12 5.5V2M16.6 7.4l2.5-2.5"
+          />
         </svg>
       </Button>
       {open && <SettingsDialog onClose={() => setOpen(false)} />}

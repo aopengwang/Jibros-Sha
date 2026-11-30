@@ -79,11 +79,11 @@ export function Card({ card, size = "md", clickable, selected, dim, onClick, not
   );
   const el =
     clickable && onClick ? (
-      <button type="button" className={cls} aria-pressed={!!selected} aria-label={label} onClick={onClick}>
+      <button type="button" className={cls} data-type={type} aria-pressed={!!selected} aria-label={label} onClick={onClick}>
         {body}
       </button>
     ) : (
-      <div className={cls} role="img" aria-label={label}>
+      <div className={cls} data-type={type} role="img" aria-label={label}>
         {body}
       </div>
     );

@@ -64,6 +64,21 @@ describe("Ink & Lacquer tokens", () => {
     },
   );
 
+  // Jade Felt theme: the same, over its own overrides.
+  const jadeStart = css.indexOf(':root[data-theme="jade"] {');
+  const jadeBlock = css.slice(jadeStart, css.indexOf("}", jadeStart));
+  const jade = (name: string) => jadeBlock.match(new RegExp(`--ik-${name}:\\s*([^;]+);`))?.[1].trim() ?? token(name);
+
+  it("has a Jade Felt theme", () => expect(jadeStart).toBeGreaterThan(0));
+
+  it.each(pairs.filter(([, bg]) => !bg.startsWith("role-") && bg !== "vermilion"))(
+    "jade theme: %s on %s has enough contrast",
+    (fg, bg, min) => {
+      const ratio = contrast(jade(fg), jade(bg));
+      expect(ratio, `${fg} on ${bg} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(min);
+    },
+  );
+
   it("kingdom colors are distinguishable by lightness, not hue alone", () => {
     const ls = ["wei", "shu", "wu", "qun"].map((k) => luminance(token(k)));
     expect(new Set(ls.map((l) => l.toFixed(2))).size).toBe(4);

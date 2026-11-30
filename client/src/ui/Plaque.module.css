@@ -1,9 +1,10 @@
 /*
- * Hero card seat (layout from the hero card template, in Ink & Lacquer style):
- *   a 5:7 card with the art across all of it, kingdom badge top-left, role seal
- *   top-right, a frosted name strip at the bottom; under it, HP + hand count, then the
- *   four equipment slots. The rows under the card are a fixed 52px (PLAQUE_INFO_H in
- *   layout.ts), so a seat's height is card + 52 whatever is on it.
+ * Hero card seat (the "paper portrait", in Ink & Lacquer style):
+ *   a 5:7 card with the art across all of it, role seal top-right, a frosted name strip
+ *   at the bottom and a status tag on its bottom edge; beside it a rail with the kingdom
+ *   seal over the HP beads; under it, hand count etc., then the four equipment slots.
+ *   The rail is a fixed 22px wide (PLAQUE_RAIL_W) and the rows under the card a fixed
+ *   52px (PLAQUE_INFO_H), so a seat's size depends on its width alone.
  */
 .plaque {
   --kingdom: var(--ik-gold-muted);
@@ -29,10 +30,84 @@
 .blue { --kingdom: var(--ik-blue); }
 .purple { --kingdom: var(--ik-purple); }
 
+/* the card and the rail beside it; the status tag sits on the card's bottom edge */
+.body {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
 .faceWrap {
   position: relative; /* (What's up Beijing!'s wall sits on its bottom edge) */
   display: block;
+  flex: 1;
+  min-width: 0;
   border-radius: var(--ik-radius-lg);
+}
+
+/* ---------------------------------------------------------------- the rail
+ * Down the card's right edge (PLAQUE_RAIL_W in layout.ts): the kingdom as a little round
+ * seal, the HP beads hanging under it like a scroll's cord, both at the bottom. */
+.rail {
+  flex: none;
+  box-sizing: border-box;
+  width: 22px; /* = PLAQUE_RAIL_W */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 0 6px 2px;
+}
+
+.kingdomDot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(239, 230, 210, 0.7);
+  box-sizing: border-box;
+  /* the kingdom colour, deepened so the light character reads */
+  background: color-mix(in srgb, var(--kingdom) 72%, #140a08);
+  color: var(--ik-on-vermilion);
+  font: 700 11px / 1 "Noto Serif SC", var(--ik-font-display);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------------------------------------------------------------- status tag
+ * What's happening to the seat (their turn, targeted, dying...), on the card's bottom edge. */
+.tag {
+  position: absolute;
+  z-index: 4;
+  bottom: -11px; /* (just below the hero's name) */
+  left: calc((100% - 22px) / 2); /* centred under the card, not the rail */
+  transform: translateX(-50%);
+  max-width: calc(100% - 22px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 9px;
+  border-radius: var(--ik-radius-pill);
+  font: 700 10px / 1.5 var(--ik-font-body);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  animation: tagIn var(--ik-dur-card) var(--ik-ease-out);
+}
+
+@keyframes tagIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+}
+
+.tag_turn { background: #d9b36c; color: #1c1714; }
+.tag_target { background: var(--ik-vermilion); color: var(--ik-on-vermilion); }
+.tag_dying { background: var(--ik-vermilion-deep); color: var(--ik-on-vermilion); animation: tagIn var(--ik-dur-card) var(--ik-ease-out), tagPulse 1.2s ease-in-out infinite; }
+.tag_waiting { background: rgba(20, 10, 8, 0.92); color: #d9b36c; border: 1px solid rgba(217, 179, 108, 0.6); }
+
+@keyframes tagPulse {
+  50% { box-shadow: 0 0 12px rgba(227, 98, 75, 0.8); }
 }
 
 /* ---------------------------------------------------------------- What's up Beijing!
@@ -341,8 +416,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 6px;
+  gap: 2px;
+  padding-top: 12px; /* (clear of the status tag on the card's bottom edge) */
 }
 
 .stats {
@@ -379,7 +454,7 @@
 }
 
 .slot {
-  height: 22px;
+  height: 20px;
   border-radius: var(--ik-radius-sm);
   border: 1px solid rgba(201, 163, 90, 0.22);
   color: var(--ik-slot-text);
@@ -575,32 +650,16 @@ button.slot {
   }
 }
 
-.waited .face::after {
-  content: "";
-  position: absolute;
-  z-index: 2; /* over the name strip */
-  right: 8px;
-  bottom: 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ik-gold);
-  box-shadow: 0 0 6px var(--ik-gold);
-  animation: blink 1s ease-in-out infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0.2;
-  }
-}
+/* (someone we're waiting on: the "Deciding" tag says so) */
 
 .clickable {
   cursor: pointer;
 }
 
+/* a seat you can pick (in range): a soft vermilion ring */
 .clickable .face {
-  border: 2px dashed rgba(227, 98, 75, 0.9);
+  border-color: rgba(227, 98, 75, 0.85);
+  box-shadow: inset 0 3px 0 var(--kingdom), 0 0 0 2px rgba(227, 98, 75, 0.5), 0 0 16px rgba(227, 98, 75, 0.3);
 }
 
 .clickable:hover .face {
@@ -621,9 +680,14 @@ button.slot {
   box-shadow: inset 0 3px 0 var(--kingdom), var(--ik-glow-target);
 }
 
+/* dying: the card flushes red and pulses */
 .dying .face {
   border-color: var(--ik-vermilion-bright);
   animation: dyingPulse 1.2s ease-in-out infinite;
+}
+
+.dying .face > :first-child {
+  filter: sepia(0.35) saturate(1.4) hue-rotate(-20deg);
 }
 
 @keyframes dyingPulse {
@@ -643,8 +707,39 @@ button.slot {
   80% { transform: translateX(3px); }
 }
 
-.dead {
+/* fallen: everything goes grey and dark except the seal of the role they had */
+.dead .face > :first-child,
+.dead .nameplate,
+.dead .role,
+.dead .rail,
+.dead .info {
   filter: grayscale(1) brightness(0.6);
+}
+
+.dead .face {
+  border-color: rgba(201, 163, 90, 0.25);
+  box-shadow: var(--ik-shadow-raised);
+}
+
+/* their role, as a square vermilion seal pressed onto the card */
+.roleStamp {
+  display: grid;
+  place-items: center;
+  width: 42%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 3px solid var(--ik-vermilion-bright);
+  border-radius: 6px;
+  background: rgba(239, 230, 210, 0.72);
+  color: var(--ik-vermilion-deep);
+  font: clamp(20px, 26cqw, 44px) / 1 var(--ik-font-brush);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.roleStamp:lang(zh-CN) {
+  font: clamp(20px, 26cqw, 44px) / 1 var(--ik-font-brush);
+  letter-spacing: 0;
 }
 
 .stamp {
@@ -691,7 +786,7 @@ button.slot {
   .current .face,
   .dying .face,
   .hit,
-  .waited .face::after,
+  .tag,
   .wall,
   .wallHaze,
   .tower,
