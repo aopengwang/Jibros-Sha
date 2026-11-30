@@ -69,7 +69,7 @@ def start_phase(g):
 
 
 def test_roster_is_the_standard_set_plus_extras():
-    assert len({h.id for h in HEROES}) == len(HEROES) == 35
+    assert len({h.id for h in HEROES}) == len(HEROES) == 36
     names = [s.name for h in HEROES for s in h.skills]
     assert len(names) == len(set(names))
     assert all((type(s).__doc__ or "").strip() for h in HEROES for s in h.skills)

@@ -8,6 +8,7 @@ from engine import (
     HAND,
     ChooseCardRequest,
     ChooseHeroRequest,
+    ChooseOptionRequest,
     ChoosePlayerRequest,
     ConfirmRequest,
     Convert,
@@ -68,7 +69,12 @@ class SimpleBot:
             return req.reason not in DECLINE
         if isinstance(req, ChooseHeroRequest):
             return self.rng.choice(req.options)
+        if isinstance(req, ChooseOptionRequest) and req.reason == "nuclear_threat":
+            return self.rng.choice(req.choices)  # a blind guess at the judgment's suit
         if isinstance(req, ChoosePlayerRequest):
+            if req.reason == "hereditary_rule":  # Kim's cards: only to someone on our side
+                friends = [s for s in req.options if self._is_friend(game, me, s)]
+                return friends[0] if friends else None
             if req.reason == "final_stratagem":
                 return me.seat if me.seat in req.options else req.options[0]
             others = [s for s in req.options if s != me.seat] or req.options

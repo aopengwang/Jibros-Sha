@@ -608,8 +608,15 @@ class SmartBot:
                 return None
             attacker = max(attackers, key=lambda t: (self.rel(game, me, t) <= ENEMY, self._hand_count(game, t)))
             return Play(skill=s, cards=cheap(1), targets=(attacker, victim))
-        if s == "do_nothing_win":  # three free cards for each aura token
+        if s == "do_nothing_win":  # the better of the top two cards, for each aura token
             return Play(skill=s)
+        if s == "nuclear_threat":  # an even gamble of 3 damage: only from a position of strength
+            es = self._enemies(game, me, opt.candidates)
+            if not es:
+                return None
+            t = weakest(es)
+            # (it's a coin flip either way: worth it when we'd survive a backfire and it could kill)
+            return Play(skill=s, targets=(t,)) if p.hp > 3 and game.players[t].hp <= 3 else None
         if s == "whats_up_beijing":  # hide when hurt: nobody can reach us until our next turn
             return Play(skill=s) if p.hp <= 2 else None
         if s == "tariffs":  # a spare Heart to tax the enemy most likely to need a response
@@ -953,6 +960,9 @@ class SmartBot:
                 return None  # one card instead of drawing two: not worth it (draw instead)
             self._raiding = turn
             return max(pool, key=lambda s: self._hand_count(game, s)) if pool else None
+        if req.reason == "hereditary_rule":  # Kim's cards go to the friend in most need
+            friends = [t for t in req.options if self.rel(game, me, t) >= FRIEND]
+            return min(friends, key=lambda t: game.players[t].hp) if friends else None
         if req.reason == "sharing":  # an enemy with the most cards hands a friend (or us) with the fewest enough to catch up
             if req.about is None:  # the giver: an enemy, and only if a friend could take
                 friends = [t for t in self._alive(game) if t not in req.options and self.rel(game, me, t) >= FRIEND]
@@ -984,6 +994,8 @@ class SmartBot:
             return "island_rest" if p.is_wounded and p.hp <= 2 and "island_rest" in req.choices else req.choices[0]
         if req.reason == "leather_jacket":
             return self._jacket_pick(game, me, req.choices)
+        if req.reason == "nuclear_threat":  # a blind guess at the judgment's suit
+            return self.rng.choice(req.choices)
         if req.reason == "false_letter":
             return self.rng.choice(req.choices)  # it can't see the cards: any suit is a guess
         if req.reason == "twin_swords" and "discard" in req.choices:

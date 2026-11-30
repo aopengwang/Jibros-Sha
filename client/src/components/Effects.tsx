@@ -13,7 +13,7 @@ import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
-import { play, playAll, playSfx, playStreak, type SoundName } from "../sound";
+import { CARD_STEP, play, playAll, playSfx, playStreak, type SoundName } from "../sound";
 import type { Card as CardData, LogEntry } from "../types";
 import { Card, CardBack } from "../ui/Card";
 import s from "./Effects.module.css";
@@ -57,9 +57,8 @@ const LIFE = { flight: 520, line: 1100, number: 1200, banner: 1500, skill: 1500,
 // Draws after a reshuffle wait for it: the new deck is dealt from once it's shuffled.
 const SHUFFLE_DEAL = 1250;
 const SHUFFLE_CARDS = 7;
-// Several cards changing hands at once leave one after another.
-const TRANSFER_STAGGER = 110;
-const MAX_TRANSFER = 5;
+// Cards on the move leave one after another, each with its flick (CARD_STEP apart, sound.ts).
+const TRANSFER_STAGGER = CARD_STEP * 1000;
 // Two skills of the same player in one moment take turns in the same spot (the next one
 // lands as the last one fades), at most three in a row.
 const SKILL_STAGGER = 950;
@@ -94,26 +93,31 @@ const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** Most card sounds one move makes (a huge discard shouldn't rattle on for seconds). */
-const MAX_CARD_SOUNDS = 8;
+/** Most cards one move shows flying and makes flick (a huge discard shouldn't go on for seconds). */
+const MAX_CARD_MOVES = 8;
 
-/** The sounds for a batch of new log entries (exported for unit tests). */
+/** How many card flicks a log entry makes: one per card that moves (drawn, discarded, taken,
+ *  given, picked up, played), so you can count them by ear (draw 2 = two flicks). */
+export function cardMoves(e: LogEntry): number {
+  if (e.type === "use" || e.type === "respond") return 1;
+  if (!["draw", "discard", "take", "give", "pick"].includes(e.type)) return 0;
+  const n = e.type === "draw" ? Number(e.count) || 1 : Array.isArray(e.cards) ? e.cards.length || 1 : 1;
+  return Math.min(n, MAX_CARD_MOVES);
+}
+
+/** The sounds for a batch of new log entries (exported for unit tests). Card flicks come in
+ *  the order the cards move, one per card; playAll spaces them CARD_STEP apart, in step
+ *  with the cards flying (see the transfers below). */
 export function soundsFor(entries: LogEntry[], you: number): SoundName[] {
   const out: SoundName[] = [];
   for (const e of entries) {
-    if (e.type === "use" || e.type === "respond") out.push("card");
-    else if (e.type === "equip") out.push("equip");
+    for (let i = cardMoves(e); i > 0; i--) out.push("card");
+    if (e.type === "equip") out.push("equip");
     else if (e.type === "damage") out.push("damage");
     else if (e.type === "recover") out.push("heal");
     else if (e.type === "death") out.push("death");
     else if (e.type === "turn_start" && e.seat === you) out.push("turn");
     else if (e.type === "reshuffle") out.push("shuffle");
-    // cards moving from one place to another: drawn, discarded, taken, given, picked up.
-    // One sound per card, so you can count them by ear (draw 2 = two quick flicks).
-    else if (["draw", "discard", "take", "give", "pick"].includes(e.type)) {
-      const n = e.type === "draw" ? Number(e.count) || 1 : Array.isArray(e.cards) ? e.cards.length || 1 : 1;
-      for (let i = 0; i < Math.min(n, MAX_CARD_SOUNDS); i++) out.push("card");
-    }
     else if (e.type === "game_over" && Array.isArray(e.winners)) out.push((e.winners as number[]).includes(you) ? "victory" : "defeat");
   }
   return out;
@@ -423,14 +427,20 @@ export function Effects({
     const deck = () => centre(document.querySelector('[data-pile="draw"] > :first-child'));
     const discards = () => centre(document.querySelector('[data-pile="discard"] > :first-child'));
     let wait = 0; // after a reshuffle in this batch, later cards wait for the new deck
+    // Cards leave one after another across the whole batch (the deal goes round the table),
+    // each as its flick sounds: card k of the batch at k * CARD_STEP (playAll's spacing).
+    let moved = 0; // card flicks before this entry's, in this batch
+    let movedBefore = 0;
     const transfer = (cards: (CardData | null)[], from: Pt | null, to: Pt | null) => {
       if (!from || !to) return;
       cards
-        .slice(0, MAX_TRANSFER)
-        .forEach((card, n) => add({ kind: "transfer", card, from, to, delay: wait + n * TRANSFER_STAGGER }));
+        .slice(0, MAX_CARD_MOVES)
+        .forEach((card, n) => add({ kind: "transfer", card, from, to, delay: wait + (movedBefore + n) * TRANSFER_STAGGER }));
     };
     for (let i = start; i < log.length; i++) {
       const e = log[i];
+      movedBefore = moved;
+      moved += cardMoves(e);
       if (e.type === "reshuffle") {
         const from = discards();
         const at = deck();

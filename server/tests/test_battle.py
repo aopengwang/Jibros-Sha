@@ -83,7 +83,7 @@ def test_wine_makes_the_next_strike_hit_harder_once_per_turn():
     assert g.players[1].hp == 3
 
 
-def test_wine_saves_yourself_but_not_others():
+def test_wine_saves_yourself_and_others():
     g = battle()
     (w,) = give(g, 2, "wine")
     g.players[2].hp = 1
@@ -96,11 +96,13 @@ def test_wine_saves_yourself_but_not_others():
     drive(g.damage(0, 2, 1), script(respond=respond))
     assert g.players[2].alive and g.players[2].hp == 1 and asked == [(2, 2, [w])]
 
-    g = battle()  # someone else's Wine can't save them
-    give(g, 1, "wine")
+    g = battle()  # someone else's Wine saves them too, like a Peach
+    (w,) = give(g, 1, "wine")
     g.players[2].hp = 1
+    asked.clear()
     drive(g.damage(0, 2, 1), script(respond=respond))
-    assert not g.players[2].alive and len(g.players[1].hand) == 1  # seat 1 was never asked
+    assert g.players[2].alive and g.players[2].hp == 1 and g.cards[w] in g.discard_pile
+    assert (1, 2, [w]) in asked
 
 
 # ---------------------------------------------------------------- tricks

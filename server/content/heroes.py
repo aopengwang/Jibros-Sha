@@ -22,6 +22,7 @@ from engine import (
     Kingdom,
     Phase,
     PlayRequest,
+    Simultaneous,
     Skill,
     Suit,
     ViewAs,
@@ -726,6 +727,60 @@ class FalseLetter(ActiveSkill):
             yield from game.damage(owner.seat, t, 1)
 
 
+class NuclearThreat(ActiveSkill):
+    """Once per turn, in your play phase: choose another player. You and they each secretly
+    name a suit, then you judge. If exactly one of you named the judgment card's suit, the
+    other takes 3 damage from them. If you both named it, or neither did, nothing happens
+    and you may use Nuclear Threat again this turn."""
+
+    name = "nuclear_threat"
+    min_targets = max_targets = 1
+
+    def target_options(self, game, owner):
+        return _others(game, owner)
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        (t,) = targets
+        picks = yield from game.ask(Simultaneous(requests=[
+            ChooseOptionRequest(seat=owner.seat, reason=self.name, about=t, choices=SUITS),
+            ChooseOptionRequest(seat=t, reason=self.name, about=owner.seat, choices=SUITS),
+        ]))
+        for seat in (owner.seat, t):  # both revealed together, once both have chosen
+            game._log("named_suit", seat=seat, suit=picks[seat], reason=self.name)
+        j = yield from game.judge(owner.seat, self.name, lambda c: str(c.suit) == picks[owner.seat])
+        suit = str(j.card.suit)
+        kim_right, their_right = picks[owner.seat] == suit, picks[t] == suit
+        if kim_right != their_right:
+            winner, loser = (owner.seat, t) if kim_right else (t, owner.seat)
+            yield from game.damage(winner, loser, 3)
+        elif owner.alive:  # a stand-off: the threat can be made again
+            owner.turn_usage[self.name] = owner.turn_usage.get(self.name, 1) - 1
+
+
+class HereditaryRule(Skill):
+    """When you die, you may give all your cards (hand and equipment) to another player."""
+
+    name = "hereditary_rule"
+    events = (Event.DEATH,)
+
+    def can_trigger(self, game, owner, event, data):
+        seat, _ = data
+        return seat == owner.seat and bool(owner.hand or owner.equips) and bool(_others(game, owner))
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        heir = yield from game.ask(
+            ChoosePlayerRequest(seat=owner.seat, reason=self.name, options=_others(game, owner), optional=True)
+        )
+        if heir is None:
+            return
+        _announce(game, owner, self)
+        for c in list(owner.equips):  # (face up: everyone sees the equipment go)
+            game._log("give", seat=owner.seat, target=heir, reason=self.name, card=c.to_dict())
+            yield from game.move_cards([c.id], Zone.HAND, heir, reason=self.name)
+        for c in list(owner.hand):
+            yield from _give(game, owner.seat, heir, c.id, self.name)
+
+
 class Captivate(_Conversion):
     """You may use any Diamond ♦ card (hand or equipment) as an Indulgence."""
 
@@ -929,23 +984,30 @@ AURA_MAX = 4
 
 
 class AuraFarmer(Skill):
-    """Locked. When your turn ends, if you didn't use any card this turn, gain 1 Aura token
-    (at most 4)."""
+    """Locked. When your turn ends, if you didn't use or play a Strike this turn, gain 1 Aura
+    token; if you didn't use any card at all, gain 2 instead (at most 4 in all)."""
 
     name = "aura_farmer"
     locked = True
     events = (Event.TURN_END,)
 
+    @staticmethod
+    def _earned(owner) -> int:
+        if not owner.turn_usage.get("_cards_used"):
+            return 2
+        return 0 if owner.turn_usage.get("_strikes") else 1
+
     def can_trigger(self, game, owner, event, p):
-        return p is owner and not owner.turn_usage.get("_cards_used") and owner.tokens.get("aura", 0) < AURA_MAX
+        return p is owner and self._earned(owner) > 0 and owner.tokens.get("aura", 0) < AURA_MAX
 
     def on_trigger(self, game, owner, event, p) -> Gen:
-        game.set_token(owner.seat, "aura", owner.tokens.get("aura", 0) + 1)
+        game.set_token(owner.seat, "aura", min(AURA_MAX, owner.tokens.get("aura", 0) + self._earned(owner)))
         yield from ()
 
 
 class DoNothingWin(ActiveSkill):
-    """In your play phase, any number of times: spend 1 Aura token to draw 3 cards."""
+    """In your play phase, any number of times: spend 1 Aura token to look at the top 2 cards
+    of the deck. Take 1 of them into your hand and discard the other."""
 
     name = "do_nothing_win"
     harmful = False
@@ -956,7 +1018,18 @@ class DoNothingWin(ActiveSkill):
 
     def activate(self, game, owner, cards, targets) -> Gen:
         game.set_token(owner.seat, "aura", owner.tokens.get("aura", 0) - 1)
-        yield from game.draw(owner.seat, 3, reason=self.name)
+        ids = game._take_from_pile(2)
+        game.held.update(ids)  # (a draw set off by taking one must not take the other)
+        cid = yield from game.ask(
+            ChooseCardRequest(seat=owner.seat, reason=self.name, options=list(ids),
+                              shown=[game.cards[i].to_dict() for i in ids])
+        )
+        game._log("draw", seat=owner.seat, count=1, reason=self.name,
+                  private=([owner.seat], {"cards": [game.cards[cid].to_dict()]}))
+        yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
+        rest = [i for i in ids if i != cid and game.location[i][0] == Zone.DRAW_PILE]
+        if rest:
+            yield from game.discard(owner.seat, rest, reason=self.name)
 
 
 class WhatsUpBeijing(ActiveSkill, Skill):
@@ -1060,13 +1133,14 @@ class Tax(NightRaid):
     name = "tax"
 
 
-TARIFFED = ("strike", "dodge", "nullify")
+TARIFFED = ("strike", "dodge")
 
 
 class Tariffs(ActiveSkill):
     """In your play phase: discard a Heart card to put a Tariff on another player who has none.
-    The next time they play a Strike, a Dodge or a Nullify in response to a card, they must
-    play 2 of them instead of 1, or the response fails; the Tariff then goes."""
+    The next time they need a Strike or a Dodge in response to a card, they must play 2 of them
+    instead of 1, or the response fails; if they could have played one, the Tariff then goes,
+    whether they play or not. A Nullify they play works as usual, and also ends the Tariff."""
 
     name = "tariffs"
     per_turn = None
@@ -1087,10 +1161,12 @@ class Tariffs(ActiveSkill):
 
 
 class TariffMarker(Skill):
-    """Tariff: the next time you play a Strike, a Dodge or a Nullify in response to a card, you
-    must play 2 of them instead of 1, or the response fails."""
+    """Tariff: the next time you need a Strike or a Dodge in response to a card, you must play
+    2 of them instead of 1, or the response fails; if you could have played one, the Tariff then
+    goes, whether you play or not. A Nullify you play works as usual, and also ends the Tariff."""
 
     name = "tariff"
+    events = (Event.CARD_RESPONDED,)
 
     def copies_needed(self, game, owner, card_name):
         return 2 if owner.tokens.get("tariff") and card_name in TARIFFED else 1
@@ -1098,6 +1174,14 @@ class TariffMarker(Skill):
     def copies_paid(self, game, owner, card_name):
         if card_name in TARIFFED:
             game.set_token(owner.seat, "tariff", 0)
+
+    def can_trigger(self, game, owner, event, data):  # a Nullify spends the Tariff (one is enough)
+        seat, card = data
+        return seat == owner.seat and card.name == "nullify" and bool(owner.tokens.get("tariff"))
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        game.set_token(owner.seat, "tariff", 0)
+        yield from ()
 
 class DodgedABullet(Skill):
     """Lord, limited. When you are dying and nobody saves you, you may go back to 1 HP and draw
@@ -1667,6 +1751,7 @@ HEROES: list[Hero] = [
     Hero("chairman", "The Chairman", RED, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
     Hero("marks", "Marks", RED, 3, "male", (Communism(), Sharing()), custom=True),
     Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
+    Hero("kim", "Kim", RED, 4, "male", (NuclearThreat(), HereditaryRule()), custom=True),
     # (Blue)
     Hero("donald", "Donald", BLUE, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
     Hero("diddy", "Diddy", BLUE, 4, "male", (BabyOil(),), custom=True),
@@ -1680,7 +1765,7 @@ HEROES: list[Hero] = [
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
 MODERN = (  # by faction: Red, Blue, Purple
-    "chairman", "marks", "mr_liang",
+    "chairman", "marks", "mr_liang", "kim",
     "donald", "diddy", "yilong_ma", "jensen_huang",
     "sam_altman", "dario", "jeffery",
 )

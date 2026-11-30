@@ -719,14 +719,16 @@ class Game:
                 yield Beat()
         for seat in self.seats_from(self.current):
             p = self.players[seat]
-            if not p.alive:
+            # (the one exception for the dead: their own skills that go off as they die)
+            last_words = event == Event.DEATH and data[0] == seat
+            if not p.alive and not last_words:
                 continue
             for skill in self.skills_of(p):
                 if not isinstance(skill, Skill) or event not in skill.events:
                     continue
                 if skill.awakening and p.marks.get(skill.name):
                     continue
-                if not p.alive or not skill.can_trigger(self, p, event, data):
+                if (not p.alive and not last_words) or not skill.can_trigger(self, p, event, data):
                     continue
                 if skill.awakening or skill.locked:
                     self._log("skill", seat=seat, skill=skill.name)
@@ -879,8 +881,8 @@ class Game:
         p = self.players[seat]
         if not p.alive:
             return None
-        # When you're dying, a Wine saves you just like a Peach.
-        fits = {card_name, "wine"} if card_name == "peach" and reason == "save" and about == seat else {card_name}
+        # Saving someone who is dying (yourself or anyone else), a Wine works just like a Peach.
+        fits = {card_name, "wine"} if card_name == "peach" and reason == "save" else {card_name}
         options = [c.id for c in p.hand if c.name in fits]
         convs = self.response_conversions(p, card_name)
         if not options and not convs and (card_name, reason) not in UNDER_ATTACK:
@@ -929,16 +931,27 @@ class Game:
         need = max((s.copies_needed(self, p, card_name) for s in self.skills_of(p)), default=1)
         if need <= 1:
             return (yield from self._respond_once(seat, card_name, reason, about, context, use))
+        # (if they could have answered with one, the extra cost has done its job by now, paid or not)
+        could = self._could_respond(p, card_name, reason, about, use)
         card = None
         for got in range(need):
             ctx = {**(context or {}), "need": need, "got": got, "copies": True}
             card = yield from self._respond_once(seat, card_name, reason, about, ctx, use)
-            if card is None:
-                return None
-            if got == 0:
+            if got == 0 and (card is not None or could):
                 for s in self.skills_of(p):
                     s.copies_paid(self, p, card_name)
+            if card is None:
+                return None
         return card
+
+    def _could_respond(self, p: Player, card_name: str, reason: str, about: int | None, use: CardUse | None) -> bool:
+        """Has `p` anything that could answer with one `card_name` (a card, a conversion, gear)?"""
+        if any(c.name == card_name for c in p.hand) or self.response_conversions(p, card_name):
+            return True
+        if any(card_name in eq.assists and (eq.slot != EquipSlot.ARMOR or self.armor_active(p.seat, use))
+               for _, eq in self.equip_defs(p)):
+            return True
+        return any(card_name in s.assists for s in self.skills_of(p))
 
     def _respond_once(
         self,

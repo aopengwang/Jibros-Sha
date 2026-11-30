@@ -23,34 +23,46 @@ def active(g, seat):
 # ================================================================= The Chairman
 
 
-def test_aura_farmer_gains_an_aura_token_per_turn_without_using_a_card_up_to_four():
+def test_aura_farmer_gains_two_for_a_turn_without_cards_one_without_a_strike_up_to_four():
     g = heroes("chairman", None, None, None)
-    for n in (1, 2, 3, 4, 4):
+    for n in (2, 4, 4):  # no card at all: 2 a turn, at most 4
         drive(g.take_turn(0), pass_all)
         assert g.players[0].tokens.get("aura") == n
     assert view_for(g, 2)["players"][0]["tokens"] == {"aura": 4}  # everyone sees the tokens
     farmed = [e for e in g.log if e["type"] == "skill" and e["skill"] == "aura_farmer"]
-    assert len(farmed) == 4  # (logged each time it fires: the client shows its aura)
+    assert len(farmed) == 2  # (logged each time it fires: the client shows its aura; not when full)
 
+    # a Strike used: nothing
     g = heroes("chairman", None, None, None)
     (s,) = give(g, 0, "strike")
     drive(g.take_turn(0), script(Play(s, (1,))))
     assert "aura" not in g.players[0].tokens
 
-    # any card used counts, not just a Strike (here a piece of equipment)
+    # a card used, but no Strike (here a piece of equipment): 1
     g = heroes("chairman", None, None, None)
     (h,) = give(g, 0, "plus_horse")
     drive(g.take_turn(0), script(Play(h, ())))
-    assert "aura" not in g.players[0].tokens
+    assert g.players[0].tokens.get("aura") == 1
+    drive(g.take_turn(0), script(Play(give(g, 0, "minus_horse")[0], ())))
+    assert g.players[0].tokens.get("aura") == 2
 
 
-def test_do_nothing_win_spends_an_aura_token_to_draw_three():
+def test_do_nothing_win_spends_an_aura_token_to_keep_one_of_the_top_two():
     g = heroes("chairman", None, None, None)
     assert "do_nothing_win" not in active(g, 0)  # no tokens yet
     g.players[0].tokens["aura"] = 1
-    top = [stack_top(g, lambda c, n=n: c.name == n) for n in ("peach", "strike", "dodge")]
-    drive(g.phase_play(g.players[0]), script(Play(skill="do_nothing_win")))
-    assert set(hand_ids(g, 0)) == set(top)  # the top 3 cards, all kept
+    a = stack_top(g, lambda c: c.name == "peach")
+    b = stack_top(g, lambda c: c.name == "strike")  # b is now on top
+    asked = []
+
+    def pick(req):
+        asked.append(req)
+        return a
+
+    drive(g.phase_play(g.players[0]), script(Play(skill="do_nothing_win"), choose_card=pick))
+    (req,) = asked
+    assert req.options == [b, a] and [c["id"] for c in req.shown] == [b, a]
+    assert hand_ids(g, 0) == [a] and g.cards[b] in g.discard_pile
     assert "aura" not in g.players[0].tokens and "do_nothing_win" not in active(g, 0)
     assert_cards_conserved(g)
 
@@ -229,15 +241,33 @@ def test_tariff_stays_until_they_actually_respond():
     assert g.players[1].hp == 3 and g.players[1].tokens == {"tariff": 1}
 
 
-def test_tariff_doubles_nullify_and_strikes_in_a_duel():
+def test_tariff_goes_once_it_has_bitten_even_if_they_decline():
+    g = heroes("donald", None, None, None)
+    _tariff(g, 1)
+    (d,) = give(g, 1, "dodge")  # one Dodge: not enough, so they take the hit instead
+    drive(g.use_card(0, give(g, 0, "strike")[0], [1]), script(respond=None))
+    assert g.players[1].hp == 3 and hand_ids(g, 1) == [d] and g.players[1].tokens == {}
+
+
+def test_a_tariffed_nullify_works_as_usual_and_ends_the_tariff():
     g = heroes("donald", None, None, None)
     _tariff(g, 1)
     (nul,) = give(g, 1, "nullify")
-    victim = equip(g, 2, "crossbow")
-    (dis,) = give(g, 0, "dismantle")
-    drive(g.use_card(0, dis, [2]), script(respond=lambda r: nul if nul in r.options else None, choose_card=victim))
-    assert g.cards[victim] in g.discard_pile  # one Nullify wasn't enough
+    give(g, 1, "strike")
+    (duel,) = give(g, 0, "duel")
+    asked = []
+
+    def respond(r):
+        asked.append(r.card_name)
+        return nul if nul in r.options else None
+
+    drive(g.use_card(0, duel, [1]), script(respond=respond))
+    assert asked == ["nullify"]  # one Nullify cancels the Duel: no Strikes asked for
+    assert g.players[0].hp == g.players[0].max_hp and g.players[1].hp == g.players[1].max_hp
     assert g.cards[nul] in g.discard_pile and g.players[1].tokens == {}
+
+
+def test_tariff_doubles_strikes_in_a_duel():
     g = heroes("donald", None, None, None)
     _tariff(g, 1)
     give(g, 1, "strike", "strike")
@@ -278,6 +308,86 @@ def test_a_new_hero_starts_with_its_usual_portrait():
     assert view_for(g, 0)["players"][0]["portrait"] == "dodged_a_bullet"
     g.assign_hero(0, "chairman")  # (e.g. the test room switching heroes)
     assert view_for(g, 0)["players"][0]["portrait"] is None
+
+
+# ================================================================= Kim
+
+
+def _nuke(g, kim_suit, their_suit, judged_suit, again=False):
+    """Kim (seat 0) threatens seat 1; the judgment card is rigged to `judged_suit`."""
+    stack_top(g, lambda c: c.suit == judged_suit)
+    asked = []
+
+    def name(req):
+        asked.append(req)
+        return str(kim_suit if req.seat == 0 else their_suit)
+
+    plays = [Play(skill="nuclear_threat", targets=(1,))]
+    drive(g.phase_play(g.players[0]), script(*plays, choose_option=name))
+    return asked
+
+
+def test_nuclear_threat_hits_whoever_guessed_wrong_when_the_other_guessed_right():
+    g = heroes("kim", None, None, None)
+    hp0, hp1 = g.players[0].hp, g.players[1].hp
+    asked = _nuke(g, Suit.SPADE, Suit.HEART, Suit.SPADE)
+    # both asked at once, each about the other, out of the four suits
+    assert sorted((r.seat, r.about) for r in asked) == [(0, 1), (1, 0)]
+    assert all(r.choices == ["spade", "heart", "club", "diamond"] for r in asked)
+    assert g.players[1].hp == hp1 - 3 and g.players[0].hp == hp0
+    dmg = next(e for e in g.log if e["type"] == "damage")
+    assert dmg["source"] == 0 and dmg["target"] == 1 and dmg["amount"] == 3
+    assert [e["suit"] for e in g.log if e["type"] == "named_suit"] == ["spade", "heart"]
+    assert "nuclear_threat" not in active(g, 0)  # once per turn after a hit
+
+    g = heroes("kim", None, None, None)
+    hp0 = g.players[0].hp
+    _nuke(g, Suit.SPADE, Suit.HEART, Suit.HEART)  # they guessed it, Kim didn't: Kim is hit
+    dmg = next(e for e in g.log if e["type"] == "damage")
+    assert dmg["source"] == 1 and dmg["target"] == 0 and g.players[0].hp == hp0 - 3
+    assert_cards_conserved(g)
+
+
+@pytest.mark.parametrize("kim, them, judged", [
+    (Suit.SPADE, Suit.SPADE, Suit.SPADE),  # both right
+    (Suit.SPADE, Suit.HEART, Suit.CLUB),  # both wrong
+])
+def test_nuclear_threat_stand_off_does_nothing_and_can_be_used_again(kim, them, judged):
+    g = heroes("kim", None, None, None)
+    hp = [p.hp for p in g.players]
+    _nuke(g, kim, them, judged)
+    assert [p.hp for p in g.players] == hp and not [e for e in g.log if e["type"] == "damage"]
+    assert "nuclear_threat" in active(g, 0)  # nothing happened: again
+
+
+def test_hereditary_rule_hands_all_of_kims_cards_to_an_heir_as_he_dies():
+    g = heroes(None, None, "kim", None, None, roles=FIVE)  # Kim is a rebel (another is left)
+    hand = give(g, 2, "strike", "dodge")
+    horse = equip(g, 2, "plus_horse")
+    offered = []
+
+    def heir(req):
+        offered.append(req)
+        return 4
+
+    drive(g.die(2, None), script(choose_player=heir))
+    (req,) = offered
+    assert req.reason == "hereditary_rule" and req.optional and 2 not in req.options
+    assert set(hand_ids(g, 4)) == {*hand, horse}  # the equipment comes too, into the hand
+    assert not g.players[2].hand and not g.players[2].equips
+    assert any(e["type"] == "skill" and e["skill"] == "hereditary_rule" for e in g.log)
+    assert_cards_conserved(g)
+
+
+def test_hereditary_rule_is_optional():
+    g = heroes(None, None, "kim", None, None, roles=FIVE)
+    hand = give(g, 2, "strike")
+    drive(g.die(2, None), script(choose_player=None))
+    assert g.cards[hand[0]] in g.discard_pile  # declined: discarded as usual
+    g = heroes(None, None, "kim", None, None, roles=FIVE)  # no cards: not asked
+    asked = []
+    drive(g.die(2, None), script(choose_player=lambda r: asked.append(r)))
+    assert asked == []
 
 
 # ================================================================= Diddy
@@ -624,7 +734,7 @@ def test_fake_death_skips_only_the_play_phase_and_judges_damage():
 def test_custom_heroes_belong_to_our_own_factions():
     by_id = {h.id: str(h.kingdom) for h in HEROES}
     assert {h: by_id[h] for h in MODERN} == {
-        "chairman": "red", "marks": "red", "mr_liang": "red",
+        "chairman": "red", "marks": "red", "mr_liang": "red", "kim": "red",
         "donald": "blue", "diddy": "blue", "yilong_ma": "blue", "jensen_huang": "blue",
         "dario": "purple", "sam_altman": "purple", "jeffery": "purple",
     }
@@ -635,7 +745,7 @@ def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
     assert [names[h] for h in MODERN] == [
-        "主席", "马克思", "梁武锋", "川建国", "滴滴", "马一龙", "黄仁勋", "奥特曼", "达里奥", "杰弗里",
+        "主席", "马克思", "梁武锋", "金三胖", "川建国", "滴滴", "马一龙", "黄仁勋", "奥特曼", "达里奥", "杰弗里",
     ]
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]
@@ -647,7 +757,7 @@ def test_modern_heroes_have_names_in_both_languages():
     assert en["skills"]["aura_farmer"]["title"] == "Aura Farmer" and en["skills"]["do_nothing_win"]["title"] == "Do Nothing, Win"
     assert zh["skills"]["aura_farmer"]["title"] == "刷气场" and zh["skills"]["do_nothing_win"]["title"] == "躺赢"
     assert "气场" in zh["skills"]["do_nothing_win"]["text"] and "Aura" in en["skills"]["do_nothing_win"]["text"]
-    assert "draw 3" in en["skills"]["do_nothing_win"]["text"] and "摸三张牌" in zh["skills"]["do_nothing_win"]["text"]
+    assert "top 2 cards" in en["skills"]["do_nothing_win"]["text"] and "牌堆顶的两张牌" in zh["skills"]["do_nothing_win"]["text"]
 
 
 def test_test_room_sets_aura_tokens():

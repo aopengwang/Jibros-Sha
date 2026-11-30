@@ -114,7 +114,7 @@ export function actionTitle(r: GameRequest, name: NameFn, you: number): string {
       );
     case "choose_option":
       return (
-        tMaybe(`option.${r.reason}`) ??
+        tMaybe(`option.${r.reason}`, { name: name(r.about) }) ??
         (r.about != null
           ? t("act.chooseOptionFrom", { reason: reasonTitle(r.reason), name: name(r.about) })
           : t("act.chooseOption", { reason: reasonTitle(r.reason) }))

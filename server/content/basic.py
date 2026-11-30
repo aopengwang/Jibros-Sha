@@ -78,8 +78,8 @@ class Peach(CardDef):
 
 
 class Wine(CardDef):
-    """Once per turn: your next Strike this turn deals +1 damage. When you are dying, you may
-    play it to recover 1 HP."""
+    """Once per turn: your next Strike this turn deals +1 damage. When anyone (you too) is
+    dying, you may play it like a Peach to have them recover 1 HP."""
 
     name = "wine"
     type = CardType.BASIC

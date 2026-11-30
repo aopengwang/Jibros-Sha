@@ -413,50 +413,29 @@ export function playStreak(level: number, delay = 0.26): void {
   if (w.__sgsSounds.length > 100) w.__sgsSounds.shift();
 }
 
-/** Silence between one card sound ending and the next starting, so each is heard apart. */
-export const CARD_SILENCE = 0.07;
-/** The built-in card sound's length (its noise burst and thud). */
-const BUILTIN_CARD_LENGTH = 0.15;
+/** Seconds between two card flicks in a row: each card that moves flicks as it leaves, and
+ *  the cards leave this far apart (Effects' card flights use the same step), so the flicks
+ *  are heard one by one and never trail behind the cards. */
+export const CARD_STEP = 0.16;
 
-/** When the next card sound may start (AudioContext time): card sounds queue up, across
- *  batches too, so two moves in quick succession never blur into one. */
-let cardFree = 0;
-
-/** A card sound's start, given the earliest it could start and when the queue frees up;
- *  and when the queue frees up after it. (Pure, for unit tests.) */
-export function cardSlot(earliest: number, free: number, length: number): [start: number, free: number] {
-  const start = Math.max(earliest, free);
-  return [start, start + length + CARD_SILENCE];
-}
-
-/** One card sound, queued after any still to play. */
-function playCard(): void {
-  if (prefs.muted || prefs.volume === 0) return;
-  const c = audio();
-  if (!c || c.state !== "running") return;
-  const url = sfxKnown?.card;
-  const length = url ? (sfxAudible.get(url)?.length ?? 0.2) : BUILTIN_CARD_LENGTH;
-  const now = c.currentTime + 0.01;
-  const [start, free] = cardSlot(now, cardFree, length);
-  cardFree = free;
-  play("card", start - now);
-}
-
-/** Play a batch (several log entries at once). Every "card" plays, one after another, so
- *  the number of cards moved can be heard; any other sound plays once, staggered. */
+/** Play a batch (several log entries at once). Every "card" plays, CARD_STEP apart, so the
+ *  number of cards moved can be heard; any other sound plays once, staggered. */
 export function playAll(names: SoundName[]): void {
-  playSchedule(names).forEach(([n, at]) => (n === "card" ? playCard() : play(n, at)));
+  playSchedule(names).forEach(([n, at]) => play(n, at));
 }
 
-/** The sounds of a batch to play and their stagger in seconds (exported for unit tests):
- *  every card sound (spaced by the card queue), and each other sound once. */
+/** The sounds of a batch and when each starts, in seconds from now (exported for unit
+ *  tests): every card flick, CARD_STEP apart; each other sound once. */
 export function playSchedule(names: SoundName[]): [SoundName, number][] {
   const out: [SoundName, number][] = [];
   const seen = new Set<SoundName>();
   let other = 0;
+  let card = 0;
   for (const n of names) {
-    if (n === "card") out.push([n, 0]);
-    else if (!seen.has(n)) {
+    if (n === "card") {
+      out.push([n, card]);
+      card += CARD_STEP;
+    } else if (!seen.has(n)) {
       seen.add(n);
       out.push([n, other]);
       other += 0.07;
