@@ -53,21 +53,37 @@ export function Beads({
 // ---------------------------------------------------------------- role seals
 
 const ROLE_ZH: Record<string, string> = { lord: "主", loyalist: "忠", rebel: "反", spy: "内" };
+/** English role initials, for the seal on a hero card (Lord, loyal Minister, Rebel, Spy). */
+const ROLE_EN_ABBR: Record<string, string> = { lord: "L", loyalist: "M", rebel: "R", spy: "S" };
 
-/** Role seal: a square seal character in Chinese, a seal-styled word in English. */
-export function RoleSeal({ role, size = "md", onDark }: { role: string | null; size?: "md" | "lg"; onDark?: boolean }) {
+/**
+ * Role seal: a square seal character in Chinese, a seal-styled word in English; `abbr`
+ * (on hero cards) shows just the English initial. The full name is always on hover.
+ */
+export function RoleSeal({
+  role,
+  size = "md",
+  onDark,
+  abbr,
+}: {
+  role: string | null;
+  size?: "md" | "lg";
+  onDark?: boolean;
+  abbr?: boolean;
+}) {
   const zh = getLang() === "zh";
   const name = role ? roleName(role) : t("seat.hiddenRole");
+  const initial = !zh && abbr && role ? ROLE_EN_ABBR[role] : undefined;
   const cls = [
     s.seal,
-    zh ? s.sealZh : s.sealEn,
+    initial ? s.sealInitial : zh ? s.sealZh : s.sealEn, // (an initial: a square seal, like a character)
     size === "lg" ? s.sealLg : "",
     role ? s[role] ?? "" : s.hidden,
     onDark ? s.onDark : "",
     "role",
     role ? `role-${role}` : "role-hidden",
   ].join(" ");
-  const text = role ? (zh ? ROLE_ZH[role] ?? name : name) : "?";
+  const text = role ? (zh ? ROLE_ZH[role] ?? name : initial ?? name) : "?";
   return (
     <Tip content={<span>{name}</span>}>
       <span className={cls} role="img" aria-label={name} lang={zh ? "zh-CN" : undefined}>

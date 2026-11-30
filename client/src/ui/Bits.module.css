@@ -100,6 +100,13 @@
   text-transform: uppercase;
 }
 
+/* an English role initial on a hero card (L, M, R, S): square, like the Chinese seal */
+.sealInitial {
+  width: 24px;
+  height: 24px;
+  font: 700 15px / 1 var(--ik-font-display);
+}
+
 .sealLg.sealZh {
   width: 44px;
   height: 44px;

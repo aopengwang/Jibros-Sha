@@ -62,20 +62,29 @@
 
 .kingdomDot {
   flex: none;
-  display: grid;
-  place-items: center;
+  position: relative;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid rgba(239, 230, 210, 0.7);
-  box-sizing: border-box;
+  /* (the ring is an inset shadow, not a border, so the character's SVG spans the whole
+     circle and its centre is the circle's centre) */
+  box-shadow: inset 0 0 0 1.5px rgba(239, 230, 210, 0.7), 0 1px 4px rgba(0, 0, 0, 0.45);
   /* the kingdom colour, deepened so the light character reads */
   background: color-mix(in srgb, var(--kingdom) 72%, #140a08);
   color: var(--ik-on-vermilion);
-  font: 700 11px / 1 "Noto Serif SC", var(--ik-font-display);
-  /* (the serif character sits low and right of its box: nudge it to the circle's centre) */
-  padding: 0 1px 2px 0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.kingdomDot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.kingdomDot text {
+  fill: currentColor;
+  font: 700 11px "Noto Serif SC", var(--ik-font-display);
 }
 
 /* ---------------------------------------------------------------- status tag

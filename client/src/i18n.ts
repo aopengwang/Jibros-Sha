@@ -11,7 +11,7 @@ const en = {
   // app / home
   "app.title": "Three Kingdoms Table",
   "app.connecting": "Connecting…",
-  "home.tagline": "A hidden-role card game for 4–8 players. Lord, Loyalists, Rebels and a Spy.",
+  "home.tagline": "A hidden-role card game for 4–8 players. Lord, Loyal Ministers, Rebels and a Spy.",
   "home.name": "Your name",
   "home.namePlaceholder": "e.g. Jason",
   "home.create": "Create a room",
@@ -112,7 +112,7 @@ const en = {
   "seat.used": "used",
   "seat.skills": "Skills",
   "role.lord": "Lord",
-  "role.loyalist": "Loyalist",
+  "role.loyalist": "Loyal Minister",
   "role.rebel": "Rebel",
   "role.spy": "Spy",
   "kingdom.wei": "Wei",

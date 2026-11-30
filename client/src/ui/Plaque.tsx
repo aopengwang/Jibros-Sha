@@ -227,7 +227,13 @@ function Rail({ kingdom, hp, max, dying, large }: { kingdom: string; hp: number;
       {kingdom && (
         <Tip content={<span>{name}</span>}>
           <span className={`${s.kingdomDot} kingdom-dot`} role="img" aria-label={name} lang="zh-CN">
-            {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
+            {/* SVG text centred on the circle's exact middle (em box, both ways), so the
+                character sits dead centre wherever the circle lands on the pixel grid */}
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <text x="10" y="9" textAnchor="middle" dominantBaseline="central">
+                {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
+              </text>
+            </svg>
           </span>
         </Tip>
       )}
@@ -290,7 +296,7 @@ export function HeroFace({
       {kingdom && chip && <span className={s.faction}>{kingdomName(kingdom)}</span>}
       {role !== undefined && (
         <span className={s.role}>
-          <RoleSeal role={role} />
+          <RoleSeal role={role} abbr />
         </span>
       )}
       {judge && <JudgeCards cards={judge} />}
