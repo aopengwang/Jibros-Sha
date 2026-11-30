@@ -5,9 +5,16 @@
  * game; a backlog beyond `max` is skipped rather than replayed long after it happened.
  */
 
+/**
+ * How fast table animations play in games: slow enough for people to follow (every length in
+ * fx/*.ts is at speed 1 and stretches by 1 / this). The server pauses the game for them at
+ * the same speed: TABLE_FX_SPEED in server/net/pacing.py must match.
+ */
+export const TABLE_FX_SPEED = 0.45;
+
 let speed = 1;
 
-/** Effect speed: 1 in games; the animation lab plays them slower. */
+/** Effect speed: TABLE_FX_SPEED in games (main.tsx); the animation lab picks its own. */
 export const fxSpeed = (): number => speed;
 
 export function setFxSpeed(s: number): void {

@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 from bots import SmartBot
 from content.standard import new_game
-from engine import Game, Request
+from engine import Game, Request, Simultaneous
 from engine.view import log_for, view_for
 from net.protocol import request_to_dict
 
@@ -128,9 +128,12 @@ def capture(sc: Scenario, seeds: range = range(600)) -> dict[str, Any]:
         try:
             while True:
                 req = gen.send(reply)
-                if sc.match is not None and sc.match(game, req):
-                    return _fixture(sc, game, req, seed)
-                reply = bots[req.seat](game, req)
+                asked = req.requests if isinstance(req, Simultaneous) else [req]  # (everyone picking a hero at once)
+                for r in asked:
+                    if sc.match is not None and sc.match(game, r):
+                        return _fixture(sc, game, r, seed)
+                answers = {r.seat: bots[r.seat](game, r) for r in asked}
+                reply = answers if isinstance(req, Simultaneous) else answers[req.seat]
         except StopIteration:
             if sc.match is None:
                 return _fixture(sc, game, None, seed)

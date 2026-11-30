@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { launchedAt, revealOf } from "./components/Effects";
+import { launchedAt, launchedHit, revealOf } from "./components/Effects";
 import { _setLangForTests } from "./i18n";
 import type { Card } from "./types";
 
@@ -41,6 +41,23 @@ describe("cards shown to the table", () => {
       { ...strike, seat: 2 }, // 8: someone else's turn
     ];
     expect([1, 4, 6, 8].map((i) => launchedAt(log, i, log[i].seat))).toEqual([false, true, false, false]);
+  });
+
+  it("a launched Strike fires its missile only when it hits", () => {
+    const hit = (source: number, name = "strike", extra = {}) => ({
+      type: "damage", source, target: 2, amount: 1, nature: "normal", hp: 3, card: card(9, "spade", name), ...extra,
+    });
+    const log = [
+      { type: "turn_start", seat: 1 },
+      { type: "token", seat: 1, token: "launch", count: 1, delta: 1 },
+      { type: "use", seat: 1, card: card(9, "spade"), targets: [2] }, // 2: the Strike used...
+      { type: "respond", seat: 2, card: card(4, "heart", "dodge") }, // 3: ...Dodged: nothing fires
+      hit(1), // 4: a launched Strike that hits: the missile
+      hit(1, "duel"), // 5: a Duel's damage: no missile
+      hit(1, "strike", { chained: true }), // 6: chain damage passed on: no missile
+      hit(3), // 7: someone else's Strike
+    ];
+    expect([2, 3, 4, 5, 6, 7].map((i) => launchedHit(log, i))).toEqual([false, false, true, false, false, false]);
   });
 
   it("other entries show nothing", () => {

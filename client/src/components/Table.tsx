@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { heroName, useContent } from "../content";
+import { cardText, heroName, useContent } from "../content";
 import { recentPlays } from "../describe";
-import { memberName, t, tMaybe, useLang } from "../i18n";
+import { joinList, memberName, t, tMaybe, useLang } from "../i18n";
 import { handFan, opponentOrder, sizeTier, tableLayout } from "../layout";
 import { leave, type NetState } from "../net";
 import { EMPTY, cardClickable, clickCard, clickSeat, seatClickable, type Selection } from "../selection";
@@ -261,7 +261,30 @@ export function Table({ net }: { net: NetState }) {
               )}
               {plays.map((p) => (
                 <div key={p.key} className="play-slot" data-play-key={p.key}>
-                  <Card card={p.card} size={tier.playSize} />
+                  {p.from ? (
+                    // Played as another card: the real card(s) underneath, what it became on top, see-through
+                    <div
+                      className="play-converted"
+                      role="img"
+                      aria-label={t("table.playedAs", { card: cardText(p.card), from: joinList(p.from.map(cardText)) })}
+                      style={{ "--spare": p.from.length - 1 } as CSSProperties}
+                    >
+                      {p.from.slice(1, 3).map((c, n) => (
+                        <div key={c.id} className="play-under" style={{ "--n": n + 1 } as CSSProperties} aria-hidden="true">
+                          <Card card={c} size={tier.playSize} tip={false} />
+                        </div>
+                      ))}
+                      <div className="play-real">
+                        <Card card={p.from[0]} size={tier.playSize} />
+                      </div>
+                      <div className="play-as">
+                        {/* hover it for the rules of what it was played as */}
+                        <Card card={p.card} size={tier.playSize} />
+                      </div>
+                    </div>
+                  ) : (
+                    <Card card={p.card} size={tier.playSize} />
+                  )}
                   <span className="play-by">{p.seat != null ? name(p.seat) : ""}</span>
                 </div>
               ))}
@@ -347,7 +370,9 @@ export function Table({ net }: { net: NetState }) {
       </footer>
 
       <Effects log={log} you={view.you} aimFrom={acting.you} aim={sel.targets} playSize={tier.playSize} nameOf={nameOf} hand={view.hand} />
-      {req?.kind === "choose_hero" && <HeroPick req={req} isLordPick={lordSeat === view.you} />}
+      {req?.kind === "choose_hero" && (
+        <HeroPick req={req} isLordPick={lordSeat === view.you} lordHero={lordSeat != null ? view.players[lordSeat]?.hero : null} />
+      )}
       {req?.kind === "arrange" && <Arrange key={request!.id} req={req} />}
       {view.result && hideResultFor !== resultKey && (
         <GameOver view={view} room={room} name={nameOf} onClose={() => setHideResultFor(resultKey)} />

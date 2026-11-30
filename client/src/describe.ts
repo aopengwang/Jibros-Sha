@@ -170,13 +170,25 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
   }
 }
 
+export interface TablePlay {
+  key: number;
+  card: Card;
+  seat: number | null;
+  label: string;
+  /** A card played as another (a skill or gear converting it): the real card(s) spent on it. */
+  from?: Card[];
+}
+
 /** Card faces worth showing on the table: recent uses/responses/judgments, newest last. */
-export function recentPlays(log: LogEntry[], limit = 6): { key: number; card: Card; seat: number | null; label: string }[] {
-  const out: { key: number; card: Card; seat: number | null; label: string }[] = [];
+export function recentPlays(log: LogEntry[], limit = 6): TablePlay[] {
+  const out: TablePlay[] = [];
   for (let i = log.length - 1; i >= 0 && out.length < limit; i--) {
     const e = log[i];
     if (e.type === "turn_start") break;
-    if (e.type === "use" || e.type === "respond") out.push({ key: i, card: e.card, seat: e.seat, label: e.type });
+    if (e.type === "use" || e.type === "respond") {
+      const from = Array.isArray(e.subcards) && e.subcards.length ? (e.subcards as Card[]) : undefined;
+      out.push({ key: i, card: e.card, seat: e.seat, label: e.type, ...(from ? { from } : {}) });
+    }
     else if (e.type === "judge_result") out.push({ key: i, card: e.card, seat: e.seat, label: e.hit ? "hit" : "miss" });
   }
   return out.reverse();

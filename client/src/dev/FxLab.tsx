@@ -1,10 +1,11 @@
-// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, turn). Replays table effects on a real
+// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, emblems, island, fakeDeath, turn). Replays table effects on a real
 // captured table, with the seats and speed you choose, so an animation can be tuned in
 // seconds instead of playing games until the moment comes up. Press P to replay.
 import { useEffect, useRef, useState } from "react";
 import { heroInfo, useContent } from "../content";
 import { Table } from "../components/Table";
 import { setFxSpeed } from "../fx/stage";
+import { EMBLEMS } from "../fx/emblem";
 import { useLang } from "../i18n";
 import type { NetState } from "../net";
 import type { GameView, LogEntry } from "../types";
@@ -132,7 +133,11 @@ const EFFECTS: Record<string, Effect> = {
     steps: ({ killer, victim }, v) => [
       {
         entries: [
-          { type: "use", seat: killer, card: { id: nextCardId++, name: "strike", suit: "diamond", rank: 9, virtual: true }, targets: [victim], via: v.players[killer].skills[0]?.id ?? "warrior_saint" },
+          {
+            type: "use", seat: killer, card: { id: nextCardId++, name: "strike", suit: "diamond", rank: 9, virtual: true }, targets: [victim],
+            via: v.players[killer].skills[0]?.id ?? "warrior_saint",
+            subcards: [{ id: nextCardId++, name: "peach", suit: "diamond", rank: 9 }], // (the real card spent on it)
+          },
           { type: "respond", seat: victim, card: { id: nextCardId++, name: "dodge", suit: "heart", rank: 4 }, via: "eight_trigrams" },
           { type: "skill", seat: victim, skill: v.players[victim].skills[0]?.id ?? "dashing" },
         ],
@@ -225,16 +230,17 @@ const EFFECTS: Record<string, Effect> = {
     ],
   },
   missile: {
-    label: "Launched (SpaceX): a Strike fires a missile",
+    label: "Launched (SpaceX): a Strike that hits fires a missile",
     uses: ["killer", "victim"],
     steps: ({ killer, victim }, v) => {
-      const hp = Math.max(1, v.players[victim].hp - 2);
+      const hp = Math.max(1, v.players[victim].hp - 1);
+      const strike = use(killer, "strike", [victim]);
       return [
         {
           entries: [
             { type: "token", seat: killer, token: "launch", count: 1, delta: 1 },
-            use(killer, "strike", [victim]),
-            { ...damage(killer, victim, hp), amount: 2 },
+            strike,
+            { ...damage(killer, victim, hp), card: strike.card }, // (it hit: only hits fire)
           ],
           view: (w) => ({
             ...setHp([victim], hp)(w),
@@ -312,6 +318,45 @@ const EFFECTS: Record<string, Effect> = {
         view: (v) => ({
           ...v,
           players: v.players.map((p) => (p.seat === victim ? { ...p, tokens: { ...p.tokens, tariff: 1 } } : p)),
+        }),
+      },
+    ],
+  },
+  emblems: {
+    label: "New heroes' skill emblems, one after another",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) =>
+      Object.keys(EMBLEMS).map((skill) => ({
+        entries: [{ type: "skill", seat: killer, skill, targets: [victim] }],
+        after: 1500,
+      })),
+  },
+  island: {
+    label: "Jeffery's The Island: the guest stays away (an island under their card)",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [
+      { entries: [{ type: "skill", seat: killer, skill: "the_island", targets: [victim] }], after: 1400 },
+      {
+        entries: [{ type: "token", seat: victim, token: "island_away", count: 1, delta: 1 }],
+        view: (v) => ({
+          ...v,
+          players: v.players.map((p) => (p.seat === victim ? { ...p, tokens: { ...p.tokens, island_away: 1 } } : p)),
+        }),
+      },
+    ],
+  },
+  fakeDeath: {
+    label: "Jeffery's Fake Death: a tombstone, then a ghostly card",
+    uses: ["victim"],
+    steps: ({ victim }) => [
+      {
+        entries: [
+          { type: "skill", seat: victim, skill: "fake_death" },
+          { type: "token", seat: victim, token: "playing_dead", count: 1, delta: 1 },
+        ],
+        view: (v) => ({
+          ...v,
+          players: v.players.map((p) => (p.seat === victim ? { ...p, tokens: { ...p.tokens, playing_dead: 1 } } : p)),
         }),
       },
     ],

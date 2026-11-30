@@ -11,7 +11,7 @@ from net.app import create_app
 from net.protocol import ProtocolError, parse_answer, request_to_dict
 from net.room import RoomError, RoomManager, Settings
 
-FAST = dict(bot_delay=0.0, play_timeout=5, response_timeout=5, hero_timeout=5)
+FAST = dict(bot_delay=0.0, play_timeout=5, response_timeout=5, hero_timeout=5, anim_pause=0.0)
 
 
 def json_default(r: dict):
@@ -90,6 +90,50 @@ async def room_with(n_humans, n_bots, **settings):
 
 def run(coro):
     return asyncio.run(asyncio.wait_for(coro, timeout=60))
+
+
+def test_everyone_but_the_lord_picks_a_hero_at_the_same_time():
+    async def main():
+        room, humans = await room_with(4, 0)
+        clients = [await FakeClient(room, m, auto=False).connect() for m in humans]
+        await room.start(seed=5)
+        game = room.game
+        lord = game.lord_seat
+
+        async def wait_for(pred):
+            for _ in range(300):
+                if pred():
+                    return
+                await asyncio.sleep(0.01)
+            raise AssertionError("timed out")
+
+        # The Lord alone is asked first.
+        await wait_for(lambda: room.pending is not None)
+        assert [p.seat for p in room.pendings.values()] == [lord]
+        p = room.pending
+        await room.handle(humans[lord], clients[lord].conn, {"type": "answer", "id": p.id, "answer": p.req.options[0]})
+        # Then all three others hold a hero request at once, before anyone answers...
+        await wait_for(lambda: len(room.pendings) == 3)
+        asked = {p.seat: p for p in room.pendings.values()}
+        assert sorted(asked) == sorted(s for s in range(4) if s != lord)
+        # ...and they already know the Lord's hero
+        for s in asked:
+            assert clients[s].of("state")[-1]["view"]["players"][lord]["hero"] == game.players[lord].hero
+        offered = [h for p in asked.values() for h in p.req.options]
+        assert len(offered) == len(set(offered)) == 9
+        # an invalid pick is re-asked of that player alone; the others are unaffected
+        s0, *others = sorted(asked)
+        await room.handle(humans[s0], clients[s0].conn, {"type": "answer", "id": asked[s0].id, "answer": "nobody"})
+        await wait_for(lambda: any(p.seat == s0 and p.id != asked[s0].id for p in room.pendings.values()))
+        assert len(room.pendings) == 3
+        for s in sorted(asked):
+            p = next(q for q in room.pendings.values() if q.seat == s)
+            await room.handle(humans[s], clients[s].conn, {"type": "answer", "id": p.id, "answer": p.req.options[-1]})
+        await wait_for(lambda: all(pl.hero for pl in game.players) and any(e["type"] == "heroes_revealed" for e in game.log))
+        assert {game.players[s].hero for s in asked} == {asked[s].req.options[-1] for s in asked}
+        await room.close()
+
+    run(main())
 
 
 # ---------------------------------------------------------------- protocol

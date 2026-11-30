@@ -23,10 +23,11 @@ from typing import Any, Protocol
 from bots import BOT_LEVELS, make_bot
 from content.heroes import HERO_MAP
 from content.standard import new_game
-from engine import REFRESH, ROLE_TABLE, Game, PlayRequest, Request, Role
+from engine import REFRESH, ROLE_TABLE, Game, PlayRequest, Request, Role, Simultaneous
 from engine import sandbox
 from engine.view import log_for, view_for
 
+from .pacing import pause_for
 from .protocol import ProtocolError, parse_answer, request_to_dict
 
 MIN_PLAYERS, MAX_PLAYERS = 4, 8
@@ -53,6 +54,9 @@ class Settings:
     response_timeout: float = 20.0  # dodge / peach / nullify / confirm...
     hero_timeout: float = 60.0
     bot_delay: float = 0.6  # pause before bot answers so humans can follow along
+    # Pause the game while the table plays its big animations (pacing.py); 0 turns it off
+    # (tests), 1 waits as long as they take.
+    anim_pause: float = 1.0
     room_ttl: float = 3 * 3600  # idle rooms with nobody connected are removed after this
     # (the first four are each new room's starting options; the host can change them)
 
@@ -186,12 +190,18 @@ class Room:
         self.status = "lobby"  # lobby | playing | finished
         self.game: Game | None = None
         self.task: asyncio.Task | None = None
-        self.pending: Pending | None = None
+        # Requests waiting for an answer, by id: usually one, several when players choose at
+        # the same time (everyone but the Lord picking a hero).
+        self.pendings: dict[int, Pending] = {}
         self.bots: list[Any] = []  # one bot per seat: plays bot seats and covers AFK humans
         self._req_seq = 0
-        self._last_req: Request | None = None
-        self._last_deadline = 0.0
+        self._deadlines: dict[int, float] = {}  # id(request) -> deadline (kept when it's re-asked)
         self.last_activity = time.monotonic()
+
+    @property
+    def pending(self) -> Pending | None:
+        """The newest request waiting for an answer (several may be: see pendings)."""
+        return self.pendings[max(self.pendings)] if self.pendings else None
 
     # ------------------------------------------------------------ membership
 
@@ -346,18 +356,18 @@ class Room:
         await conn.send({"type": "chat_history", "messages": self.chat})
         if self.game is not None:
             await self._push(m, conn)
-            p = self.pending
-            if p is not None and p.answerer(self) is m:
-                await self._send_request(conn, p)
+            for p in list(self.pendings.values()):
+                if p.answerer(self) is m:
+                    await self._send_request(conn, p)
         return conn
 
     async def disconnect(self, m: Member, conn: Conn) -> None:
         conn.alive = False
         m.conns.discard(conn)
         self.last_activity = time.monotonic()
-        p = self.pending
-        if p is not None and p.answerer(self) is m and not m.connected and not p.future.done():
-            p.future.set_result(_BOT)  # AFK: a bot answers for them
+        for p in list(self.pendings.values()):
+            if p.answerer(self) is m and not m.connected and not p.future.done():
+                p.future.set_result(_BOT)  # AFK: a bot answers for them
         await self.broadcast_room()
 
     async def broadcast_room(self) -> None:
@@ -442,8 +452,8 @@ class Room:
             raise RoomError(error)
 
     async def _on_answer(self, m: Member, conn: Conn, msg: dict[str, Any]) -> None:
-        p = self.pending
-        if p is None or msg.get("id") != p.id or p.answerer(self) is not m:
+        p = self.pendings.get(msg.get("id")) if isinstance(msg.get("id"), int) else None
+        if p is None or p.answerer(self) is not m:
             await conn.send({"type": "error", "message": "that request is no longer active"})
             return
         try:
@@ -468,9 +478,9 @@ class Room:
             self._need(isinstance(on, bool), "on must be true or false")
             self._need(not m.is_bot, "only a player can control the bots")
             self.controller = m if on else (None if self.controller is m else self.controller)
-            p = self.pending
-            if p is not None and not p.future.done() and self.members[p.seat].is_bot and p.by is not self.controller:
-                p.future.set_result(_BOT)  # the bot's current question goes to its new answerer
+            for p in list(self.pendings.values()):
+                if not p.future.done() and self.members[p.seat].is_bot and p.by is not self.controller:
+                    p.future.set_result(_BOT)  # the bot's current question goes to its new answerer
             await self.broadcast_room()
             return
         game = self.game
@@ -480,10 +490,10 @@ class Room:
             sandbox.apply(game, msg)
         except ValueError as e:
             raise RoomError(str(e)) from None
-        p = self.pending
-        if p is not None and isinstance(p.req, PlayRequest) and not p.future.done():
+        plays = [p for p in self.pendings.values() if isinstance(p.req, PlayRequest) and not p.future.done()]
+        for p in plays:
             p.future.set_result(REFRESH)  # their options changed: ask again (pushes the new state)
-        else:
+        if not plays:
             await self.push_all(waiting=self._waiting)
 
     # ------------------------------------------------------------ game
@@ -527,23 +537,47 @@ class Room:
         assert game is not None
         gen = game.run()
         reply: Any = None
+        last: Request | None = None
+        paced = 0  # log entries the table has had time to animate
         try:
             while True:
                 try:
                     req = gen.send(reply)
                 except StopIteration:
                     break
+                if req is not last:  # a new question (not the same one re-asked): fresh deadlines
+                    last = req
+                    self._deadlines = {}
                 self._waiting = req
                 await self.push_all(waiting=req)
+                # Let the table play what just happened before anyone is asked for more.
+                pause = pause_for(game.log[paced:], self.settings.anim_pause)
+                paced = len(game.log)
+                if pause > 0:
+                    await asyncio.sleep(pause)
                 reply = await self._answer(req)
         finally:
-            self.pending = None
+            self.pendings = {}
             self._waiting = None
             self.status = "finished"
             await self.push_all()
             await self.broadcast_room()
 
     async def _answer(self, req: Request) -> Any:
+        if isinstance(req, Simultaneous):  # everyone asked at once; each answer checked on its own
+            answers = await asyncio.gather(*(self._answer_valid(r) for r in req.requests))
+            return {r.seat: a for r, a in zip(req.requests, answers)}
+        return await self._answer_one(req)
+
+    async def _answer_valid(self, req: Request) -> Any:
+        """One player's part of a Simultaneous request: re-ask (same deadline) until valid."""
+        while True:
+            answer = await self._answer_one(req)
+            req.error = req.validate(answer)
+            if req.error is None:
+                return answer
+
+    async def _answer_one(self, req: Request) -> Any:
         game = self.game
         assert game is not None
         m = self.members[req.seat]
@@ -563,20 +597,17 @@ class Room:
             return bot_answer()
         answerer = by or m
         loop = asyncio.get_running_loop()
-        # The engine re-asks the same Request object after an invalid answer: keep its deadline.
-        if req is not self._last_req:
-            self._last_req = req
-            self._last_deadline = loop.time() + self.options.timeout_for(req)
-        deadline = self._last_deadline
+        # The same Request re-asked after an invalid answer keeps its deadline.
+        deadline = self._deadlines.setdefault(id(req), loop.time() + self.options.timeout_for(req))
         self._req_seq += 1
         p = Pending(self._req_seq, req, req.seat, deadline, loop.create_future(), by=by)
-        self.pending = p
-        for c in list(answerer.conns):
-            await self._send_request(c, p)
+        self.pendings[p.id] = p
         try:
+            for c in list(answerer.conns):
+                await self._send_request(c, p)
             await asyncio.wait({p.future}, timeout=max(0.0, deadline - loop.time()))
         finally:
-            self.pending = None
+            self.pendings.pop(p.id, None)
         if not p.future.done():
             p.future.cancel()
             for c in list(answerer.conns):
@@ -609,7 +640,9 @@ class Room:
         if self.game is None:
             return
         w = None
-        if waiting is not None:
+        if isinstance(waiting, Simultaneous):  # several players choosing at once: nobody in particular
+            w = {"seat": None, "kind": waiting.requests[0].kind if waiting.requests else "response"}
+        elif waiting is not None:
             public = waiting.kind not in PRIVATE_KINDS
             w = {"seat": waiting.seat if public else None, "kind": waiting.kind if public else "response"}
         for m in self.members:

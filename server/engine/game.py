@@ -44,6 +44,7 @@ from .requests import (
     PlayRequest,
     Request,
     RespondRequest,
+    Simultaneous,
     SkillOption,
 )
 from .ruleset import Ruleset
@@ -214,8 +215,10 @@ class Game:
 
     def choose_heroes(self, options_each: int = 3) -> Gen:
         """The Lord picks first (from every lord hero in the pool plus 2 others, at least
-        `options_each` in all) and is revealed; then everyone else picks from `options_each`
-        random heroes nobody has taken."""
+        `options_each` in all) and is revealed to everyone. Then everyone else picks at the
+        same time, each from their own `options_each` heroes dealt from what's left (no two
+        players are offered the same hero, so the picks can't clash). If the pool is too small
+        for that, it's shared out evenly (at least 1 each)."""
         pool = self.hero_pool if self.hero_pool is not None else sorted(self.ruleset.heroes)
         lords = [h for h in pool if self.ruleset.heroes[h].has_lord_skill]
         others = [h for h in pool if h not in lords]
@@ -224,13 +227,14 @@ class Game:
         pick = yield from self.ask(ChooseHeroRequest(seat=self.lord_seat, options=lord_opts))
         self.assign_hero(self.lord_seat, pick)
         self._log("hero_chosen", seat=self.lord_seat, hero=pick)
-        taken = {pick}
-        for seat in self.seats_from(self.lord_seat)[1:]:
-            free = [h for h in pool if h not in taken]
-            opts = self.rng.sample(free, min(options_each, len(free)))
-            pick = yield from self.ask(ChooseHeroRequest(seat=seat, options=opts))
-            self.assign_hero(seat, pick)
-            taken.add(pick)
+        rest = self.seats_from(self.lord_seat)[1:]
+        free = [h for h in pool if h != pick]
+        self.rng.shuffle(free)
+        each = max(1, min(options_each, len(free) // len(rest)))  # (too few: an even share)
+        asks = [ChooseHeroRequest(seat=s, options=free[i * each:(i + 1) * each]) for i, s in enumerate(rest)]
+        picks = yield from self.ask(Simultaneous(requests=asks))
+        for seat in rest:
+            self.assign_hero(seat, picks[seat])
         self._log("heroes_revealed", heroes=[p.hero for p in self.players])
 
     def skills_of(self, p: Player) -> list[SkillBase]:
@@ -961,7 +965,9 @@ class Game:
             return
         t.hp -= dmg.amount
         t.turn_usage["_damage_taken"] = t.turn_usage.get("_damage_taken", 0) + dmg.amount
-        extra = {"chained": True} if chained else {}
+        extra: dict[str, Any] = {"chained": True} if chained else {}
+        if dmg.card is not None:  # what hit them (clients: e.g. a launched Strike's missile)
+            extra["card"] = dmg.card.to_dict()
         self._log("damage", source=source, target=target, amount=dmg.amount, nature=nature, hp=t.hp, **extra)
         # Fire/thunder damage to a chained player breaks their chain and, once it has played
         # out, reaches every other chained player (same source, nature and amount).

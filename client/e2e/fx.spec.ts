@@ -297,6 +297,97 @@ test("Marks: the hammer and sickle flashes once on his card when he uses a skill
   expect(await sounds(page)).toContain("anvil");
 });
 
+test("a card played as another shows the real card, with what it became see-through on top", async ({ page }) => {
+  await openLab(page, "skillCard");
+  await page.getByRole("button", { name: /^Play/ }).click();
+  const played = page.locator(".play-converted");
+  await expect(played).toHaveCount(1);
+  await expect(played).toHaveAttribute("aria-label", /^Strike, played using Peach ♦9$/);
+  await expect(played.locator(".play-real")).toContainText("Peach");
+  const ghost = played.locator(".play-as");
+  await expect(ghost).toContainText("Strike");
+  expect(Number(await ghost.evaluate((el) => getComputedStyle(el).opacity))).toBeLessThan(1);
+});
+
+test("a played card flies in and lands exactly on its spot (a converted one: on the see-through copy)", async ({ page }) => {
+  await openLab(page, "skillCard");
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await page.locator(".card-flight").first().waitFor();
+  // Freeze each flight on its last frame, then compare it with the card it hands over to.
+  const gaps = await page.evaluate(() => {
+    const out: { converted: boolean; dx: number; dy: number; dw: number }[] = [];
+    for (const f of Array.from(document.querySelectorAll<HTMLElement>(".card-flight"))) {
+      for (const a of f.getAnimations()) {
+        a.pause();
+        a.currentTime = Number(a.effect!.getComputedTiming().endTime) - 1;
+      }
+      const flying = f.querySelector(".card")!.getBoundingClientRect();
+      const name = f.querySelector(".card")!.getAttribute("aria-label") ?? "";
+      const slots = Array.from(document.querySelectorAll<HTMLElement>("[data-play-key]"));
+      const shown = (s: HTMLElement) => s.querySelector(".play-as .card") ?? s.querySelector(".card"); // (what the play became)
+      const slot = slots.find((s) => (shown(s)?.getAttribute("aria-label") ?? "") === name);
+      if (!slot) continue;
+      const ghost = slot.querySelector(".play-as .card");
+      const target = (ghost ?? slot.querySelector(".card"))!.getBoundingClientRect();
+      out.push({
+        converted: !!ghost,
+        dx: Math.abs(flying.x + flying.width / 2 - (target.x + target.width / 2)),
+        dy: Math.abs(flying.y + flying.height / 2 - (target.y + target.height / 2)),
+        dw: Math.abs(flying.width - target.width),
+      });
+    }
+    return out;
+  });
+  expect(gaps.length).toBeGreaterThanOrEqual(2);
+  expect(gaps.some((g) => g.converted) && gaps.some((g) => !g.converted)).toBe(true);
+  for (const g of gaps) {
+    expect(g.dx, JSON.stringify(g)).toBeLessThan(3);
+    expect(g.dy, JSON.stringify(g)).toBeLessThan(3);
+    expect(g.dw, JSON.stringify(g)).toBeLessThan(3); // (the converted one shrinks to the copy's size)
+  }
+});
+
+test("new heroes' skills strike their own emblem (on the user, or on the target) instead of a seal", async ({ page }) => {
+  await openLab(page, "emblems");
+  const killer = await page.getByLabel("Killer / source").inputValue();
+  const victim = await page.getByLabel("Victim / target").inputValue();
+  const centre = async (seat: string) => {
+    const b = (await page.locator(`[data-seat="${seat}"] .hero-face`).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const [k, v] = [await centre(killer), await centre(victim)];
+  await page.getByRole("button", { name: /^Play/ }).click(); // (the click also unlocks audio)
+  const seen: string[] = [];
+  // Dario's Safety lands on the player whose card he cancels; the others on their user
+  for (const [skill, on] of [["safety", v], ["token_reset", k], ["probabilistic_model", k]] as const) {
+    const fx = page.locator(`.emblem-fx[data-skill="${skill}"]`);
+    await expect(fx).toHaveCount(1, { timeout: 4000 });
+    const at = (await fx.boundingBox()) ?? { x: 0, y: 0 };
+    expect(Math.hypot(at.x - on.x, at.y - on.y), skill).toBeLessThan(6);
+    await expect(fx.locator(".emblem-symbol svg")).toBeAttached();
+    seen.push(skill);
+  }
+  await expect(page.locator(".skill-cast")).toHaveCount(0); // (instead of the usual seal)
+  expect(seen).toHaveLength(3);
+  expect(await sounds(page)).toContain("slam");
+});
+
+test("The Island: an island sits under the card of a player who stays away", async ({ page }) => {
+  await openLab(page, "island");
+  const victim = page.locator(`[data-seat="${await page.getByLabel("Victim / target").inputValue()}"]`);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(page.locator('.emblem-fx[data-skill="the_island"]')).toHaveCount(1);
+  await expect(victim.locator(".island-away")).toBeVisible({ timeout: 4000 });
+});
+
+test("Fake Death: a tombstone, then the card stays pale while playing dead", async ({ page }) => {
+  await openLab(page, "fakeDeath");
+  const victim = page.locator(`[data-seat="${await page.getByLabel("Victim / target").inputValue()}"]`);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(page.locator('.emblem-fx[data-skill="fake_death"]')).toHaveCount(1);
+  await expect(victim.locator(".hero-face.playing-dead")).toBeVisible();
+});
+
 test("baby oil: a bottle is thrown from Diddy at the target and splashes on their card", async ({ page }) => {
   await openLab(page, "babyOil");
   const from = page.locator(`[data-seat="${await page.getByLabel("Killer / source").inputValue()}"] .hero-face`);

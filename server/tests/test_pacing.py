@@ -1,0 +1,76 @@
+"""The game pauses while the table plays its big animations (net/pacing.py)."""
+import re
+from pathlib import Path
+
+import pytest
+
+from net.pacing import EMBLEM_SKILLS, MAX_PAUSE, TABLE_FX_SPEED, pause_for
+
+CLIENT_FX = Path(__file__).resolve().parents[2] / "client" / "src" / "fx"
+
+
+def test_big_moments_pause_for_their_animation_at_table_speed():
+    assert pause_for([{"type": "draw", "seat": 0, "count": 2}]) == 0  # (small things don't wait)
+    assert pause_for([{"type": "skill", "seat": 0, "skill": "safety"}]) == pytest.approx(1.3 / TABLE_FX_SPEED)
+    two = [{"type": "judge_result", "hit": True}, {"type": "skill", "seat": 1, "skill": "tax"}]
+    assert pause_for(two) == pytest.approx((1.5 + 1.3) / TABLE_FX_SPEED)  # they play one after another
+    assert pause_for([{"type": "token", "token": "tariff", "delta": 1}]) > 0
+    assert pause_for([{"type": "token", "token": "tariff", "delta": -1}]) == 0  # (removing it: no stamp)
+
+
+def test_pauses_are_capped_and_can_be_switched_off():
+    deaths = [{"type": "death", "seat": s} for s in range(6)]
+    assert pause_for(deaths) == MAX_PAUSE
+    assert pause_for(deaths, scale=0) == 0
+    assert pause_for([{"type": "skill", "skill": "safety"}], scale=0.5) == pytest.approx(1.3 / TABLE_FX_SPEED / 2)
+
+
+def test_the_room_waits_for_each_new_batch_of_moments(monkeypatch):
+    """Before each question the room pauses for the entries logged since the last one."""
+    import asyncio
+
+    import net.room as room_mod
+    from .test_server import FakeClient, room_with
+
+    seen: list[tuple[int, float]] = []  # (how many entries, scale)
+    slept: list[float] = []
+
+    def fake_pause(entries, scale=1.0):
+        entries = list(entries)
+        seen.append((len(entries), scale))
+        return 0.01 if entries else 0.0
+
+    monkeypatch.setattr(room_mod, "pause_for", fake_pause)
+    real_sleep = asyncio.sleep
+
+    async def spy_sleep(t, *a, **k):
+        if t:
+            slept.append(t)
+        return await real_sleep(0)
+
+    monkeypatch.setattr(room_mod.asyncio, "sleep", spy_sleep)
+
+    async def main():
+        room, (host,) = await room_with(1, 3, anim_pause=1.0)
+        await FakeClient(room, host).connect()
+        await room.start(seed=3)
+        for _ in range(400):
+            if len(seen) >= 6:
+                break
+            await real_sleep(0.01)
+        await room.close()
+
+    asyncio.run(asyncio.wait_for(main(), timeout=30))
+    assert len(seen) >= 6 and all(scale == 1.0 for _, scale in seen)
+    assert sum(n for n, _ in seen) > 0  # each batch only once (never the whole log again)
+    assert 0.01 in slept
+
+
+def test_matches_the_client():
+    """The server's speed and emblem list must match the browser's (or it waits wrongly)."""
+    stage = (CLIENT_FX / "stage.ts").read_text(encoding="utf-8")
+    assert float(re.search(r"TABLE_FX_SPEED = ([\d.]+)", stage).group(1)) == TABLE_FX_SPEED
+    emblem = (CLIENT_FX / "emblem.ts").read_text(encoding="utf-8")
+    body = emblem[emblem.index("EMBLEMS: Record"):]
+    client_skills = set(re.findall(r"^  (\w+): \{$", body, flags=re.M))
+    assert client_skills == EMBLEM_SKILLS

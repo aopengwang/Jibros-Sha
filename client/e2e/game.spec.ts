@@ -26,7 +26,7 @@ test("English: desktop host and phone guest play a full game", async ({ browser 
     await step(host, EN);
     await step(guest, EN);
     await expect(host.locator(".game-over")).toBeVisible({ timeout: 200 });
-  }).toPass({ timeout: 150_000, intervals: [100] });
+  }).toPass({ timeout: 270_000, intervals: [100] });
   expect(errors).toEqual([]);
 });
 
@@ -45,7 +45,7 @@ test("中文: a full game in Chinese, then switch to English live", async ({ bro
   await expect(async () => {
     await step(page, ZH);
     await expect(page.locator(".game-over")).toBeVisible({ timeout: 200 });
-  }).toPass({ timeout: 150_000, intervals: [100] });
+  }).toPass({ timeout: 270_000, intervals: [100] });
   await expect(page.locator(".game-over")).toContainText(/胜利|失败/);
 
   await page.getByRole("button", { name: "查看牌桌" }).click();

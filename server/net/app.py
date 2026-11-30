@@ -90,6 +90,7 @@ def settings_from_env() -> Settings:
         ("play_timeout", "SGS_PLAY_TIMEOUT"),
         ("response_timeout", "SGS_RESPONSE_TIMEOUT"),
         ("bot_delay", "SGS_BOT_DELAY"),
+        ("anim_pause", "SGS_ANIM_PAUSE"),
     ]:
         if os.environ.get(env):
             setattr(s, attr, float(os.environ[env]))

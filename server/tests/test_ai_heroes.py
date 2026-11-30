@@ -408,96 +408,27 @@ def test_honeypot_leaves_other_delayed_tricks_to_the_judgment():
     assert any(e["type"] == "judge_result" and e["reason"] == "supply_shortage" for e in g.log)
 
 
-# ---- Shovel Seller
-
-
-def test_shovel_seller_draws_when_his_equipment_is_dismantled_or_snatched():
-    g = jensen()
-    armor, horse = equip(g, 0, "eight_trigrams"), equip(g, 0, "plus_horse")
-    (dis,) = give(g, 2, "dismantle")
-    drive(g.use_card(2, dis, [0]), script(choose_card=armor))
-    assert drawn(g, "shovel_seller") == 1
-    (sn,) = give(g, 1, "snatch")
-    drive(g.use_card(1, sn, [0]), script(choose_card=horse))
-    assert drawn(g, "shovel_seller") == 2 and horse in hand_ids(g, 1)
-    assert_cards_conserved(g)
-
-
-def test_shovel_seller_borrowed_sword_takes_his_weapon():
-    g = jensen()
-    sword = equip(g, 0, "crossbow")
-    (bs,) = give(g, 1, "borrowed_sword")
-    drive(g.use_card(1, bs, [0]), script(choose_player=1))  # he has no Strike: hands it over
-    assert sword in hand_ids(g, 1) and drawn(g, "shovel_seller") == 1
-
-
-def test_shovel_seller_frost_blade_and_kirin_bow():
-    g = jensen()
-    a, b = equip(g, 0, "plus_horse"), equip(g, 0, "minus_horse")
-    equip(g, 1, "frost_blade")
-    drive(g.use_card(1, give(g, 1, "strike")[0], [0]), script(confirm=True, choose_card=lambda r: r.options[0]))
-    assert g.players[0].equips == [] and drawn(g, "shovel_seller") == 2  # one per card
-    g = jensen()
-    horse = equip(g, 0, "plus_horse")
-    equip(g, 2, "kirin_bow")
-    drive(g.use_card(2, give(g, 2, "strike")[0], [0]), script(choose_card=horse))
-    assert g.cards[horse] in g.discard_pile and drawn(g, "shovel_seller") == 1
-
-
-def test_shovel_seller_tit_for_tat_takes_his_equipment():
-    g = jensen("sima_yi")
-    armor = equip(g, 0, "eight_trigrams")
-    drive(g.damage(0, 1, 1), script(confirm=True, choose_card=armor))
-    assert armor in hand_ids(g, 1) and drawn(g, "shovel_seller") == 1
-
-
-def test_shovel_seller_ignores_his_own_replacements_discards_and_costs():
-    g = jensen()
-    old = equip(g, 0, "crossbow")
-    (new,) = give(g, 0, "stone_axe")
-    drive(g.use_card(0, new, []), pass_all)  # replaces his own weapon
-    wear(g, black(g, 0), "eight_trigrams")
-    wear(g, black(g, 0), "benevolent_shield")  # replaces his own (worn) armor
-    horse = equip(g, 0, "plus_horse")
-    drive(g.discard(0, [horse], reason="tariff_penalty"), pass_all)  # a discard he makes himself
-    assert g.cards[old] in g.discard_pile and drawn(g, "shovel_seller") == 0
-    # other players losing their equipment isn't his business either
-    theirs = equip(g, 2, "eight_trigrams")
-    (dis,) = give(g, 1, "dismantle")
-    drive(g.use_card(1, dis, [2]), script(choose_card=theirs))
-    assert drawn(g, "shovel_seller") == 0
-
-
-def test_shovel_seller_not_on_death():
-    g = jensen()
-    equip(g, 0, "crossbow")
-    equip(g, 0, "plus_horse")
-    g.players[0].hp = 1
-    with pytest.raises(GameOver):
-        drive(g.damage(2, 0, 1), pass_all)  # the Lord falls: his equipment goes with him
-    assert drawn(g, "shovel_seller") == 0
-
-
 # ---- Supply Chain
 
 
-def test_supply_chain_takes_equipment_others_put_on_with_a_black_judgment():
+def test_supply_chain_takes_a_black_judgment_card_when_others_put_on_equipment():
     g = jensen()
     (bow,) = give(g, 2, "crossbow")
-    stack_top(g, lambda c: c.is_black)
+    top = stack_top(g, lambda c: c.is_black)
     drive(g.use_card(2, bow, []), pass_all)
-    assert bow in hand_ids(g, 0) and g.players[2].equips == []
+    assert hand_ids(g, 0) == [top]  # the judgment card...
+    assert [c.id for c in g.players[2].equips] == [bow]  # ...the equipment stays on
     assert any(e["type"] == "judge_result" and e["reason"] == "supply_chain" and e["hit"] for e in g.log)
-    assert drawn(g, "shovel_seller") == 0  # (it wasn't his equipment that moved)
     assert_cards_conserved(g)
 
 
-def test_supply_chain_red_judgment_leaves_it_on():
+def test_supply_chain_red_judgment_gives_nothing():
     g = jensen()
     (horse,) = give(g, 1, "plus_horse")
-    stack_top(g, lambda c: c.is_red)
+    top = stack_top(g, lambda c: c.is_red)
     drive(g.use_card(1, horse, []), pass_all)
     assert [c.id for c in g.players[1].equips] == [horse] and g.players[0].hand == []
+    assert g.cards[top] in g.discard_pile
 
 
 def test_supply_chain_not_on_his_own_equipment():

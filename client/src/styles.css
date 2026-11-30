@@ -189,11 +189,17 @@ select:focus-visible {
   border-left: 1px solid var(--ik-gold-line);
 }
 /* A new play shows once its card has flown in from the player's seat (Effects.tsx, 520ms). */
-.play-slot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; animation: land 160ms ease-out 480ms both; }
+.play-slot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; animation: land 160ms ease-out calc(500ms * var(--fx-slow, 1)) both; /* (as the card flying in lands) */ }
 @keyframes land {
   from { opacity: 0; }
 }
-.play-by { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ik-text-xs); color: var(--ik-text-muted); }
+/* A card played as another: the real card below (any further ones peeking out behind it), the
+   card it was played as laid over it, see-through, so both read at a glance. */
+.play-converted { position: relative; display: grid; margin-right: calc(var(--spare, 0) * 7px + 14%); }
+.play-converted > * { grid-area: 1 / 1; }
+.play-under { transform: translate(calc(var(--n) * 7px), calc(var(--n) * -5px)) rotate(calc(var(--n) * 4deg)); filter: brightness(0.85); }
+.play-real { position: relative; transform: scale(0.86); transform-origin: 0 100%; } /* (bottom edge level with the other cards) */
+.play-as { position: relative; opacity: 0.62; transform: translate(16%, -6%) scale(0.86); transform-origin: 100% 0; filter: drop-shadow(0 0 6px rgba(217, 179, 108, 0.95)); }.play-by { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ik-text-xs); color: var(--ik-text-muted); }
 .turn-note { align-self: center; color: var(--ik-text-muted); font-size: var(--ik-text-sm); }
 @keyframes slide-in {
   from { opacity: 0; transform: translateY(18px) scale(0.92); }

@@ -294,7 +294,8 @@ test("background music: pick a track, mute silences it, and the choice is rememb
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator(".bgm-settings").getByRole("button", { name: "Off", exact: true }).click();
   await expect.poll(state).toMatchObject({ track: null, paused: true });
-  expect(errors).toEqual([]);
+  // (switching tracks or turning music off cancels a track still loading: that's expected)
+  expect(errors.filter((e) => !/\/music\/.*ERR_ABORTED/.test(e))).toEqual([]);
 });
 
 test("theme: light repaints the table, and the choice is remembered", async ({ page }) => {

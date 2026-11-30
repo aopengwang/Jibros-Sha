@@ -394,6 +394,71 @@
   color: var(--ik-text-strong);
 }
 
+/* Away on the Island: an island on the card's bottom edge, the sea gently shimmering */
+.island {
+  /* in the bottom-right corner, clear of the (left-aligned) names */
+  position: absolute;
+  z-index: 3;
+  right: 2px;
+  width: 50%;
+  bottom: 3px;
+  height: 40px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  animation: islandRise calc(700ms * var(--fx-slow, 1)) var(--ik-ease-out) both;
+}
+
+.island svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sea {
+  fill: #3fa8e0;
+  stroke: #1d5f86;
+  stroke-width: 1.5;
+  animation: seaShimmer 2.4s ease-in-out infinite;
+}
+
+.palm {
+  transform-origin: 66px 7px;
+  animation: palmSway 3s ease-in-out infinite;
+}
+
+@keyframes islandRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.6);
+  }
+}
+
+@keyframes seaShimmer {
+  50% {
+    fill: #6cc4ee;
+  }
+}
+
+@keyframes palmSway {
+  50% {
+    transform: rotate(-6deg);
+  }
+}
+
+/* Fake Death: playing dead, the card goes pale and drifts like a ghost */
+.ghost {
+  filter: grayscale(0.85) brightness(1.08) contrast(0.85);
+  opacity: 0.78;
+  animation: ghostDrift 3.2s ease-in-out infinite;
+}
+
+@keyframes ghostDrift {
+  50% {
+    transform: translateY(-3px);
+    opacity: 0.66;
+  }
+}
+
 /* a card worn as other equipment (Leather Jacket): a dashed edge, and a note in the tip */
 .slotWorn {
   border-style: dashed;
@@ -627,7 +692,11 @@ button.slot {
   .wall,
   .wallHaze,
   .tower,
-  .tower::after {
+  .tower::after,
+  .island,
+  .sea,
+  .palm,
+  .ghost {
     animation: none;
   }
 }

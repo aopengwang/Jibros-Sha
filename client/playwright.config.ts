@@ -8,7 +8,7 @@ const python =
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 180_000,
+  timeout: 300_000, // (whole games, at the table's slow animation speed)
   fullyParallel: true,
   reporter: [["list"]],
   expect: {
@@ -28,6 +28,7 @@ export default defineConfig({
     // effect files (a missing folder), so skills use their built-in sounds.
     env: {
       SGS_BOT_DELAY: "0.1",
+      SGS_ANIM_PAUSE: "0", // (the game doesn't wait for animations in tests)
       SGS_ART_DIR: "../client/e2e/art",
       SGS_MUSIC_DIR: "../client/e2e/music",
       SGS_SFX_DIR: "../client/e2e/sfx",

@@ -207,9 +207,11 @@
   85% {
     opacity: 1;
   }
+  /* it lands exactly on the card in the play area: for a card played as another, on its
+     smaller see-through copy (--end-scale, --end-opacity), so the hand-off is seamless */
   to {
-    transform: translate(-50%, -50%) scale(1) rotate(0deg);
-    opacity: 1;
+    transform: translate(-50%, -50%) scale(var(--end-scale, 1)) rotate(0deg);
+    opacity: var(--end-opacity, 1);
   }
 }
 

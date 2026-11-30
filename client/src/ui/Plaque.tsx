@@ -186,6 +186,28 @@ function BeijingWall() {
   );
 }
 
+/**
+ * Away on the Island (Jeffery's The Island): a little sandy island with a palm tree sits on
+ * the bottom edge of the card, in a ring of sea, while the player is away.
+ */
+function IslandAway() {
+  return (
+    <span className={`${s.island} island-away`} aria-hidden="true">
+      <svg viewBox="0 0 120 40" preserveAspectRatio="xMaxYMax meet">
+        <ellipse className={s.sea} cx="60" cy="33" rx="58" ry="6" />
+        <path d="M30 34 Q60 18 90 34 Z" fill="#e8cf8a" stroke="#5c4630" strokeWidth="1.5" />
+        <path d="M62 30 Q58 16 66 6" fill="none" stroke="#7a5230" strokeWidth="3" strokeLinecap="round" />
+        <g className={s.palm} fill="#3f9a4a" stroke="#1f4a24" strokeWidth="1">
+          <path d="M66 6 Q56 -1 46 6 Q56 4 66 9 Z" />
+          <path d="M66 6 Q76 -2 88 5 Q77 4 67 9 Z" />
+          <path d="M66 6 Q58 10 55 18 Q61 11 67 9 Z" />
+          <path d="M66 6 Q75 10 78 17 Q71 11 66 9 Z" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
 /** Screen-reader name for a seat's card: the skills, since they're no longer printed. */
 const skillsLabel = (p: PlayerView) => `${t("seat.skills")}: ${p.skills.map((sk) => skillTitle(sk.id)).join(", ")}`;
 
@@ -284,7 +306,19 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
     p.alive ? "" : "dead",
   ].join(" ");
 
-  const wall = p.alive && (p.tokens?.beijing ?? 0) > 0 ? <BeijingWall /> : null;
+  // things on the card's bottom edge while a marker lasts (the wall lifts the name strip; the
+  // island sits in the strip's empty right-hand side)
+  const beijing = p.alive && (p.tokens?.beijing ?? 0) > 0;
+  const away = p.alive && (p.tokens?.island_away ?? 0) > 0;
+  const wall =
+    beijing || away ? (
+      <>
+        {beijing && <BeijingWall />}
+        {away && <IslandAway />}
+      </>
+    ) : null;
+  // Fake Death: playing dead, the card goes pale and ghostly until their next turn
+  const ghost = p.alive && (p.tokens?.playing_dead ?? 0) > 0;
   const face = (
     <HeroFace
       hero={p.hero}
@@ -292,7 +326,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
       kingdom={p.kingdom}
       role={p.role}
       judge={p.judge}
-      className={wall ? s.walled : undefined}
+      className={[beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : ""].join(" ").trim() || undefined}
       title={name}
       subtitle={hero ? hero.name : t("seat.choosing")}
       badges={

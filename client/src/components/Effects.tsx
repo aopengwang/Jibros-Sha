@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { cardInfo, cardTitle, reasonTitle, sealChar, skillTitle } from "../content";
 import { judgment, type JudgmentShow } from "../fx/judgment";
 import { holdDeath, killBlow } from "../fx/killBlow";
-import { fxSpeed, Stage } from "../fx/stage";
+import { fxSpeed, Stage, TABLE_FX_SPEED } from "../fx/stage";
 import { killStreak, streakAt } from "../fx/streak";
 import { holdTariff, tariffStamp } from "../fx/tariff";
 import { launch, type RenderCard } from "../fx/launch";
 import { babyOil, holdSlippery } from "../fx/babyOil";
 import { aura } from "../fx/aura";
 import { hammer } from "../fx/hammer";
+import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
@@ -35,7 +36,7 @@ import s from "./Effects.module.css";
 
 type Pt = { x: number; y: number };
 type Fx =
-  | { id: number; kind: "flight"; card: LogEntry["card"]; from: Pt; to: Pt }
+  | { id: number; kind: "flight"; card: LogEntry["card"]; from: Pt; to: Pt; scale?: number; opacity?: number }
   | { id: number; kind: "line"; from: Pt; to: Pt }
   | { id: number; kind: "number"; at: Pt; text: string; heal: boolean }
   | { id: number; kind: "skill"; at: Pt; char: string; title: string; delay: number; gear: boolean }
@@ -50,6 +51,8 @@ type NewFx = Fx extends infer F ? (F extends Fx ? Omit<F, "id"> : never) : never
 
 /** Effect lengths (ms); the CSS animations use the same numbers. */
 // (a shuffle's last card starts SHUFFLE_CARDS × 30 ms after the first)
+/** The see-through copy over a card played as another (styles.css .play-as): a flight ends as it. */
+const GHOST = { scale: 0.86, opacity: 0.62 } as const;
 const LIFE = { flight: 520, line: 1100, number: 1200, banner: 1500, skill: 1500, transfer: 760, shuffle: 1700 } as const;
 // Draws after a reshuffle wait for it: the new deck is dealt from once it's shuffled.
 const SHUFFLE_DEAL = 1250;
@@ -74,8 +77,17 @@ export function launchedAt(log: LogEntry[], i: number, seat: number): boolean {
   return false;
 }
 
+/** Is log entry `i` a launched Yilong Ma's Strike hitting its target (the damage it deals)?
+ * Only hits fire a missile: a Strike that's Dodged, blocked or cancelled doesn't. */
+export function launchedHit(log: LogEntry[], i: number): boolean {
+  const e = log[i];
+  return (
+    e?.type === "damage" && e.card?.name === "strike" && !e.chained && e.source != null && launchedAt(log, i, e.source)
+  );
+}
+
 // Skills whose own animation replaces the usual seal (SpaceX's rocket, the Chairman's aura).
-const OWN_EFFECT = new Set(["spacex", "aura_farmer", "do_nothing_win", "communism", "sharing"]);
+const OWN_EFFECT = new Set(["spacex", "aura_farmer", "do_nothing_win", "communism", "sharing", ...Object.keys(EMBLEMS)]);
 // Marks' skills: the hammer and sickle flashes on his card.
 const MARKS = new Set(["communism", "sharing"]);
 const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a deal to 8 is 32 cards)
@@ -107,8 +119,10 @@ export interface Reveal {
   note: string | null;
 }
 
-/** How long a reveal stays up (ms; the CSS animation uses the same number). */
-export const REVEAL_MS = 3000;
+/** How long a reveal stays up in games (ms): it's information, so its own fixed length rather
+ * than the table's animation speed (the lab's slower speeds still stretch it). */
+export const REVEAL_MS = 4500;
+const revealMs = () => REVEAL_MS * Math.max(1, TABLE_FX_SPEED / fxSpeed());
 
 /** The reveal a log entry calls for, if any (exported for unit tests). */
 export function revealOf(e: LogEntry, you: number, hand: CardData[], nameOf?: (seat: number) => string): Reveal | null {
@@ -190,7 +204,7 @@ export function Effects({
     const id = nextId.current++;
     setReveal({ ...r, id });
     window.clearTimeout(revealTimer.current);
-    revealTimer.current = window.setTimeout(() => setReveal((cur) => (cur?.id === id ? null : cur)), REVEAL_MS * Math.max(1, 1 / fxSpeed()));
+    revealTimer.current = window.setTimeout(() => setReveal((cur) => (cur?.id === id ? null : cur)), revealMs());
   };
   useEffect(() => () => window.clearTimeout(revealTimer.current), []);
   const seen = useRef(log.length); // entries already on the table when we mounted
@@ -275,7 +289,7 @@ export function Effects({
       if (oils.length) play("splat", 0.1);
       if (auras.length) play("auraBig", 0.1);
       if (log.slice(start).some((e) => e.type === "skill" && e.skill === "aura_farmer")) play("aura", 0.1);
-      const fired = log.slice(start).some((e, n) => e.type === "use" && e.card?.name === "strike" && launchedAt(log, start + n, e.seat));
+      const fired = log.slice(start).some((_, n) => launchedHit(log, start + n));
       if (fired) play("boom", 0.1);
       if (log.slice(start).some((e) => MARKS.has(String(e.type === "skill" ? e.skill : e.via)))) play("anvil", 0.1);
       return;
@@ -340,6 +354,7 @@ export function Effects({
     const add = (f: NewFx) => made.push({ ...f, id: nextId.current++ } as Fx);
     // A skill (or a piece of gear) going off: its seal stamps onto the player's hero card.
     const castsAt = new Map<number, number>(); // seat -> skills already shown this moment
+    let missilesNow = 0; // (several hits at once, e.g. a Halberd Strike: one missile after another)
     const cast = (who: number, id: string) => {
       const at = centre(document.querySelector(`[data-seat="${who}"] .hero-face`)) ?? seat(who);
       if (!at) return;
@@ -389,9 +404,11 @@ export function Effects({
       }
       if (e.type === "give") transfer([e.card ?? null], seat(e.seat), seat(e.target));
       if (e.type === "pick" && e.card) transfer([e.card], middle(), seat(e.seat)); // a Harvest pick
-      // Yilong Ma launched (SpaceX, for the rest of the play phase): each Strike he uses comes with a missile
-      if (e.type === "use" && e.card?.name === "strike" && launchedAt(log, i, e.seat) && Array.isArray(e.targets)) {
-        (e.targets as number[]).forEach((tg, n) => void missile(el, e.seat, tg, n * MISSILE_STAGGER));
+      // Yilong Ma launched (SpaceX, for the rest of the play phase): each Strike of his that
+      // hits sends a missile into its target (a Dodged or blocked one doesn't)
+      if (launchedHit(log, i)) {
+        const n = missilesNow++;
+        void missile(el, e.source, e.target, n * MISSILE_STAGGER);
       }
       // Aura Farmer: a quick aura over the Chairman's card (it doesn't wait its turn on the stage)
       if (e.type === "skill" && e.skill === "aura_farmer") void aura(el, e.seat, "small");
@@ -400,10 +417,21 @@ export function Effects({
       if ((e.type === "use" || e.type === "respond") && typeof e.via === "string" && !OWN_EFFECT.has(e.via)) cast(e.seat, e.via);
       const marks = e.type === "skill" ? e.skill : e.type === "use" || e.type === "respond" ? e.via : null;
       if (typeof marks === "string" && MARKS.has(marks)) void hammer(el, e.seat);
+      // The newer heroes' skills: their own emblem struck onto the card (or onto the target's).
+      // They take the stage one at a time, so two in a row don't blur into each other.
+      if (e.type === "skill" && typeof e.skill === "string" && EMBLEMS[e.skill]) {
+        const id = e.skill;
+        const on = EMBLEMS[id].on === "target" && Array.isArray(e.targets) && e.targets.length ? e.targets[0] : e.seat;
+        stage.current!.add({ run: () => emblem(el, on, id, skillTitle(id)), skip: () => play(EMBLEMS[id].sound) });
+      }
       if (e.type === "use" || e.type === "respond") {
         const from = seat(e.seat);
-        const to = centre(document.querySelector(`[data-play-key="${i}"]`));
-        if (from && to) add({ kind: "flight", card: e.card, from, to });
+        // Land exactly on the card in the play area (not the slot, which has the name under it).
+        // A card played as another lands on its see-through copy: up and right, a size smaller.
+        const slot = document.querySelector(`[data-play-key="${i}"]`);
+        const ghost = slot?.querySelector(".play-as .card");
+        const to = centre(ghost ?? slot?.querySelector(".card") ?? slot ?? null);
+        if (from && to) add({ kind: "flight", card: e.card, from, to, ...(ghost ? { scale: GHOST.scale, opacity: GHOST.opacity } : {}) });
       }
       if ((e.type === "use" || e.type === "skill") && Array.isArray(e.targets)) {
         const from = seat(e.seat);
@@ -454,9 +482,11 @@ export function Effects({
             top: f.to.y,
             "--dx": `${f.from.x - f.to.x}px`,
             "--dy": `${f.from.y - f.to.y}px`,
+            "--end-scale": f.scale ?? 1,
+            "--end-opacity": f.opacity ?? 1,
           } as CSSProperties;
           return (
-            <span key={f.id} className={s.flight} style={style}>
+            <span key={f.id} className={`${s.flight} card-flight`} style={style}>
               <Card card={f.card} size={playSize} tip={false} />
             </span>
           );
@@ -530,7 +560,7 @@ export function Effects({
         return null;
       })}
       {reveal && (
-        <div key={reveal.id} className={`${s.reveal} card-reveal`} style={{ "--reveal": `${REVEAL_MS}ms` } as CSSProperties}>
+        <div key={reveal.id} className={`${s.reveal} card-reveal`} style={{ "--reveal": `${revealMs()}ms` } as CSSProperties}>
           <span className={`${s.revealTitle} reveal-title`}>{reveal.title}</span>
           {reveal.cards.length > 0 && (
             <span className={s.revealCards}>

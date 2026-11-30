@@ -226,6 +226,29 @@ class ChooseHeroRequest(Request):
 
 
 @dataclass(kw_only=True)
+class Simultaneous(Request):
+    """Several players asked at once (each their own request, e.g. everyone picking a hero
+    together). The answer is {seat: that seat's answer}. Drivers ask each request on its own
+    and only hand the answers back once all are in; `seat` is unused (-1)."""
+
+    kind: ClassVar[str] = "simultaneous"
+    seat: int = -1
+    requests: list[Request] = field(default_factory=list)
+
+    def validate(self, answer: Any) -> str | None:
+        if not isinstance(answer, dict) or set(answer) != {r.seat for r in self.requests}:
+            return "expected one answer per seat"
+        for r in self.requests:
+            err = r.validate(answer[r.seat])
+            if err:
+                return f"seat {r.seat}: {err}"
+        return None
+
+    def default(self) -> Any:
+        return {r.seat: r.default() for r in self.requests}
+
+
+@dataclass(kw_only=True)
 class ConfirmRequest(Request):
     """Yes/no: use an optional effect (e.g. an armor or weapon ability)?"""
 

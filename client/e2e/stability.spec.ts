@@ -57,7 +57,7 @@ for (const size of SIZES) {
         for (const k of Object.keys(now)) if (now[k] !== first[k]) moves.add(`${k}: ${first[k]} -> ${now[k]}`);
       }
       await expect(page.locator(".game-over")).toBeVisible({ timeout: 200 });
-    }).toPass({ timeout: 150_000, intervals: [100] });
+    }).toPass({ timeout: 270_000, intervals: [100] });
 
     expect([...moves].slice(0, 30)).toEqual([]);
     expect(errors).toEqual([]);

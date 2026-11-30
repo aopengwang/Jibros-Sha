@@ -10,10 +10,16 @@ import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import s from "./Overlays.module.css";
 
-export function HeroPick({ req, isLordPick }: { req: ChooseHeroReq; isLordPick: boolean }) {
+export function HeroPick({ req, isLordPick, lordHero }: { req: ChooseHeroReq; isLordPick: boolean; lordHero?: string | null }) {
   useContent();
+  // Everyone but the Lord picks at the same time, knowing who the Lord chose.
+  const note = isLordPick
+    ? t("hero.lordNote")
+    : lordHero
+      ? t("hero.otherNoteLord", { hero: heroName(lordHero) })
+      : t("hero.otherNote");
   return (
-    <Modal open wide dismissible={false} title={t("hero.choose")} description={isLordPick ? t("hero.lordNote") : t("hero.otherNote")}>
+    <Modal open wide dismissible={false} title={t("hero.choose")} description={note}>
       {req.error && <div className={s.error}>{serverText(req.error)}</div>}
       <div className={s.heroGrid}>
         {req.options.map((id) => (

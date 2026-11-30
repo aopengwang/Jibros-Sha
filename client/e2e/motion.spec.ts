@@ -70,7 +70,7 @@ test("effects play as the game happens, and keys drive your turn", async ({ brow
     }
     await step(page, EN);
     await expect(page.locator(".game-over")).toBeVisible({ timeout: 200 });
-  }).toPass({ timeout: 150_000, intervals: [100] });
+  }).toPass({ timeout: 270_000, intervals: [100] });
   // (whether a turn with a playable card comes up is down to the deal; the next test
   // checks Enter deterministically)
   test.info().annotations.push({ type: "enter-in-game", description: String(enterUsed) });
@@ -102,6 +102,7 @@ test("Enter confirms while the card you clicked still has focus", async ({ page 
 });
 
 test("sounds play as the game happens, and the speaker button mutes them", async ({ browser }) => {
+  test.setTimeout(300_000); // a whole game, at the table's (slow) animation speed
   const errors: string[] = [];
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" })).newPage();
   collectErrors(page, errors);
@@ -124,7 +125,7 @@ test("sounds play as the game happens, and the speaker button mutes them", async
   await expect(async () => {
     await step(page, EN);
     await expect(page.locator(".game-over")).toBeVisible({ timeout: 200 });
-  }).toPass({ timeout: 150_000, intervals: [100] });
+  }).toPass({ timeout: 270_000, intervals: [100] });
   const sounds = await heard();
   expect(sounds).toContain("card");
   expect(sounds).toContain("damage");

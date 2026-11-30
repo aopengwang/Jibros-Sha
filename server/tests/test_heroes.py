@@ -5,7 +5,7 @@ import pytest
 from bots import SmartBot
 from content.heroes import HEROES, MODERN
 from content.standard import new_game
-from engine import CardType, ChooseHeroRequest, Convert, Event, Phase, Play, PlayRequest, Suit, Zone
+from engine import CardType, ChooseHeroRequest, Convert, Event, Phase, Play, PlayRequest, Simultaneous, Suit, Zone
 from engine.driver import drive, play_game
 from engine.view import log_for, view_for
 
@@ -88,11 +88,17 @@ def test_draft_lord_picks_first_then_others_from_untaken():
     assert isinstance(req, ChooseHeroRequest) and req.seat == g.lord_seat
     assert {"cao_cao", "liu_bei", "sun_quan", "wei_lie", "chairman", "donald"} <= set(req.options) and len(req.options) == 8
     req = gen.send("liu_bei")
-    taken = {"liu_bei"}
-    while isinstance(req, ChooseHeroRequest):
-        assert len(req.options) == 3 and not taken & set(req.options)
-        taken.add(req.options[0])
-        req = gen.send(req.options[0])
+    # the Lord's pick is public before anyone else chooses...
+    assert any(e["type"] == "hero_chosen" and e["hero"] == "liu_bei" for e in g.log)
+    # ...then the other four choose at the same time, 3 heroes each, nobody offered the same
+    assert isinstance(req, Simultaneous) and sorted(r.seat for r in req.requests) == sorted(
+        s for s in range(5) if s != g.lord_seat
+    )
+    offered = [h for r in req.requests for h in r.options]
+    assert all(isinstance(r, ChooseHeroRequest) and len(r.options) == 3 for r in req.requests)
+    assert len(offered) == len(set(offered)) == 12 and "liu_bei" not in offered
+    taken = {"liu_bei", *(r.options[0] for r in req.requests)}
+    req = gen.send({r.seat: r.options[0] for r in req.requests})
     assert isinstance(req, PlayRequest) or req.kind == "arrange" or req.kind == "confirm"  # a start-phase skill may ask first
     lord = g.players[g.lord_seat]
     assert (lord.hero, lord.max_hp, lord.hp) == ("liu_bei", 5, 5)
@@ -108,9 +114,11 @@ def test_draft_deals_only_from_the_hero_pool():
         req = next(gen)
         # the lord sees the pool's lord hero plus enough others for a real choice
         assert "cao_cao" in req.options and len(req.options) == 3 and set(req.options) <= set(pool)
-        while isinstance(req, ChooseHeroRequest):
-            assert req.options and set(req.options) <= set(pool)
-            req = gen.send(req.options[0])
+        req = gen.send(req.options[0])
+        # 4 heroes left for 4 players: an even share, 1 each
+        assert isinstance(req, Simultaneous) and all(len(r.options) == 1 for r in req.requests)
+        assert all(set(r.options) <= set(pool) for r in req.requests)
+        gen.send({r.seat: r.options[0] for r in req.requests})
         assert sorted(p.hero for p in g.players) == sorted(pool)  # 5 players, 5 heroes: all used
 
     # no lord heroes in the pool: the lord still gets a choice of 3
@@ -120,6 +128,26 @@ def test_draft_deals_only_from_the_hero_pool():
         new_game(5, seed=0, draft=True, hero_pool=pool[:4])
     with pytest.raises(ValueError, match="unknown heroes"):
         new_game(4, seed=0, draft=True, hero_pool=[*pool, "nobody"])
+
+
+def test_draft_shares_a_small_pool_evenly():
+    pool = ["guan_yu", "zhuge_liang", "lu_xun", "zhou_yu", "cao_cao", "sima_yi", "hua_tuo", "lu_bu", "diaochan"]
+    g = new_game(5, seed=2, draft=True, hero_pool=pool)
+    gen = g.run()
+    lord = next(gen)
+    req = gen.send(lord.options[0])
+    # 8 left for 4 players: 2 each (not 3), no overlaps
+    offered = [h for r in req.requests for h in r.options]
+    assert [len(r.options) for r in req.requests] == [2, 2, 2, 2] and len(set(offered)) == 8
+
+
+def test_simultaneous_answers_are_checked_per_seat():
+    sub = [ChooseHeroRequest(seat=1, options=["a", "b"]), ChooseHeroRequest(seat=2, options=["c"])]
+    req = Simultaneous(requests=sub)
+    assert req.validate({1: "b", 2: "c"}) is None
+    assert "seat 2" in req.validate({1: "a", 2: "a"})
+    assert req.validate({1: "a"}) is not None  # everyone must answer
+    assert req.default() == {1: "a", 2: "c"}
 
 
 def test_lord_skills_only_work_for_the_lord():

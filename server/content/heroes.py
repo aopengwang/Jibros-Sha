@@ -1672,36 +1672,9 @@ class Honeypot(Skill):
         return trick == "indulgence"
 
 
-# Effects by which another player takes or discards someone's equipment (their own
-# replacements, costs and deaths aren't among them).
-TAKEN_BY_OTHERS = frozenset({"dismantle", "frost_blade", "kirin_bow"})
-
-
-class ShovelSeller(Skill):
-    """Locked. Whenever another player takes or discards a card from your equipment area, draw 1
-    card for each such card."""
-
-    name = "shovel_seller"
-    locked = True
-    events = (Event.CARDS_MOVED,)
-
-    @staticmethod
-    def lost(owner, moved) -> list[int]:
-        out = moved.left(Zone.EQUIP, owner.seat)
-        if moved.to == Zone.HAND and moved.owner is not None and moved.owner != owner.seat:
-            return out  # into someone else's hand: Snatch, Borrowed Sword, Tit for Tat...
-        return out if moved.to == Zone.DISCARD_PILE and moved.reason in TAKEN_BY_OTHERS else []
-
-    def can_trigger(self, game, owner, event, moved):
-        return owner.alive and bool(self.lost(owner, moved))
-
-    def on_trigger(self, game, owner, event, moved) -> Gen:
-        yield from game.draw(owner.seat, len(self.lost(owner, moved)), reason=self.name)
-
-
 class SupplyChain(Skill):
     """Locked. Whenever another player puts a card into their equipment area, judge: if it's
-    black, you take that equipment card into your hand."""
+    black, you take the judgment card into your hand."""
 
     name = "supply_chain"
     locked = True
@@ -1718,8 +1691,8 @@ class SupplyChain(Skill):
             if not owner.alive:
                 return
             j = yield from game.judge(owner.seat, self.name, lambda c: c.is_black)
-            if j.hit and game.location[cid] == (Zone.EQUIP, moved.owner):
-                yield from _take(game, owner.seat, moved.owner, cid, self.name)
+            if j.hit and game.location[j.card.id][0] == Zone.DISCARD_PILE:
+                yield from _take_loose(game, owner.seat, [j.card.id], self.name)
 
 
 # ================================================================= roster
@@ -1767,7 +1740,7 @@ HEROES: list[Hero] = [
     Hero("mr_liang", "Mr. Liang", Q, 3, "male", (DeepSeek(), Distillation()), custom=True),
     Hero("sam_altman", "Sam Altman", Q, 3, "male", (RamOverflow(), ProbabilisticModel()), custom=True),
     Hero("dario", "Dario", Q, 3, "male", (Safety(), TokenReset()), custom=True),
-    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), ShovelSeller(), SupplyChain()), custom=True),
+    Hero("jensen_huang", "Jensen Huang", Q, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
     Hero("jeffery", "Jeffery", Q, 4, "male", (TheIsland(), FakeDeath()), custom=True),
 ]
 
