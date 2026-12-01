@@ -151,7 +151,7 @@ def test_long_march_pays_a_card_gains_li_and_moves_clockwise():
     m = g.players[0]
     # clockwise = against turn order: he swaps with the player before him (seat 3)
     assert m.tokens == {"li": 1} and g.order == [3, 1, 2, 0]
-    # Xiang River: his maximum HP becomes 3 (4 -> 3), and that's all (no cards)
+    # Xiang River: 1 maximum HP lost (4 -> 3), and that's all (no cards)
     assert (m.hp, m.max_hp) == (3, 3) and drawn(g, "long_march") == 0
     assert g.seats_from(0) == [0, 3, 1, 2] and g.next_alive(0) == 3
     assert g.distance(0, 3) == 1 and g.distance(0, 1) == 2 and g.distance(3, 1) == 1
@@ -178,16 +178,31 @@ def test_the_player_on_his_right_when_he_moved_takes_the_next_turn():
     assert turns[:5] == [0, 1, 2, 0, 3]
 
 
-def test_long_march_costs_two_cards_once_someone_has_died():
+def test_with_seven_or_more_alive_a_march_moves_two_places_and_the_jinsha_three():
+    g = new_game(7, 0, [L, Y, Y, R, R, R, S], heroes=["mao", None, None, None, None, None, None])
+    m = g.players[0]
+    give(g, 0, "dodge", "dodge")
+    _march(g)
+    assert g.order == [6, 1, 2, 3, 4, 0, 5]  # past 6, then 5
+    assert g.pass_to == 1
+    m.tokens["li"] = 2
+    m.turn_usage.clear()
+    _march(g)  # the Jinsha River: 3 places, past 4, 3 and 2
+    assert g.order == [6, 1, 0, 2, 3, 4, 5]
+    # once someone dies (6 alive), it's back to 1 place
+    g = new_game(7, 0, [L, Y, Y, R, R, R, S], heroes=["mao", None, None, None, None, None, None])
+    g.players[3].alive = False
+    give(g, 0, "dodge")
+    _march(g)
+    assert g.order == [6, 1, 2, 3, 4, 5, 0]
+
+
+def test_long_march_costs_one_card_even_after_someone_has_died():
     g = heroes("mao", None, None, None)
     give(g, 0, "dodge")
     g.players[3].alive = False
-    asked = []
-    _march(g, answer=lambda r: asked.append(r.kind) or r.default())
-    assert "confirm" not in asked  # one card isn't enough any more
-    give(g, 0, "dodge")
     _march(g)
-    assert g.players[0].tokens == {"li": 1} and g.players[0].hand == []  # (both cards paid)
+    assert g.players[0].tokens == {"li": 1} and g.players[0].hand == []  # (the one card paid)
     # the dead player's place is passed over: he swaps with the living player before him
     assert g.order == [2, 1, 0, 3]
 
@@ -240,8 +255,8 @@ def test_milestones_two_three_four_and_five():
     m.hp = 2
     give(g, 0, "dodge", "peach", "strike")
     m.max_hp = 3  # (as the Xiang River left him)
-    _march(g)  # 5: Grand Reunion: +2 maximum HP, healed to full
-    assert (m.hp, m.max_hp) == (5, 5) and len(m.hand) == 5 and m.tokens["li"] == 5
+    _march(g)  # 5: Grand Reunion: healed to full (3), then +1 empty maximum HP
+    assert (m.hp, m.max_hp) == (3, 4) and len(m.hand) == 5 and m.tokens["li"] == 5
     assert m.portrait == "25000li"
     asked = []
     _march(g, answer=lambda r: asked.append(r.kind) or r.default())

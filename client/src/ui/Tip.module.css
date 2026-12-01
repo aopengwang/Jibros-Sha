@@ -55,6 +55,7 @@
 .text {
   font: 400 var(--ik-text-sm) / 1.5 var(--ik-font-body);
   color: var(--ik-ink-soft);
+  white-space: pre-line; /* (rules text may list things one to a line: Long March) */
 }
 
 @keyframes rise {

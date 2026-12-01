@@ -58,7 +58,18 @@ def skill_title(skill_id: str) -> str:
 
 
 def _clean(text: str) -> str:
-    return " ".join(text.split())
+    """One paragraph of rules text from a docstring: its wrapped lines joined back up, except
+    that a line starting with "•" starts a new line (a list, shown one item to a line)."""
+    out: list[str] = []
+    for line in text.splitlines():
+        line = " ".join(line.split())
+        if not line:
+            continue
+        if line.startswith("•") or not out:
+            out.append(line)
+        else:
+            out[-1] += " " + line
+    return "\n".join(out)
 
 
 def content_info(ruleset: Ruleset, lang: str = "en") -> dict[str, Any]:

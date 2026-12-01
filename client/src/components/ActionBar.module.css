@@ -171,6 +171,7 @@
 
 /* the skill's own rules, for the choices that need explaining */
 .rules {
+  white-space: pre-line; /* (rules text may list things one to a line: Long March) */
   margin: 6px 0 2px;
   padding: 8px 10px;
   border-radius: var(--ik-radius-sm);

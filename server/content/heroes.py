@@ -1872,23 +1872,25 @@ LI_MAX = 5
 
 
 class LongMarch(Skill):
-    """At the start of your play phase, you may discard 1 card (2 once any player has died) to
-    march 5,000 li: gain a Li token (at most 5), then move 1 place clockwise, changing places
-    with the player on your left (the one whose turn comes before yours). The player who was on
-    your right when you moved still takes the next turn. As you reach each number of Li tokens:
-    1 (Xiang River) your maximum HP becomes 3;
-    2 (Chishui River) discard your whole hand at the end of this turn;
-    3 (Jinsha River) this march moves you 2 places at once, and you draw 1 card;
-    4 (Snow Mountains) lose 1 HP unless you wear armor;
-    5 (Grand Reunion) gain 2 maximum HP and recover to full, discard your whole hand and draw
-    5 cards."""
+    """At the start of your play phase, you may discard 1 card to march 5,000 li: gain a Li
+    token (at most 5), then move 1 place clockwise (2 with 7 or more players alive), changing
+    places with the player on your left (the one whose turn comes before yours) each time. The
+    player who was on your right when you moved still takes the next turn. As you reach each
+    number of Li tokens:
+    • 1, Xiang River: lose 1 maximum HP.
+    • 2, Chishui River: discard your whole hand this turn.
+    • 3, Jinsha River: this march moves you 1 more place, and you draw 1 card.
+    • 4, Snow Mountains: lose 1 HP unless you wear armor.
+    • 5, Grand Reunion: recover to full, then gain 1 (empty) maximum HP; discard your whole hand
+      and draw 5 cards."""
 
     name = "long_march"
     events = (Event.PHASE_START, Event.TURN_END)
 
     @staticmethod
-    def cost(game) -> int:
-        return 2 if any(not p.alive for p in game.players) else 1
+    def stride(game) -> int:
+        """Places a march moves: 2 with 7 or more players alive, else 1."""
+        return 2 if len(game.alive_players()) >= 7 else 1
 
     def can_trigger(self, game, owner, event, data):
         if event == Event.TURN_END:
@@ -1897,7 +1899,7 @@ class LongMarch(Skill):
             return "_march_purge" in owner.turn_usage
         return (
             _my_phase(game, owner, event, data, Phase.PLAY)
-            and owner.tokens.get("li", 0) < LI_MAX and len(_owned(owner)) >= self.cost(game)
+            and owner.tokens.get("li", 0) < LI_MAX and len(_owned(owner)) >= 1
         )
 
     def on_trigger(self, game, owner, event, data) -> Gen:
@@ -1915,16 +1917,15 @@ class LongMarch(Skill):
             if owner.turn_usage.pop("_march_purge", None) and owner.hand:
                 yield from game.discard(owner.seat, [c.id for c in owner.hand], reason=self.name)
             return
-        cost = self.cost(game)
-        if not (yield from _ask_yes(game, owner, self, context={"cost": cost})):
+        if not (yield from _ask_yes(game, owner, self)):
             return
-        cards = yield from game.ask(DiscardRequest(seat=owner.seat, count=cost, options=_owned(owner), reason=self.name))
+        cards = yield from game.ask(DiscardRequest(seat=owner.seat, count=1, options=_owned(owner), reason=self.name))
         _announce(game, owner, self)
         yield from game.discard(owner.seat, list(cards), reason=self.name)
         li = owner.tokens.get("li", 0) + 1
         game.set_token(owner.seat, "li", li)
-        # (the Jinsha River: 2 places at once)
-        yield from self.move(game, owner, 2 if li == 3 else 1)
+        # a big table (7+ alive) marches 2 places at a time; the Jinsha River adds 1 more
+        yield from self.move(game, owner, self.stride(game) + (1 if li == 3 else 0))
         if owner.alive:
             yield from self.milestone(game, owner, li)
 
@@ -1945,9 +1946,8 @@ class LongMarch(Skill):
     def milestone(self, game, owner, li: int) -> Gen:
         game._log("milestone", seat=owner.seat, skill=self.name, n=li)
         yield from game.hold()  # the map plays out (the line reaches its mark) before any of this
-        if li == 1:  # the Xiang River: his maximum HP becomes 3
-            if owner.max_hp != 3:
-                yield from game.change_max_hp(owner.seat, 3 - owner.max_hp)
+        if li == 1:  # the Xiang River: 1 maximum HP lost
+            yield from game.change_max_hp(owner.seat, -1)
         elif li == 2:  # the Chishui River
             owner.turn_usage["_march_purge"] = True
         elif li == 3:  # the Jinsha River (he has moved 2 places already)
@@ -1957,8 +1957,9 @@ class LongMarch(Skill):
                 yield from game.lose_hp(owner.seat, 1, reason=self.name)
         elif li == 5:  # the Grand Reunion
             game.set_portrait(owner.seat, "25000li")  # his second hero card: heroes/mao@25000li.png
-            yield from game.change_max_hp(owner.seat, 2)
+            # healed to full first; then 1 more maximum HP, still to be filled
             yield from game.recover(owner.seat, owner.max_hp - owner.hp, source=owner.seat)
+            yield from game.change_max_hp(owner.seat, 1)
             if owner.hand:
                 yield from game.discard(owner.seat, [c.id for c in owner.hand], reason=self.name)
             yield from game.draw(owner.seat, 5, reason=self.name)

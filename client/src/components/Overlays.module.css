@@ -95,6 +95,7 @@
 }
 
 .skillText {
+  white-space: pre-line; /* (rules text may list things one to a line: Long March) */
   font-size: var(--ik-text-sm);
   line-height: 1.5;
   color: var(--ik-text);
