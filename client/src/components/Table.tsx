@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { cardInfo, cardText, faceOf, heroName, useContent } from "../content";
-import { recentPlays } from "../describe";
+import { playCardIds, recentPlays, type TablePlay } from "../describe";
 import { joinList, memberName, t, tMaybe, useLang } from "../i18n";
 import { PROMPT_RESERVE, handRow, opponentOrder, sizeTier, tableLayout } from "../layout";
 import { leave, type NetState } from "../net";
 import { EMPTY, cardClickable, clickCard, clickSeat, seatClickable, type Selection } from "../selection";
 import { Button } from "../ui/Button";
 import { Card, CardBack } from "../ui/Card";
+import { useFlyingToPile } from "../pileFlights";
+import { Modal } from "../ui/Modal";
 import { Plaque } from "../ui/Plaque";
 import { useSize, useWindowSize } from "../useSize";
 import { setTableMode, useUiScale } from "../uiScale";
@@ -16,7 +18,7 @@ import { ActionBar, isEdict } from "./ActionBar";
 import { Arrange } from "./Arrange";
 import { ChatBox, useBubbles } from "./Chat";
 import { EmoteButton, EmotePop, useEmotePops } from "./Emotes";
-import { Effects } from "./Effects";
+import { Effects, TO_DISCARD, type ToDiscard } from "./Effects";
 import { useShortcuts } from "./shortcuts";
 import { TestPanel } from "./TestPanel";
 import { LangToggle } from "./LangToggle";
@@ -25,6 +27,67 @@ import { GameOver, HeroPick, LogPanel, LogTicker } from "./Overlays";
 // (a new key: the full log used to open by default on wide screens; now it starts closed,
 // with the recent events at the dock's right, so everyone starts with the open table)
 const LOG_KEY = "sgs.logPanel";
+
+/**
+ * Cards leaving the table (the phase ended, or newer plays pushed them off) for the discard
+ * pile: tells the effects layer where each lay, so it can fly them onto the pile. (Only cards
+ * that really went there: a played horse is in its owner's gear, a stolen card in a hand.)
+ */
+function useCardsToDiscard(plays: TablePlay[], discardCards: { id: number }[] | undefined) {
+  const lay = useRef(new Map<string, ToDiscard[]>()); // where each play's cards lay, by key
+  const keys = plays.map((p) => p.key).join("|");
+  useLayoutEffect(() => {
+    const inPile = new Set((discardCards ?? []).map((c) => c.id));
+    const now = new Set(plays.map((p) => p.key));
+    const leaving: ToDiscard[] = [];
+    for (const [key, cards] of lay.current) if (!now.has(key)) leaving.push(...cards.filter((c) => inPile.has(c.card.id)));
+    // where this table's cards lie now, for next time
+    const next = new Map<string, ToDiscard[]>();
+    for (const p of plays) {
+      const r = document.querySelector(`[data-play-key="${p.key}"] .card`)?.getBoundingClientRect();
+      if (!r || !r.width) continue;
+      const real = p.from ?? [p.card];
+      next.set(p.key, real.map((card) => ({ card, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width })));
+    }
+    lay.current = next;
+    if (leaving.length) window.dispatchEvent(new CustomEvent<ToDiscard[]>(TO_DISCARD, { detail: leaving }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys]);
+}
+
+/**
+ * The cards on the table slide to their new spots when the (centred) row changes, a new play
+ * making room or an old one leaving, instead of jumping there: each is shown back where it
+ * was, then glides into place.
+ */
+function useSlidingPlays(keys: string) {
+  const was = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const now = new Map<string, { x: number; y: number }>();
+    for (const el of document.querySelectorAll<HTMLElement>(".plays .play-slot[data-play-key]")) {
+      const r = el.getBoundingClientRect();
+      const zoom = el.offsetWidth ? r.width / el.offsetWidth : 1; // (screen pixels -> its own)
+      const key = el.dataset.playKey!;
+      const old = was.current.get(key);
+      // (where it is laid out, not where a slide still running shows it)
+      const slide = el.getAnimations().find((a) => a.id === "slide");
+      const shift = slide ? new DOMMatrix(getComputedStyle(el).transform) : null;
+      const at = { x: r.left - (shift?.e ?? 0) * zoom, y: r.top - (shift?.f ?? 0) * zoom };
+      now.set(key, at);
+      if (!old) continue;
+      const dx = (old.x - at.x) / zoom;
+      const dy = (old.y - at.y) / zoom;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      slide?.cancel();
+      const a = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: 260,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      });
+      a.id = "slide";
+    }
+    was.current = now;
+  }, [keys]);
+}
 
 /** The hand is sorted by card type, in this order. */
 const TYPE_ORDER: Record<string, number> = { basic: 0, trick: 1, equipment: 2 };
@@ -217,9 +280,19 @@ export function Table({ net }: { net: NetState }) {
       ? t("table.waitingFor", { name: name(waiting.seat), what: tMaybe(`wait.${waiting.kind}`) ?? "" })
       : t("table.waitingOthers");
 
-  // As many of the latest plays as fit beside the piles (one row; older ones are in the log).
+  // As many of this phase's plays as fit beside the piles (one row): the rest, and everything
+  // once the phase is over, show on the discard pile instead (if that's where they went).
   const playRoom = layout ? Math.max(1, Math.floor((layout.center.width - 210) / (tier.playW + 8))) : 4;
   const plays = recentPlays(log).slice(-playRoom);
+  const onTable = new Set(plays.flatMap(playCardIds));
+  const flying = useFlyingToPile(); // (still on their way to the pile: shown once they land)
+  const discardCards = view.discard_cards;
+  const pile = discardCards ? discardCards.filter((c) => !onTable.has(c.id) && !flying.has(c.id)) : [];
+  const pileTop = pile.length ? pile[pile.length - 1] : null;
+  const pileCount = discardCards ? pile.length : view.discard_pile;
+  const [showDiscards, setShowDiscards] = useState(false);
+  useCardsToDiscard(plays, discardCards);
+  useSlidingPlays(plays.map((p) => p.key).join("|"));
   const resultKey = view.result ? log.length : null;
 
   return (
@@ -296,11 +369,30 @@ export function Table({ net }: { net: NetState }) {
                 <CardBack size="sm" label={t("table.drawPile")} />
                 <span>{t("table.deck", { n: view.draw_pile })}</span>
               </span>
-              <span className="pile" data-pile="discard">
-                <span className="pile-empty" aria-hidden="true" />
-                <span>{t("table.discard", { n: view.discard_pile })}</span>
-              </span>
+              {/* the discard pile: its latest card on top; click it to look through the lot */}
+              <button
+                type="button"
+                className="pile pile-discard"
+                data-pile="discard"
+                onClick={() => setShowDiscards(true)}
+                disabled={!pile.length}
+                aria-label={t("table.discardOpen", { n: pileCount })}
+              >
+                {pileTop ? <Card card={pileTop} size="sm" tip={false} /> : <span className="pile-empty" aria-hidden="true" />}
+                <span>{t("table.discard", { n: pileCount })}</span>
+              </button>
             </div>
+            <Modal open={showDiscards} title={t("table.discardHistory", { n: pile.length })} onClose={() => setShowDiscards(false)} wide>
+              {/* newest first */}
+              <div className="discard-history">
+                {[...pile].reverse().map((c) => (
+                  <Card key={c.id} card={c} size="sm" />
+                ))}
+              </div>
+              <div className="discard-history-actions">
+                <Button onClick={() => setShowDiscards(false)}>{t("table.close")}</Button>
+              </div>
+            </Modal>
             <div className="plays">
               {plays.length === 0 && (
                 <span className="turn-note">
@@ -308,7 +400,7 @@ export function Table({ net }: { net: NetState }) {
                 </span>
               )}
               {plays.map((p) => (
-                <div key={p.key} className="play-slot" data-play-key={p.key}>
+                <div key={p.key} className="play-slot" data-play-key={p.key} data-label={p.label}>
                   {p.from ? (
                     // Played as another card: the real card(s) underneath, what it became on top, see-through
                     <div

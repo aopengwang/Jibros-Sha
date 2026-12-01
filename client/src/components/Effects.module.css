@@ -217,6 +217,99 @@
   }
 }
 
+/* A card flying onto the discard pile: from its own size where it lay (--from-scale; faded in
+   from a seat, --from-opacity 0) to exactly the pile card's size and spot, and still fully
+   there as it lands, so the pile's card takes over from it without a jump. */
+.toPile {
+  animation-name: transferToPile;
+}
+
+@keyframes transferToPile {
+  0% {
+    opacity: calc(var(--from-opacity, 1) + (1 - var(--from-opacity, 1)) * 0.00);
+    transform: translate(calc(-50% + var(--dx) * 1.000), calc(-50% + var(--dy) * 1.000 - 0px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.000 + 0.000)) rotate(0.0deg);
+  }
+  5% {
+    opacity: calc(var(--from-opacity, 1) + (1 - var(--from-opacity, 1)) * 0.50);
+    transform: translate(calc(-50% + var(--dx) * 0.902), calc(-50% + var(--dy) * 0.902 - 10.9px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.098 + 0.024)) rotate(-1.8deg);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.810), calc(-50% + var(--dy) * 0.810 - 20.2px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.190 + 0.045)) rotate(-3.4deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.722), calc(-50% + var(--dy) * 0.722 - 27.6px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.278 + 0.061)) rotate(-4.6deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.640), calc(-50% + var(--dy) * 0.640 - 32.6px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.360 + 0.072)) rotate(-5.4deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.563), calc(-50% + var(--dy) * 0.563 - 35.3px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.438 + 0.078)) rotate(-5.9deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.490), calc(-50% + var(--dy) * 0.490 - 36px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.510 + 0.080)) rotate(-6.0deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.423), calc(-50% + var(--dy) * 0.423 - 34.9px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.577 + 0.078)) rotate(-5.8deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.360), calc(-50% + var(--dy) * 0.360 - 32.6px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.640 + 0.072)) rotate(-5.4deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.302), calc(-50% + var(--dy) * 0.302 - 29.3px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.698 + 0.065)) rotate(-4.9deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.250), calc(-50% + var(--dy) * 0.250 - 25.5px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.750 + 0.057)) rotate(-4.2deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.202), calc(-50% + var(--dy) * 0.202 - 21.4px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.798 + 0.048)) rotate(-3.6deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.160), calc(-50% + var(--dy) * 0.160 - 17.3px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.840 + 0.039)) rotate(-2.9deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.122), calc(-50% + var(--dy) * 0.122 - 13.5px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.878 + 0.030)) rotate(-2.3deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.090), calc(-50% + var(--dy) * 0.090 - 10px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.910 + 0.022)) rotate(-1.7deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.063), calc(-50% + var(--dy) * 0.063 - 7px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.938 + 0.016)) rotate(-1.2deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.040), calc(-50% + var(--dy) * 0.040 - 4.5px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.960 + 0.010)) rotate(-0.8deg);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.022), calc(-50% + var(--dy) * 0.022 - 2.5px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.978 + 0.006)) rotate(-0.4deg);
+  }
+  90% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.010), calc(-50% + var(--dy) * 0.010 - 1.1px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.990 + 0.003)) rotate(-0.2deg);
+  }
+  95% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.003), calc(-50% + var(--dy) * 0.003 - 0.3px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 0.997 + 0.001)) rotate(-0.0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.000), calc(-50% + var(--dy) * 0.000 - 0px)) scale(calc(var(--from-scale, 1) + (1 - var(--from-scale, 1)) * 1.000 + 0.000)) rotate(-0.0deg);
+  }
+}
 /* the deck ran out: the discard pile gathers onto the deck's spot, is riffled twice (halves
    split left and right and fall back together) and settles as the new deck */
 .shuffle {

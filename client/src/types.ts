@@ -56,6 +56,8 @@ export interface GameView {
   phase: string | null;
   draw_pile: number;
   discard_pile: number;
+  /** The discard pile's cards, oldest first (older servers and fixtures: absent). */
+  discard_cards?: Card[];
   processing: Card[];
   attack_range: number;
   players: PlayerView[];

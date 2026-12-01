@@ -21,6 +21,8 @@ def view_for(game: Game, seat: int) -> dict[str, Any]:
         "phase": str(game.phase) if game.phase else None,
         "draw_pile": len(game.draw_pile),
         "discard_pile": len(game.discard_pile),
+        # the discard pile's cards, oldest first (public: anyone may look through it)
+        "discard_cards": [c.to_dict() for c in game.discard_pile],
         "processing": [c.to_dict() for c in game.processing],
         "attack_range": game.attack_range(me),
         "players": [

@@ -177,6 +177,27 @@ select:focus-visible {
   color: var(--ik-text-muted);
   white-space: nowrap;
 }
+/* the discard pile is a button: its top card (or empty slot), click to look through it */
+.pile-discard {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pile-discard:disabled { cursor: default; }
+.pile-discard:not(:disabled):hover > :first-child { filter: brightness(1.08); }
+.pile-discard:focus-visible { outline: 2px solid var(--ik-gold); outline-offset: 3px; border-radius: var(--ik-radius-md); }
+.discard-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ik-space-2);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+.discard-history-actions { display: flex; justify-content: flex-end; margin-top: var(--ik-space-3); }
 .pile-empty {
   width: 64px;
   height: 90px;

@@ -324,6 +324,21 @@ group("log text", () => {
     ];
     expect(recentPlays(log).map((p) => p.seat)).toEqual([1, 0]);
   });
+
+  it("discards go on the table, one per card, and everything clears as the phase ends", () => {
+    const dodge = { ...strike, id: 2, name: "dodge" };
+    const log = [
+      { type: "phase", seat: 0, phase: "play" },
+      { type: "use", seat: 0, card: strike, targets: [1] },
+      { type: "discard", seat: 1, cards: [strike, dodge], reason: "dismantle" },
+    ];
+    expect(recentPlays(log).map((p) => [p.key, p.card.id, p.label])).toEqual([
+      ["1", 1, "use"],
+      ["2:0", 1, "discard"],
+      ["2:1", 2, "discard"],
+    ]);
+    expect(recentPlays([...log, { type: "phase", seat: 0, phase: "discard" }])).toEqual([]); // a new phase: a clear table
+  });
 });
 
 group("net message handling", () => {

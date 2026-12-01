@@ -179,7 +179,8 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
 }
 
 export interface TablePlay {
-  key: number;
+  /** Its log entry's index; for a discard, also which of its cards: "12:0", "12:1"... */
+  key: string;
   card: Card;
   seat: number | null;
   label: string;
@@ -187,17 +188,28 @@ export interface TablePlay {
   from?: Card[];
 }
 
-/** Card faces worth showing on the table: recent uses/responses/judgments, newest last. */
-export function recentPlays(log: LogEntry[], limit = 6): TablePlay[] {
+/** The real card ids a table play stands for (a converted card: the cards spent on it). */
+export const playCardIds = (p: TablePlay): number[] => (p.from ? p.from.map((c) => c.id) : [p.card.id]);
+
+/**
+ * Card faces on the table, newest last: this phase's uses, responses, judgments and discards.
+ * They clear as the phase ends (or as newer ones push them off a full table), and are then
+ * shown on the discard pile instead.
+ */
+export function recentPlays(log: LogEntry[], limit = 12): TablePlay[] {
   const out: TablePlay[] = [];
   for (let i = log.length - 1; i >= 0 && out.length < limit; i--) {
     const e = log[i];
-    if (e.type === "turn_start") break;
+    if (e.type === "turn_start" || e.type === "phase") break;
     if (e.type === "use" || e.type === "respond") {
       const from = Array.isArray(e.subcards) && e.subcards.length ? (e.subcards as Card[]) : undefined;
-      out.push({ key: i, card: e.card, seat: e.seat, label: e.type, ...(from ? { from } : {}) });
+      out.push({ key: `${i}`, card: e.card, seat: e.seat, label: e.type, ...(from ? { from } : {}) });
+    } else if (e.type === "judge_result") out.push({ key: `${i}`, card: e.card, seat: e.seat, label: e.hit ? "hit" : "miss" });
+    else if (e.type === "discard" && Array.isArray(e.cards)) {
+      // (newest last: the entry's cards in order, pushed in reverse as the whole list is reversed)
+      const cards = e.cards as Card[];
+      for (let n = cards.length - 1; n >= 0; n--) out.push({ key: `${i}:${n}`, card: cards[n], seat: e.seat, label: "discard" });
     }
-    else if (e.type === "judge_result") out.push({ key: i, card: e.card, seat: e.seat, label: e.hit ? "hit" : "miss" });
   }
   return out.reverse();
 }

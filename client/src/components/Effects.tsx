@@ -14,6 +14,7 @@ import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
 import { play, playAll, playSfx, playStreak, type SoundName } from "../sound";
+import { setFlyingToPile } from "../pileFlights";
 import type { Card as CardData, LogEntry } from "../types";
 import { Card, CardBack } from "../ui/Card";
 import s from "./Effects.module.css";
@@ -36,13 +37,26 @@ import s from "./Effects.module.css";
 
 type Pt = { x: number; y: number };
 type Fx =
-  | { id: number; kind: "flight"; card: LogEntry["card"]; from: Pt; to: Pt; scale?: number; opacity?: number }
+  // (slot: the play's [data-play-key], followed while flying; ghost: it lands on the see-through copy)
+  | { id: number; kind: "flight"; card: LogEntry["card"]; from: Pt; to: Pt; scale?: number; opacity?: number; slot: string; ghost: boolean }
   | { id: number; kind: "line"; from: Pt; to: Pt }
   | { id: number; kind: "number"; at: Pt; text: string; heal: boolean }
   | { id: number; kind: "skill"; at: Pt; char: string; title: string; delay: number; gear: boolean }
   | { id: number; kind: "banner"; text: string }
   // a card changing hands: face up if you may see it, else face down
-  | { id: number; kind: "transfer"; card: CardData | null; from: Pt; to: Pt; delay: number }
+  // (toPile: flying onto the discard pile, which shows the card only once it has landed)
+  | {
+      id: number;
+      kind: "transfer";
+      card: CardData | null;
+      from: Pt;
+      to: Pt;
+      delay: number;
+      toPile?: boolean;
+      /** (onto the pile) its size at the start, as a share of the pile card's; and if it fades in */
+      fromScale?: number;
+      fadeIn?: boolean;
+    }
   // the discard pile shuffled into a new deck (the deck ran out)
   | { id: number; kind: "shuffle"; from: Pt; at: Pt };
 
@@ -101,6 +115,17 @@ const MARKS = new Set(["communism", "sharing"]);
 const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a deal to 8 is 32 cards)
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** A card leaving the table for the discard pile, and where it lay (screen pixels, its centre). */
+export interface ToDiscard {
+  card: CardData;
+  x: number;
+  y: number;
+  /** its width there (screen pixels) */
+  w: number;
+}
+/** The window event Table sends with the cards (ToDiscard[]) that just left the table. */
+export const TO_DISCARD = "sgs:to-discard";
 
 /** Most cards one move shows flying (a huge discard shouldn't go on for seconds). */
 const MAX_CARD_MOVES = 8;
@@ -455,8 +480,19 @@ export function Effects({
         transfer(cards, e.target != null ? seat(e.target) : middle(), seat(e.seat));
       }
       if (e.type === "give") transfer([e.card ?? null], seat(e.seat), seat(e.target));
-      // Discarded cards fly face up from the player to the discard pile.
-      if (e.type === "discard" && Array.isArray(e.cards) && e.cards.length) transfer(e.cards, seat(e.seat), discards());
+      // Discarded cards fly face up from the player onto the table (each to its own spot there;
+      // straight to the discard pile if the table has no room for it). They go on to the pile
+      // as they leave the table (see the "sgs:to-discard" listener).
+      if (e.type === "discard" && Array.isArray(e.cards))
+        (e.cards as CardData[]).forEach((card, n) => {
+          const spot = document.querySelector(`[data-play-key="${i}:${n}"] .card`);
+          const from = seat(e.seat);
+          const to = spot ? centre(spot) : discards();
+          if (!from || !to) return;
+          const delay = wait + queued++ * TRANSFER_STAGGER;
+          // (from a seat straight onto the pile: it grows from small and fades in, as other flights do)
+          add({ kind: "transfer", card, from, to, delay, ...(spot ? {} : { toPile: true, fromScale: 0.6, fadeIn: true }) });
+        });
       if (e.type === "pick" && e.card) transfer([e.card], middle(), seat(e.seat)); // a Harvest pick
       // Yilong Ma launched (SpaceX, for the rest of the play phase): each Strike of his that
       // hits sends a missile into its target (a Dodged or blocked one doesn't)
@@ -485,7 +521,16 @@ export function Effects({
         const slot = document.querySelector(`[data-play-key="${i}"]`);
         const ghost = slot?.querySelector(".play-as .card");
         const to = centre(ghost ?? slot?.querySelector(".card") ?? slot ?? null);
-        if (from && to) add({ kind: "flight", card: e.card, from, to, ...(ghost ? { scale: GHOST.scale, opacity: GHOST.opacity } : {}) });
+        if (from && to)
+          add({
+            kind: "flight",
+            card: e.card,
+            from,
+            to,
+            slot: `${i}`,
+            ghost: !!ghost,
+            ...(ghost ? { scale: GHOST.scale, opacity: GHOST.opacity } : {}),
+          });
       }
       if ((e.type === "use" || e.type === "skill") && Array.isArray(e.targets)) {
         const from = seat(e.seat);
@@ -501,12 +546,82 @@ export function Effects({
       }
       if (e.type === "turn_start" && e.seat === you) add({ kind: "banner", text: t("table.yourTurn") });
     }
+    startFx(made);
+  }, [log, you]);
+
+  // Cards leaving the table (the phase ended, or newer ones pushed them off) that went to
+  // the discard pile fly there from where they lay (Table.tsx sends where that was).
+  useEffect(() => {
+    const onLeave = (ev: Event) => {
+      const el = layer.current;
+      if (!el || reducedMotion()) return;
+      const pileCard = document.querySelector('[data-pile="discard"] > :first-child');
+      const to = centreIn(el, pileCard);
+      const pileW = pileCard?.getBoundingClientRect().width;
+      if (!to || !pileW) return;
+      const base = el.getBoundingClientRect();
+      const zoom = el.offsetWidth ? base.width / el.offsetWidth : 1;
+      const made: Fx[] = [];
+      (ev as CustomEvent<ToDiscard[]>).detail.slice(-MAX_CARD_MOVES).forEach(({ card, x, y, w }, n) => {
+        const from = { x: (x - base.left) / zoom, y: (y - base.top) / zoom };
+        // it starts the size it lay on the table, and lands the pile card's size
+        made.push({ id: nextId.current++, kind: "transfer", card, from, to, delay: n * TRANSFER_STAGGER, toPile: true, fromScale: w / pileW });
+      });
+      startFx(made);
+    };
+    window.addEventListener(TO_DISCARD, onLeave);
+    return () => window.removeEventListener(TO_DISCARD, onLeave);
+  }, []);
+
+  function startFx(made: Fx[]) {
     if (!made.length) return;
+    // cards flying onto the discard pile: the pile leaves them out until they land
+    const toPile = made.flatMap((f) => (f.kind === "transfer" && f.toPile && f.card ? [f.card.id] : []));
+    setFlyingToPile(toPile, true);
     setFx((live) => [...live, ...made].slice(-MAX_LIVE));
     const ids = new Set(made.map((f) => f.id));
     const longest = Math.max(...made.map((f) => LIFE[f.kind] + ("delay" in f ? f.delay : 0)));
-    window.setTimeout(() => setFx((live) => live.filter((f) => !ids.has(f.id))), longest / fxSpeed() + 50);
-  }, [log, you]);
+    window.setTimeout(() => {
+      setFx((live) => live.filter((f) => !ids.has(f.id)));
+      setFlyingToPile(toPile, false); // (in case a flight never finished: dropped, or the tab hidden)
+    }, longest / fxSpeed() + 50);
+  }
+
+  /**
+   * A played card's flight keeps aiming at its spot on the table while it flies: a quicker
+   * play arriving behind it makes room in the (centred) row and moves that spot, and the card
+   * must still land on it. Each frame it re-reads where the spot is; where it took off from
+   * stays put (--dx/--dy are measured from the spot).
+   */
+  const followers = useRef(new Map<number, number>()); // flight id -> its frame request
+  const followSlot = (f: Extract<Fx, { kind: "flight" }>) => (node: HTMLSpanElement | null) => {
+    if (!node) {
+      cancelAnimationFrame(followers.current.get(f.id) ?? 0);
+      followers.current.delete(f.id);
+      return;
+    }
+    if (followers.current.has(f.id)) return;
+    const until = performance.now() + LIFE.flight / fxSpeed() + 100;
+    const step = () => {
+      const lay = layer.current;
+      const slot = document.querySelector(`[data-play-key="${f.slot}"]`);
+      const target = (f.ghost ? slot?.querySelector(".play-as .card") : null) ?? slot?.querySelector(".card") ?? null;
+      const to = lay ? centreIn(lay, target) : null;
+      if (to) {
+        node.style.left = `${to.x}px`;
+        node.style.top = `${to.y}px`;
+        node.style.setProperty("--dx", `${f.from.x - to.x}px`);
+        node.style.setProperty("--dy", `${f.from.y - to.y}px`);
+      }
+      if (performance.now() < until) followers.current.set(f.id, requestAnimationFrame(step));
+    };
+    followers.current.set(f.id, requestAnimationFrame(step));
+  };
+
+  /** A card flying onto the discard pile has landed: the pile shows it now. */
+  const landed = (f: Fx) => (ev: React.AnimationEvent<HTMLElement>) => {
+    if (ev.target === ev.currentTarget && f.kind === "transfer" && f.toPile && f.card) setFlyingToPile([f.card.id], false);
+  };
 
   return (
     <div ref={layer} className={`${s.layer} fx-layer`} aria-hidden="true">
@@ -540,7 +655,13 @@ export function Effects({
             "--end-opacity": f.opacity ?? 1,
           } as CSSProperties;
           return (
-            <span key={f.id} className={`${s.flight} card-flight`} style={style} onAnimationStart={cardMoveStarted}>
+            <span
+              key={f.id}
+              ref={followSlot(f)}
+              className={`${s.flight} card-flight`}
+              style={style}
+              onAnimationStart={cardMoveStarted}
+            >
               <Card card={f.card} size={playSize} tip={false} />
             </span>
           );
@@ -552,14 +673,16 @@ export function Effects({
             "--dx": `${f.from.x - f.to.x}px`,
             "--dy": `${f.from.y - f.to.y}px`,
             "--delay": `${f.delay / fxSpeed()}ms`,
+            ...(f.toPile ? { "--from-scale": f.fromScale ?? 1, "--from-opacity": f.fadeIn ? 0 : 1 } : {}),
           } as CSSProperties;
           return (
             <span
               key={f.id}
-              className={`${s.transfer} card-transfer`}
+              className={`${s.transfer} ${f.toPile ? s.toPile : ""} card-transfer`}
               style={style}
               data-face={f.card ? "up" : "down"}
               onAnimationStart={cardMoveStarted}
+              onAnimationEnd={landed(f)}
             >
               {f.card ? <Card card={f.card} size="sm" tip={false} /> : <CardBack size="sm" />}
             </span>
