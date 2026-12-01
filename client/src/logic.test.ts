@@ -4,7 +4,7 @@ import { _setLangForTests } from "./i18n";
 import { describe, recentPlays } from "./describe";
 import { HAND_MIN_STEP, LAYOUT, PROMPT_RESERVE, handRow, opponentOrder, overlaps, plaqueHeightFor, sizeTier, tableLayout } from "./layout";
 import { soundsFor } from "./components/Effects";
-import { CARD_STEP, audibleSpan, playSchedule } from "./sound";
+import { audibleSpan } from "./sound";
 import { PHONE_SCALE, SCALE, autoScale } from "./uiScale";
 import { _reset, getState, onMessage } from "./net";
 import {
@@ -284,22 +284,10 @@ group("sounds", () => {
     const e = (type: string, more: Record<string, unknown> = {}) => ({ type, ...more });
     expect(
       soundsFor([e("use"), e("respond"), e("equip"), e("damage"), e("recover"), e("death"), e("draw"), e("turn_start", { seat: 2 })], 2),
-    ).toEqual(["card", "card", "equip", "damage", "heal", "death", "card", "turn"]);
+    ).toEqual(["equip", "damage", "heal", "death", "turn"]);
     expect(soundsFor([e("turn_start", { seat: 1 })], 2)).toEqual([]); // someone else's turn: no bell
-    // cards moving anywhere make the card sound, once per card (anyone's draw, discards,
-    // cards changing hands), so the count can be heard; capped for huge moves
-    const cards = (n: number) => Array.from({ length: n }, () => "card");
-    expect(soundsFor([e("draw", { seat: 1, count: 2 }), e("discard", { seat: 1 }), e("take"), e("give")], 2)).toEqual(cards(5));
-    expect(soundsFor([e("discard", { seat: 1, cards: [{}, {}, {}] })], 2)).toEqual(cards(3));
-    expect(soundsFor([e("draw", { seat: 1, count: 30 })], 2)).toEqual(cards(8));
-    // every card sound plays; other sounds once each
-    // every card flick plays, CARD_STEP apart (in step with the cards flying); others once
-    expect(playSchedule(["card", "damage", "card", "damage", "card"])).toEqual([
-      ["card", 0],
-      ["damage", 0],
-      ["card", CARD_STEP],
-      ["card", CARD_STEP * 2],
-    ]);
+    // cards moving never sound from the log: each card animation plays its own as it starts
+    expect(soundsFor([e("draw", { seat: 1, count: 2 }), e("discard", { seat: 1 }), e("take"), e("give")], 2)).toEqual([]);
     expect(soundsFor([e("reshuffle", { draw_pile: 80 })], 2)).toEqual(["shuffle"]);
     expect(soundsFor([e("game_over", { winners: [0, 2] })], 2)).toEqual(["victory"]);
     expect(soundsFor([e("game_over", { winners: [0, 1] })], 2)).toEqual(["defeat"]);

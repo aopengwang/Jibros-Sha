@@ -13,7 +13,7 @@ import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
-import { CARD_STEP, play, playAll, playSfx, playStreak, type SoundName } from "../sound";
+import { play, playAll, playSfx, playStreak, type SoundName } from "../sound";
 import type { Card as CardData, LogEntry } from "../types";
 import { Card, CardBack } from "../ui/Card";
 import s from "./Effects.module.css";
@@ -57,8 +57,17 @@ const LIFE = { flight: 520, line: 1100, number: 1200, banner: 1500, skill: 1500,
 // Draws after a reshuffle wait for it: the new deck is dealt from once it's shuffled.
 const SHUFFLE_DEAL = 1250;
 const SHUFFLE_CARDS = 7;
-// Cards on the move leave one after another, each with its flick (CARD_STEP apart, sound.ts).
-const TRANSFER_STAGGER = CARD_STEP * 1000;
+// Cards on the move leave one after another, this far apart (ms).
+const TRANSFER_STAGGER = 160;
+
+/**
+ * The card sound: one for every card animation that starts moving (a card flying to the
+ * battlefield, or changing hands), the moment it starts, so sound and motion are 1 to 1.
+ * (animationstart bubbles: only the flying element's own animation counts, not its contents'.)
+ */
+const cardMoveStarted = (ev: React.AnimationEvent<HTMLElement>) => {
+  if (ev.target === ev.currentTarget) play("card");
+};
 // Two skills of the same player in one moment take turns in the same spot (the next one
 // lands as the last one fades), at most three in a row.
 const SKILL_STAGGER = 950;
@@ -93,25 +102,14 @@ const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** Most cards one move shows flying and makes flick (a huge discard shouldn't go on for seconds). */
+/** Most cards one move shows flying (a huge discard shouldn't go on for seconds). */
 const MAX_CARD_MOVES = 8;
 
-/** How many card flicks a log entry makes: one per card that moves (drawn, discarded, taken,
- *  given, picked up, played), so you can count them by ear (draw 2 = two flicks). */
-export function cardMoves(e: LogEntry): number {
-  if (e.type === "use" || e.type === "respond") return 1;
-  if (!["draw", "discard", "take", "give", "pick"].includes(e.type)) return 0;
-  const n = e.type === "draw" ? Number(e.count) || 1 : Array.isArray(e.cards) ? e.cards.length || 1 : 1;
-  return Math.min(n, MAX_CARD_MOVES);
-}
-
-/** The sounds for a batch of new log entries (exported for unit tests). Card flicks come in
- *  the order the cards move, one per card; playAll spaces them CARD_STEP apart, in step
- *  with the cards flying (see the transfers below). */
+/** The sounds for a batch of new log entries (exported for unit tests). Never the card
+ *  sound: that comes from the card animations themselves (see cardMoveStarted). */
 export function soundsFor(entries: LogEntry[], you: number): SoundName[] {
   const out: SoundName[] = [];
   for (const e of entries) {
-    for (let i = cardMoves(e); i > 0; i--) out.push("card");
     if (e.type === "equip") out.push("equip");
     else if (e.type === "damage") out.push("damage");
     else if (e.type === "recover") out.push("heal");
@@ -427,20 +425,18 @@ export function Effects({
     const deck = () => centre(document.querySelector('[data-pile="draw"] > :first-child'));
     const discards = () => centre(document.querySelector('[data-pile="discard"] > :first-child'));
     let wait = 0; // after a reshuffle in this batch, later cards wait for the new deck
-    // Cards leave one after another across the whole batch (the deal goes round the table),
-    // each as its flick sounds: card k of the batch at k * CARD_STEP (playAll's spacing).
-    let moved = 0; // card flicks before this entry's, in this batch
-    let movedBefore = 0;
-    const transfer = (cards: (CardData | null)[], from: Pt | null, to: Pt | null) => {
+    // Cards leave one after another across the whole batch, TRANSFER_STAGGER apart; the
+    // opening deal goes to everyone at once (so the first player's own draw isn't held up).
+    let queued = 0; // cards already sent flying in this batch
+    const transfer = (cards: (CardData | null)[], from: Pt | null, to: Pt | null, together = false) => {
       if (!from || !to) return;
-      cards
-        .slice(0, MAX_CARD_MOVES)
-        .forEach((card, n) => add({ kind: "transfer", card, from, to, delay: wait + (movedBefore + n) * TRANSFER_STAGGER }));
+      cards.slice(0, MAX_CARD_MOVES).forEach((card, n) => {
+        const k = together ? n : queued++;
+        add({ kind: "transfer", card, from, to, delay: wait + k * TRANSFER_STAGGER });
+      });
     };
     for (let i = start; i < log.length; i++) {
       const e = log[i];
-      movedBefore = moved;
-      moved += cardMoves(e);
       if (e.type === "reshuffle") {
         const from = discards();
         const at = deck();
@@ -452,13 +448,15 @@ export function Effects({
       // Drawn cards leave the deck for the drawer: face up for your own (you see them), else face down.
       if (e.type === "draw" && typeof e.count === "number" && e.count > 0) {
         const cards: (CardData | null)[] = Array.isArray(e.cards) ? e.cards : Array.from({ length: e.count }, () => null);
-        transfer(cards, deck(), seat(e.seat));
+        transfer(cards, deck(), seat(e.seat), e.reason === "deal");
       }
       if (e.type === "take") {
         const cards: (CardData | null)[] = Array.isArray(e.cards) ? e.cards : [e.card ?? null];
         transfer(cards, e.target != null ? seat(e.target) : middle(), seat(e.seat));
       }
       if (e.type === "give") transfer([e.card ?? null], seat(e.seat), seat(e.target));
+      // Discarded cards fly face up from the player to the discard pile.
+      if (e.type === "discard" && Array.isArray(e.cards) && e.cards.length) transfer(e.cards, seat(e.seat), discards());
       if (e.type === "pick" && e.card) transfer([e.card], middle(), seat(e.seat)); // a Harvest pick
       // Yilong Ma launched (SpaceX, for the rest of the play phase): each Strike of his that
       // hits sends a missile into its target (a Dodged or blocked one doesn't)
@@ -542,7 +540,7 @@ export function Effects({
             "--end-opacity": f.opacity ?? 1,
           } as CSSProperties;
           return (
-            <span key={f.id} className={`${s.flight} card-flight`} style={style}>
+            <span key={f.id} className={`${s.flight} card-flight`} style={style} onAnimationStart={cardMoveStarted}>
               <Card card={f.card} size={playSize} tip={false} />
             </span>
           );
@@ -556,7 +554,13 @@ export function Effects({
             "--delay": `${f.delay / fxSpeed()}ms`,
           } as CSSProperties;
           return (
-            <span key={f.id} className={`${s.transfer} card-transfer`} style={style} data-face={f.card ? "up" : "down"}>
+            <span
+              key={f.id}
+              className={`${s.transfer} card-transfer`}
+              style={style}
+              data-face={f.card ? "up" : "down"}
+              onAnimationStart={cardMoveStarted}
+            >
               {f.card ? <Card card={f.card} size="sm" tip={false} /> : <CardBack size="sm" />}
             </span>
           );

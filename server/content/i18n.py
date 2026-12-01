@@ -63,7 +63,7 @@ ZH_HEROES: dict[str, str] = {
     "sun_quan": "孙权", "gan_ning": "甘宁", "lu_meng": "吕蒙", "huang_gai": "黄盖",
     "zhou_yu": "周瑜", "da_qiao": "大乔", "lu_xun": "陆逊", "sun_shangxiang": "孙尚香",
     "hua_tuo": "华佗", "lu_bu": "吕布", "diaochan": "貂蝉",
-    "chairman": "主席", "marks": "马克思", "donald": "川建国", "diddy": "滴滴",
+    "chairman": "主习", "marks": "马克思", "donald": "川建国", "diddy": "滴滴",
     "yilong_ma": "马一龙", "mr_liang": "梁武锋", "kim": "金三胖",
     "sam_altman": "奥特曼", "dario": "达里奥", "jensen_huang": "黄仁勋", "jeffery": "杰弗里",
 }

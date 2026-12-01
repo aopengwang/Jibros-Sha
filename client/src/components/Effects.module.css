@@ -129,28 +129,91 @@
   position: absolute;
   opacity: 0;
   transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
-  animation: transfer calc(760ms * var(--fx-slow, 1)) var(--ik-ease-out) var(--delay, 0ms) forwards;
+  /* linear between the keyframes: the easing is built into them (one smooth arc; an ease
+     per segment made it stop and start at each keyframe) */
+  animation: transfer calc(760ms * var(--fx-slow, 1)) linear var(--delay, 0ms) forwards;
 }
 
 @keyframes transfer {
   0% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6) rotate(-10deg);
+    opacity: 0.00;
+    transform: translate(calc(-50% + var(--dx) * 1.000), calc(-50% + var(--dy) * 1.000 + 0.0px)) scale(0.600) rotate(-10.0deg);
   }
-  12% {
+  5% {
+    opacity: 0.50;
+    transform: translate(calc(-50% + var(--dx) * 0.886), calc(-50% + var(--dy) * 0.886 - 15.4px)) scale(0.691) rotate(-6.8deg);
+  }
+  10% {
     opacity: 1;
-    transform: translate(calc(-50% + var(--dx) * 0.9), calc(-50% + var(--dy) * 0.9 - 10px)) scale(0.9) rotate(-6deg);
+    transform: translate(calc(-50% + var(--dx) * 0.779), calc(-50% + var(--dy) * 0.779 - 28.2px)) scale(0.777) rotate(-3.8deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.678), calc(-50% + var(--dy) * 0.678 - 37.3px)) scale(0.857) rotate(-1.0deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.585), calc(-50% + var(--dy) * 0.585 - 42.4px)) scale(0.932) rotate(1.6deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.498), calc(-50% + var(--dy) * 0.498 - 44.0px)) scale(0.999) rotate(4.0deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.419), calc(-50% + var(--dy) * 0.419 - 42.6px)) scale(0.976) rotate(3.3deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.346), calc(-50% + var(--dy) * 0.346 - 39.0px)) scale(0.954) rotate(2.8deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.280), calc(-50% + var(--dy) * 0.280 - 33.9px)) scale(0.934) rotate(2.2deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.221), calc(-50% + var(--dy) * 0.221 - 28.2px)) scale(0.916) rotate(1.8deg);
   }
   50% {
-    transform: translate(calc(-50% + var(--dx) * 0.5), calc(-50% + var(--dy) * 0.5 - 44px)) scale(1) rotate(4deg);
-  }
-  82% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(0.85) rotate(0deg);
+    transform: translate(calc(-50% + var(--dx) * 0.170), calc(-50% + var(--dy) * 0.170 - 22.3px)) scale(0.901) rotate(1.4deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.125), calc(-50% + var(--dy) * 0.125 - 16.8px)) scale(0.887) rotate(1.0deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.087), calc(-50% + var(--dy) * 0.087 - 11.8px)) scale(0.876) rotate(0.7deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.055), calc(-50% + var(--dy) * 0.055 - 7.6px)) scale(0.867) rotate(0.4deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.031), calc(-50% + var(--dy) * 0.031 - 4.3px)) scale(0.859) rotate(0.2deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.014), calc(-50% + var(--dy) * 0.014 - 1.9px)) scale(0.854) rotate(0.1deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.003), calc(-50% + var(--dy) * 0.003 - 0.5px)) scale(0.851) rotate(0.0deg);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.000), calc(-50% + var(--dy) * 0.000 - 0.0px)) scale(0.850) rotate(0.0deg);
+  }
+  92% {
+    opacity: 0.53;
+    transform: translate(calc(-50% + var(--dx) * 0.000), calc(-50% + var(--dy) * 0.000 - 0.0px)) scale(0.710) rotate(0.0deg);
   }
   100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.55) rotate(0deg);
+    opacity: 0.00;
+    transform: translate(calc(-50% + var(--dx) * 0.000), calc(-50% + var(--dy) * 0.000 - 0.0px)) scale(0.550) rotate(0.0deg);
   }
 }
 
