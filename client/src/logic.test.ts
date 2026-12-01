@@ -136,6 +136,9 @@ group("selection: responses and discards", () => {
 group("layout", () => {
   it("next player sits on your right, previous on your left", () => {
     expect(opponentOrder(2, 5)).toEqual([3, 4, 0, 1]);
+    // places swapped round the table (Long March): seats follow the table order
+    expect(opponentOrder(2, 5, [1, 0, 2, 3, 4])).toEqual([3, 4, 1, 0]);
+    expect(opponentOrder(0, 4, [1, 0, 2, 3])).toEqual([2, 3, 1]);
     const { seats } = tableLayout(4, 1200, 500)!;
     expect(seats[0].left).toBeGreaterThan(600);
     expect(seats[3].left + seats[3].width).toBeLessThan(600);

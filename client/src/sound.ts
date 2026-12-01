@@ -364,7 +364,8 @@ function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {
 }
 
 /** Play skill `name`'s sound file if there is one, otherwise the built-in `fallback`. */
-export function playSfx(name: string, fallback: SoundName, delay = 0): void {
+/** `volume`: how loud this file plays, relative to the rest (1 = as recorded). */
+export function playSfx(name: string, fallback: SoundName, delay = 0, volume = 1): void {
   if (prefs.muted || prefs.volume === 0) return;
   const c = audio();
   if (!c || c.state !== "running") return;
@@ -378,7 +379,13 @@ export function playSfx(name: string, fallback: SoundName, delay = 0): void {
     }
     const src = c.createBufferSource();
     src.buffer = buf;
-    src.connect(master!);
+    if (volume !== 1) {
+      const gain = c.createGain();
+      gain.gain.value = volume;
+      src.connect(gain).connect(master!);
+    } else {
+      src.connect(master!);
+    }
     src.start(c.currentTime + 0.01 + delay);
     (w.__sgsSounds ??= []).push(`sfx:${name}`);
   });

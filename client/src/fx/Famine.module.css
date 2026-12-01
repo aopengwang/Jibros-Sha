@@ -1,0 +1,215 @@
+/* The Great Famine (famine.ts): the haze settles (0–15%), the board cracks from the middle
+   (8–50%), each starving player's card parches and splits (from its --at), the name is
+   stamped (20%), and everything fades as the Supply Shortages land (82–100%).
+   --life is the whole length; --at a fraction of it. */
+.famine {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  animation: fadeAll var(--life) linear forwards;
+}
+
+@keyframes fadeAll {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* hot, dusty air over the whole table */
+.haze {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(214, 150, 60, 0.22), rgba(120, 66, 20, 0.5) 85%),
+    rgba(170, 110, 40, 0.16);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: haze var(--life) ease-out forwards;
+}
+
+@keyframes haze {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* a merciless sun bleaching the top of the table */
+.sun {
+  position: absolute;
+  left: 50%;
+  top: -30%;
+  width: 70%;
+  height: 70%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 228, 160, 0.55), rgba(255, 190, 90, 0.18) 45%, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: sun var(--life) ease-in-out forwards;
+}
+
+@keyframes sun {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
+.cracks {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+/* each crack draws itself from its root outwards, starting at its --at */
+.crack,
+.crackEdge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: crack calc(var(--life) * 0.16) ease-out forwards;
+  animation-delay: calc(var(--life) * var(--at));
+}
+
+.crack {
+  stroke: #2b1607;
+}
+
+/* the sun-baked lip along each crack */
+.crackEdge {
+  stroke: rgba(238, 196, 128, 0.55);
+}
+
+@keyframes crack {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* a starving player's card: it browns and dries, and dust blows off it */
+.parched {
+  position: absolute;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(160, 100, 40, 0.2), rgba(92, 50, 16, 0.55)),
+    rgba(196, 140, 70, 0.25);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: parch calc(var(--life) * 0.5) ease-out forwards;
+  animation-delay: calc(var(--life) * var(--at));
+}
+
+@keyframes parch {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  30%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.dust {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  width: 40%;
+  aspect-ratio: 1;
+  margin-left: -20%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 170, 110, 0.75), rgba(190, 140, 80, 0) 70%);
+  mix-blend-mode: normal;
+  opacity: 0;
+  animation: dust calc(var(--life) * 0.45) ease-out forwards;
+  animation-delay: calc(var(--life) * (var(--at) + var(--d) + 0.04));
+}
+
+@keyframes dust {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), -60%) scale(1.6);
+  }
+}
+
+/* the skill's name, scorched into the middle of the board */
+.title {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%) scale(1.6);
+  font-family: var(--ik-font-display, serif);
+  font-size: clamp(28px, 5vw, 56px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #f2d9a6;
+  text-shadow:
+    0 0 2px #3a1d06,
+    0 2px 0 #3a1d06,
+    0 0 18px rgba(255, 170, 60, 0.7);
+  opacity: 0;
+  animation: title var(--life) ease-out forwards;
+}
+
+.titleZh {
+  font-family: var(--ik-font-brush, var(--ik-font-display, serif));
+  letter-spacing: 0.2em;
+}
+
+@keyframes title {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+  26% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .famine,
+  .famine * {
+    animation-duration: 1ms !important;
+  }
+}

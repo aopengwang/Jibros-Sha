@@ -1,0 +1,90 @@
+/* Biden's Dementia (huh.ts): positioned over his hero card. --life is the whole length. */
+.huh {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.big,
+.little {
+  position: absolute;
+  font-family: var(--ik-font-display, serif);
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe27a;
+  text-shadow:
+    0 0 2px #2a1c05,
+    0 3px 0 #2a1c05,
+    0 0 16px rgba(255, 210, 90, 0.85);
+}
+
+/* the big one, popping up over the middle of the card and wobbling as he tries to remember */
+.big {
+  left: 50%;
+  top: 6%; /* (over his head: the skill's seal takes the middle of the card) */
+  font-size: 120px;
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  animation: big var(--life) cubic-bezier(0.25, 1.5, 0.45, 1) forwards;
+}
+
+@keyframes big {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(-25deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1) rotate(10deg);
+  }
+  35% {
+    transform: translate(-50%, -50%) scale(1) rotate(-8deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1) rotate(6deg);
+  }
+  65% {
+    transform: translate(-50%, -50%) scale(1) rotate(-4deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -60%) scale(0.95);
+  }
+}
+
+/* little ones bobbing round his head */
+.little {
+  left: var(--x);
+  top: var(--y);
+  font-size: 40px;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  animation: little calc(var(--life) * 0.85) ease-out forwards;
+  animation-delay: calc(var(--life) * var(--d));
+}
+
+@keyframes little {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1) rotate(var(--tilt));
+  }
+  50% {
+    transform: translate(-50%, -65%) scale(1) rotate(calc(var(--tilt) * -0.6));
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(var(--tilt));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90%) scale(0.8) rotate(0deg);
+  }
+}

@@ -767,8 +767,8 @@ def test_fake_death_skips_only_the_play_phase_and_judges_damage():
 def test_custom_heroes_belong_to_our_own_factions():
     by_id = {h.id: str(h.kingdom) for h in HEROES}
     assert {h: by_id[h] for h in MODERN} == {
-        "chairman": "red", "marks": "red", "mr_liang": "red", "kim": "red",
-        "donald": "blue", "diddy": "purple", "yilong_ma": "blue", "jensen_huang": "blue",
+        "chairman": "red", "marks": "red", "mr_liang": "red", "kim": "red", "mao": "red",
+        "donald": "blue", "biden": "blue", "diddy": "purple", "yilong_ma": "blue", "jensen_huang": "blue",
         "dario": "purple", "sam_altman": "purple", "jeffery": "purple",
     }
     assert {by_id[h.id] for h in HEROES if not h.custom} <= {"wei", "shu", "wu", "qun"}  # (classics unchanged)
@@ -778,7 +778,7 @@ def test_modern_heroes_have_names_in_both_languages():
     en, zh = content_info(STANDARD, "en"), content_info(STANDARD, "zh")
     names = {h["id"]: h["name"] for h in zh["heroes"]}
     assert [names[h] for h in MODERN] == [
-        "主习", "马克思", "梁武锋", "金三胖", "川建国", "马一龙", "黄仁勋", "奥特曼", "达里奥", "杰弗里", "滴滴",
+        "主习", "马克思", "梁武锋", "金三胖", "毛", "川建国", "败登", "马一龙", "黄仁勋", "奥特曼", "达里奥", "杰弗里", "滴滴",
     ]
     assert en["skills"]["whats_up_beijing"]["title"] == "What's up Beijing!"
     assert en["skills"]["whats_up_beijing"]["tags"] == ["lord", "limited"]

@@ -25,6 +25,7 @@ def view_for(game: Game, seat: int) -> dict[str, Any]:
         "discard_cards": [c.to_dict() for c in game.discard_pile],
         "processing": [c.to_dict() for c in game.processing],
         "attack_range": game.attack_range(me),
+        "order": list(game.order),  # seats round the table in turn order (places can be swapped)
         "players": [
             {
                 "seat": p.seat,

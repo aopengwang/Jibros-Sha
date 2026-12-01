@@ -166,6 +166,14 @@ class Game:
         self.lord_seat = roles.index(Role.LORD)
 
         self.current = self.lord_seat  # the lord takes the first turn
+        # Where everyone sits, going round the table in turn order: seats by position. A seat
+        # number is who a player is; this is only where they sit (a skill may swap places).
+        self.order: list[int] = list(range(num_players))
+        # Who plays after this turn, if not simply the next seat round the table (Long March:
+        # whoever was next when the marcher moved keeps their turn). Cleared once used.
+        self.pass_to: int | None = None
+        # The damage that put the player now dying there (None: HP lost some other way).
+        self.dying_cause: Damage | None = None
         self.phase: Phase | None = None
         self.turn_number = 0
         self.turn_over = False
@@ -308,11 +316,25 @@ class Game:
         return [p for p in self.players if p.alive]
 
     def seats_from(self, start: int) -> list[int]:
-        n = len(self.players)
-        return [(start + i) % n for i in range(n)]
+        """Every seat, going round the table in turn order from `start`'s place."""
+        i = self.order.index(start)
+        return self.order[i:] + self.order[:i]
+
+    def swap_places(self, a: int, b: int) -> None:
+        """`a` and `b` change places at the table (logged with the new seating)."""
+        i, j = self.order.index(a), self.order.index(b)
+        self.order[i], self.order[j] = b, a
+        self._log("swap_places", seat=a, target=b, order=list(self.order))
 
     def next_alive(self, seat: int) -> int:
         for s in self.seats_from(seat)[1:]:
+            if self.players[s].alive:
+                return s
+        return seat
+
+    def prev_alive(self, seat: int) -> int:
+        """The living player whose turn comes just before `seat`'s."""
+        for s in reversed(self.seats_from(seat)[1:]):
             if self.players[s].alive:
                 return s
         return seat
@@ -372,6 +394,10 @@ class Game:
         that ignores armor gets through)?"""
         if self.equip_in(self.players[seat], EquipSlot.ARMOR) is None:
             return False
+        if card is not None and source is not None and source != seat:
+            src = self.players[source]
+            if any(s.ignores_armor(self, src) for s in self.skills_of(src)):
+                return False  # (Dementia: their cards don't notice anyone's armor)
         if card is not None and card.name == "strike" and source is not None:
             w = self.weapon_def(self.players[source])
             if w is not None and w.ignores_armor:
@@ -408,11 +434,12 @@ class Game:
         skills (min 1)."""
         if a == b:
             return 0
-        alive = [p.seat for p in self.players if p.alive]
+        alive = [s for s in self.order if self.players[s].alive]
         d = abs(alive.index(a) - alive.index(b))
         d = min(d, len(alive) - d)
         pa, pb = self.players[a], self.players[b]
-        d += sum(e.distance_in for _, e in self.equip_defs(pb))
+        if not any(s.ignores_horses(self, pa) for s in self.skills_of(pa)):
+            d += sum(e.distance_in for _, e in self.equip_defs(pb))
         d += sum(e.distance_out for _, e in self.equip_defs(pa))
         d += sum(s.distance_in(self, pb) for s in self.skills_of(pb))
         d += sum(s.distance_out(self, pa) for s in self.skills_of(pa))
@@ -712,17 +739,23 @@ class Game:
                 return answer
             req.error = err
 
+    def hold(self) -> Gen:
+        """If a big moment was logged since the last hold, wait for the table to show it (a
+        Beat; live rooms only). Skills call this to keep what follows a moment from showing
+        while it plays (Long March: the map first, then what the milestone does)."""
+        if self.beat_on is not None and len(self.log) > self.beat_mark:
+            new = self.log[self.beat_mark :]
+            self.beat_mark = len(self.log)
+            if any(self.beat_on(e) for e in new):
+                yield Beat()
+
     def trigger(self, event: Event, data: Any = None) -> Gen:
         """Fire `event` for every living player's skills (hero skills, then equipment),
         in seat order from the current player."""
         # Nearly everything that happens passes through here, so this is where the game holds
         # for a big moment just logged (a judgment's result, a death, an emblem, a reveal):
         # whatever this event sets off waits until the table has shown it.
-        if self.beat_on is not None and len(self.log) > self.beat_mark:
-            new = self.log[self.beat_mark :]
-            self.beat_mark = len(self.log)
-            if any(self.beat_on(e) for e in new):
-                yield Beat()
+        yield from self.hold()
         for seat in self.seats_from(self.current):
             p = self.players[seat]
             # (the one exception for the dead: their own skills that go off as they die)
@@ -1064,7 +1097,11 @@ class Game:
     def dying(self, seat: int, cause: Damage | None) -> Gen:
         p = self.players[seat]
         self._log("dying", seat=seat, hp=p.hp)
-        yield from self.trigger(Event.DYING, seat)
+        outer, self.dying_cause = self.dying_cause, cause
+        try:
+            yield from self.trigger(Event.DYING, seat)
+        finally:
+            self.dying_cause = outer
         for helper in self.seats_from(self.current):
             if p.hp > 0:
                 break
@@ -1132,8 +1169,13 @@ class Game:
             for seat in self.seats_from(self.lord_seat):
                 yield from self.draw(seat, STARTING_HAND, reason="deal")
             while True:
-                yield from self.take_turn(self.current)
-                self.current = self.next_alive(self.current)
+                seat = self.current
+                yield from self.take_turn(seat)
+                after, self.pass_to = self.pass_to, None
+                if after is None:
+                    self.current = self.next_alive(seat)
+                else:  # (if they've died since, the turn goes on round from their place)
+                    self.current = after if self.players[after].alive else self.next_alive(after)
         except GameOver as over:
             self.result = over.result
             self.phase = None
@@ -1167,7 +1209,11 @@ class Game:
             self.phase = phase
             self._log("phase", seat=seat, phase=str(phase))
             yield from self.trigger(Event.PHASE_START, phase)
-            yield from getattr(self, f"phase_{phase.value}")(p)
+            if phase in p.skip_phases:  # a skill skipped it just as it began (Sleepy Joe)
+                p.skip_phases.discard(phase)
+                self._log("phase_skipped", seat=seat, phase=str(phase))
+            elif p.alive and not self.turn_over:
+                yield from getattr(self, f"phase_{phase.value}")(p)
             yield from self.trigger(Event.PHASE_END, phase)
         self.phase = None
         if p.alive:

@@ -537,6 +537,15 @@
   animation: ghostDrift 3.2s ease-in-out infinite;
 }
 
+/* Sleepy Joe: face down until the next turn (the card's back: dark lacquer over the art) */
+.faceDown > :first-child {
+  /* (just the art: the Zs, name and seals on top stay bright) */
+  filter: grayscale(0.6) brightness(0.45) sepia(0.35);
+}
+
+/* (the little Zs drifting up off it while he sleeps are on the effects layer, over
+   everything: Effects.tsx, fx/Nap.module.css .snore) */
+
 @keyframes ghostDrift {
   50% {
     transform: translateY(-3px);

@@ -617,6 +617,11 @@ class SmartBot:
             t = weakest(es)
             # (it's a coin flip either way: worth it when we'd survive a backfire and it could kill)
             return Play(skill=s, targets=(t,)) if p.hp > 3 and game.players[t].hp <= 3 else None
+        if s == "great_famine":  # starve the table when it hurts more enemies than friends
+            hungry = [t for t in self._alive(game) if t != me
+                      and not game.has_in_judge(game.players[t], "supply_shortage")]
+            score = sum(-self.rel(game, me, t) for t in hungry)
+            return Play(skill=s) if score >= 1.5 else None
         if s == "whats_up_beijing":  # hide when hurt: nobody can reach us until our next turn
             return Play(skill=s) if p.hp <= 2 else None
         if s == "total_sanctions":  # a spare card to tie the hands of the enemy holding the most
@@ -946,6 +951,19 @@ class SmartBot:
             return sum(1 for c in game.players[me].hand if c.name == "strike") >= 2
         if req.reason == "reckless_fury":
             return any(c.name in ("strike", "duel") for c in game.players[me].hand)
+        if req.reason == "sleepy_joe":  # nap when hurt, or with nothing to attack with anyway
+            p = game.players[me]
+            return p.hp <= 2 or not any(c.name in ("strike", "duel") for c in p.hand)
+        if req.reason == "presidential_pardon":  # pardon our own side only
+            return req.about == me or r >= FRIEND
+        if req.reason == "long_march":  # march on unless the next milestone would cost too much HP
+            p = game.players[me]
+            li = p.tokens.get("li", 0) + 1
+            if li == 1:  # (maximum HP becomes 3: fine unless it's what's keeping us alive)
+                return p.hp > 1
+            if li == 4:
+                return p.hp > 2 or game.equip_in(p, EquipSlot.ARMOR) is not None
+            return p.hp > 1 or li == 5
         return True  # eight_trigrams, guard the throne, profit from loss, rippling steps...
 
     def _choose_player(self, game: Game, me: int, req: ChoosePlayerRequest) -> int | None:

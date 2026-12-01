@@ -169,6 +169,7 @@ class Damage:
     nature: str = "normal"  # "normal" | "fire" | "thunder"
     prevented: bool = False
     chained: bool = False  # passed on along an Iron Chain (it doesn't pass on again)
+    data: dict[str, Any] = field(default_factory=dict)  # scratch space for skills
 
 
 @dataclass

@@ -249,7 +249,8 @@
   position: absolute;
   left: 0;
   top: calc(var(--h) * -0.15);
-  white-space: nowrap;
+  white-space: pre; /* (one line, unless the title breaks itself: "三军\n大会师") */
+  text-align: center;
   color: rgb(255, 240, 200);
   font: 700 22px / 1 var(--ik-font-display);
   letter-spacing: 0.06em;
@@ -260,7 +261,7 @@
 }
 
 .title:lang(zh-CN) {
-  font: 44px / 1 var(--ik-font-brush);
+  font: 44px / 1.05 var(--ik-font-brush);
   letter-spacing: 0.12em;
 }
 

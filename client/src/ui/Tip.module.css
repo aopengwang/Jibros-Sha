@@ -1,3 +1,11 @@
+/* Anything with a tooltip opens it when held on a touch screen: no text selection or
+   system callout menu from that hold. */
+:global([data-tip]) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Tooltips render outside #root, so they take the interface size (uiScale.ts) themselves. */
 .tip {
   zoom: var(--ui-scale, 1);

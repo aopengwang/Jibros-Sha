@@ -214,7 +214,7 @@ export function Table({ net }: { net: NetState }) {
     .sort((a, b) => a.g - b.g || a.i - b.i);
 
   const n = view.players.length;
-  const opponents = opponentOrder(view.you, n);
+  const opponents = opponentOrder(view.you, n, view.order);
   // Null until measured, and when the table is too small for the seats-in-a-row layout:
   // then the stylesheet stacks the seats (as on phones) and the table scrolls inside.
   // Portrait phones always stack, at any interface size (the phone styles expect it; a
@@ -474,6 +474,9 @@ export function Table({ net }: { net: NetState }) {
               style={{ width: row.width }}
               onMouseMove={(e) => setHandPointer(pointerAt(e))}
               onMouseLeave={() => setHandPointer(null)}
+              // a finger on the hand spreads it just like a mouse over it (and holding a card shows its rules)
+              onPointerDown={(e) => e.pointerType !== "mouse" && setHandPointer(pointerAt(e))}
+              onPointerMove={(e) => e.pointerType !== "mouse" && setHandPointer(pointerAt(e))}
               onBlur={() => setHandPointer(null)}
             >
               {handCards.map(({ c }, i) => {
@@ -554,7 +557,17 @@ export function Table({ net }: { net: NetState }) {
         </div>
       </aside>
 
-      <Effects log={log} you={view.you} aimFrom={acting.you} aim={sel.targets} playSize={tier.playSize} nameOf={nameOf} hand={view.hand} />
+      <Effects
+        log={log}
+        you={view.you}
+        aimFrom={acting.you}
+        aim={sel.targets}
+        playSize={tier.playSize}
+        nameOf={nameOf}
+        hand={view.hand}
+        sleepers={view.players.filter((p) => p.alive && (p.tokens?.asleep ?? 0) > 0).map((p) => p.seat)}
+        heroOf={(seat) => heroName(view.players[seat]?.hero ?? "")}
+      />
       {req?.kind === "choose_hero" && (
         <HeroPick req={req} isLordPick={lordSeat === view.you} lordHero={lordSeat != null ? view.players[lordSeat]?.hero : null} />
       )}

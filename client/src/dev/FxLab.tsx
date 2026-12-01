@@ -1,10 +1,10 @@
-// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, emblems, island, fakeDeath, turn). Replays table effects on a real
+// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, sleep, dementia, famine, seats, longMarch, reunion, emblems, island, fakeDeath, turn). Replays table effects on a real
 // captured table, with the seats and speed you choose, so an animation can be tuned in
 // seconds instead of playing games until the moment comes up. Press P to replay.
 import { useEffect, useRef, useState } from "react";
 import { heroInfo, useContent } from "../content";
 import { Table } from "../components/Table";
-import { setFxSpeed } from "../fx/stage";
+import { TABLE_FX_SPEED, setFxSpeed } from "../fx/stage";
 import { EMBLEMS } from "../fx/emblem";
 import { useLang } from "../i18n";
 import type { NetState } from "../net";
@@ -342,6 +342,84 @@ const EFFECTS: Record<string, Effect> = {
       },
     ],
   },
+  sleep: {
+    label: "Biden's Sleepy Joe: he nods off (zzz), and wakes as Dark Brandon",
+    uses: ["killer"],
+    steps: ({ killer }) => [
+      {
+        entries: [{ type: "token", seat: killer, token: "asleep", count: 1, delta: 1 }],
+        view: (v) => ({ ...v, players: v.players.map((p) => (p.seat === killer ? { ...p, tokens: { ...p.tokens, asleep: 1 } } : p)) }),
+        after: 3200,
+      },
+      {
+        entries: [
+          { type: "token", seat: killer, token: "asleep", count: 0, delta: -1 },
+          { type: "token", seat: killer, token: "dark_brandon", count: 1, delta: 1 },
+        ],
+        view: (v) => ({
+          ...v,
+          players: v.players.map((p) => {
+            if (p.seat !== killer) return p;
+            const { asleep: _gone, ...rest } = p.tokens ?? {};
+            return { ...p, tokens: { ...rest, dark_brandon: 1 } };
+          }),
+        }),
+      },
+    ],
+  },
+  dementia: {
+    label: "Biden's Dementia: he Strikes someone in armor and forgets it's there (?)",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [
+      { entries: [use(killer, "strike", [victim]), { type: "skill", seat: killer, skill: "dementia" }] },
+    ],
+  },
+  famine: {
+    label: "Mao's Great Famine: drought cracks the board, each target's card parches",
+    uses: ["killer", "victim"],
+    steps: ({ killer }, v) => [
+      {
+        entries: [
+          { type: "skill", seat: killer, skill: "great_famine", targets: [], cards: 0 },
+          { type: "famine", seat: killer, targets: v.players.map((p) => p.seat).filter((s) => s !== killer), cards: [] },
+        ],
+      },
+    ],
+  },
+  seats: {
+    label: "Long March: the seating plan, the marcher changing places with the player before them",
+    uses: ["killer"],
+    steps: ({ killer }, v) => {
+      const n = v.players.length;
+      const order = v.players.map((p) => p.seat);
+      // the Jinsha River: 2 places at once (two swaps, one seating plan)
+      const a = (killer - 1 + n) % n;
+      const b = (killer - 2 + n) % n;
+      const once = [...order];
+      [once[killer], once[a]] = [once[a], once[killer]];
+      const twice = [...once];
+      [twice[a], twice[b]] = [twice[b], twice[a]];
+      return [
+        {
+          entries: [
+            { type: "swap_places", seat: killer, target: a, order: once },
+            { type: "swap_places", seat: killer, target: b, order: twice },
+          ],
+          view: (w) => ({ ...w, order: twice }),
+        },
+      ];
+    },
+  },
+  longMarch: {
+    label: "Mao's Long March: the map, marched a fifth further (5,000 li)",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "milestone", seat: killer, skill: "long_march", n: 3 }] }],
+  },
+  reunion: {
+    label: "Mao's Long March at 25,000 li: the Grand Reunion",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "milestone", seat: killer, skill: "long_march", n: 5 }] }],
+  },
   emblems: {
     label: "New heroes' skill emblems, one after another",
     uses: ["killer", "victim"],
@@ -389,7 +467,8 @@ const EFFECTS: Record<string, Effect> = {
 };
 
 const ROLE_LABEL: Record<Role, string> = { killer: "Killer / source", victim: "Victim / target", second: "Second victim" };
-const SPEEDS = [1, 0.5, 0.25] as const;
+/** Speeds relative to a real game: 1× plays exactly as players see it (TABLE_FX_SPEED). */
+const SPEEDS = [1.25, 1, 0.75] as const;
 
 /** A table at rest: a real six-player moment, nobody asked anything. */
 function baseNet(): NetState {
@@ -414,7 +493,8 @@ export default function FxLab({ initial }: { initial: string }) {
   const [open, setOpen] = useState(true);
   const timers = useRef<number[]>([]);
 
-  useEffect(() => setFxSpeed(speed), [speed]);
+  const fxSpeed = speed * TABLE_FX_SPEED; // (what the effects actually run at)
+  useEffect(() => setFxSpeed(fxSpeed), [fxSpeed]);
   useEffect(() => () => setFxSpeed(1), []);
 
   const replay = () => {
@@ -428,7 +508,7 @@ export default function FxLab({ initial }: { initial: string }) {
       timers.current.push(
         window.setTimeout(() => setNet((n) => ({ ...n, log: [...n.log, ...st.entries], view: st.view ? st.view(n.view!) : n.view })), at),
       );
-      at += (st.after ?? 0) / speed;
+      at += (st.after ?? 0) / fxSpeed;
     }
   };
   const replayRef = useRef(replay);
@@ -506,7 +586,7 @@ export default function FxLab({ initial }: { initial: string }) {
               <div className={s.speeds} role="group" aria-label="Speed">
                 {SPEEDS.map((sp) => (
                   <button key={sp} type="button" aria-pressed={speed === sp} onClick={() => setSpeed(sp)}>
-                    {sp === 1 ? "1×" : `${sp}×`}
+                    {sp === 1 ? "1× (game)" : `${sp}×`}
                   </button>
                 ))}
               </div>

@@ -133,6 +133,15 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
       );
     case "extra_phase":
       return line(t("log.extraPhase", { name: name(e.seat), phase: phaseName(e.phase) }), "turn");
+    case "swap_places":
+      return line(t("log.swapPlaces", { name: name(e.seat), target: name(e.target) }), "skill");
+    case "milestone":
+      return line(
+        t("log.milestone", { name: name(e.seat), li: (Number(e.n) * 5000).toLocaleString(), place: tMaybe(`milestone.${e.n}`) ?? "" }),
+        "skill",
+      );
+    case "famine":
+      return line(t("log.famine", { target: joinList((e.targets ?? []).map(name)) }), "skill");
     case "phase_skipped":
       return line(t("log.skip", { name: name(e.seat), phase: phaseName(e.phase) }));
     case "reveal":

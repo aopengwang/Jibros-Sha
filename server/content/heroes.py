@@ -1,5 +1,5 @@
-"""Hero roster: the 25 heroes of the standard set (Wei 7, Shu 7, Wu 8, Qun 3), plus two
-ten modern parody heroes designed at our table, in our own factions (Red, Blue, Purple).
+"""Hero roster: the 25 heroes of the standard set (Wei 7, Shu 7, Wu 8, Qun 3), plus the
+modern parody heroes designed at our table, in our own factions (Red, Blue, Purple).
 
 Each skill plays like its counterpart in the classic game, under our own name and rules
 text (the docstring, sent to clients as-is; Chinese in content/i18n.py).
@@ -1739,6 +1739,277 @@ class SupplyChain(Skill):
                 yield from _take_loose(game, owner.seat, [j.card.id], self.name)
 
 
+# ----------------------------------------------------------------- Biden
+
+
+class SleepyJoe(Skill):
+    """Switch skill. At the start of your play phase you may fall asleep (your hero card turns
+    face down): skip that play phase, recover 1 HP and draw 2 cards; your hand limit is +1
+    until your next turn. As your next turn starts you wake up as Dark Brandon (face up again)
+    and play the whole turn: you may use 1 more Strike this turn, and you can't fall asleep
+    again during it."""
+
+    name = "sleepy_joe"
+    events = (Event.TURN_START, Event.PHASE_START, Event.TURN_END)
+
+    def can_trigger(self, game, owner, event, data):
+        if event == Event.TURN_START:
+            return data is owner and bool(owner.tokens.get("asleep"))
+        if event == Event.TURN_END:
+            return data is owner and bool(owner.tokens.get("dark_brandon"))
+        return (
+            _my_phase(game, owner, event, data, Phase.PLAY)
+            and not owner.tokens.get("asleep") and not owner.tokens.get("dark_brandon")
+        )
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        if event == Event.TURN_START:  # wake up: Dark Brandon, for the whole of this turn
+            game.set_token(owner.seat, "asleep", 0)
+            game.set_token(owner.seat, "dark_brandon", 1)
+            game.set_portrait(owner.seat, "awake")  # heroes/biden@awake.png
+            return
+        if event == Event.TURN_END:
+            game.set_token(owner.seat, "dark_brandon", 0)
+            game.set_portrait(owner.seat, None)
+            return
+        if not (yield from _ask_yes(game, owner, self)):
+            return
+        _announce(game, owner, self)
+        game.set_token(owner.seat, "asleep", 1)
+        game.set_portrait(owner.seat, "sleep")  # heroes/biden@sleep.png
+        owner.skip_phases.add(Phase.PLAY)  # (skipped as soon as this trigger is over)
+        yield from game.recover(owner.seat, 1, source=owner.seat)
+        yield from game.draw(owner.seat, 2, reason=self.name)
+
+    def hand_limit_bonus(self, game, owner):
+        return 1 if owner.tokens.get("asleep") else 0
+
+    def extra_strikes(self, game, owner):
+        return 1 if owner.tokens.get("dark_brandon") else 0
+
+
+class Dementia(Skill):
+    """Locked. Your cards ignore other players' armor, and your distance to other players
+    ignores their horses."""
+
+    name = "dementia"
+    locked = True
+    # (it shows: whenever he Strikes someone wearing armor or a horse, it goes off on the table)
+    events = (Event.CARD_USED,)
+    GEAR = (EquipSlot.ARMOR, EquipSlot.PLUS_HORSE, EquipSlot.MINUS_HORSE)
+
+    def can_trigger(self, game, owner, event, use):
+        return (
+            use.source == owner.seat and use.card.name == "strike"
+            and any(game.equip_in(game.players[t], slot) is not None for t in use.targets for slot in self.GEAR)
+        )
+
+    def on_trigger(self, game, owner, event, use) -> Gen:
+        yield from ()  # (the engine logs a locked skill as it fires: that's all this is for)
+
+    def ignores_armor(self, game, owner):
+        return True
+
+    def ignores_horses(self, game, owner):
+        return True
+
+
+class PresidentialPardon(Skill):
+    """Lord, once per round (from the start of your turn to the start of the next). When a Blue
+    character (you included) is about to take lethal damage, you may discard 2 cards (hand or
+    equipment) to prevent that damage. Or, when one is dying, discard 2 cards to bring them
+    back to 1 HP."""
+
+    name = "presidential_pardon"
+    lord = True
+    events = (Event.TURN_START, Event.DAMAGE_INFLICTED, Event.DYING)
+    USED = "_pardon_used"
+
+    def _ready(self, game, owner, seat) -> bool:
+        t = game.players[seat]
+        return t.alive and t.kingdom == BLUE and not owner.marks.get(self.USED) and len(_owned(owner)) >= 2
+
+    def can_trigger(self, game, owner, event, data):
+        if event == Event.TURN_START:  # a new round
+            return data is owner and bool(owner.marks.get(self.USED))
+        if event == Event.DAMAGE_INFLICTED:
+            lethal = data.amount >= game.players[data.target].hp
+            return not data.prevented and data.amount > 0 and lethal and self._ready(game, owner, data.target)
+        cause = game.dying_cause  # (declined as the blow landed: not asked again as they fall)
+        if cause is not None and cause.data.get("pardon_declined"):
+            return False
+        return game.players[data].hp <= 0 and self._ready(game, owner, data)
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        if event == Event.TURN_START:
+            owner.marks.pop(self.USED, None)
+            return
+        lethal = event == Event.DAMAGE_INFLICTED
+        target = data.target if lethal else data
+        step = "damage" if lethal else "dying"
+        if not (yield from _ask_yes(game, owner, self, about=target, context={"step": step})):
+            if lethal:
+                data.data["pardon_declined"] = True
+            return
+        cards = yield from game.ask(
+            DiscardRequest(seat=owner.seat, count=2, options=_owned(owner), reason=self.name, about=target)
+        )
+        owner.marks[self.USED] = True
+        game._log("skill", seat=owner.seat, skill=self.name, targets=[target])
+        yield from game.discard(owner.seat, list(cards), reason=self.name)
+        t = game.players[target]
+        if lethal:
+            data.prevented = True
+            game._log("prevented", seat=target, target=target, reason=self.name)
+        elif t.alive and t.hp <= 0:
+            yield from game.recover(target, 1 - t.hp, source=owner.seat)
+
+
+# ----------------------------------------------------------------- Mao
+
+
+LI_MAX = 5
+
+
+class LongMarch(Skill):
+    """At the start of your play phase, you may discard 1 card (2 once any player has died) to
+    march 5,000 li: gain a Li token (at most 5), then move 1 place clockwise, changing places
+    with the player on your left (the one whose turn comes before yours). The player who was on
+    your right when you moved still takes the next turn. As you reach each number of Li tokens:
+    1 (Xiang River) your maximum HP becomes 3;
+    2 (Chishui River) discard your whole hand at the end of this turn;
+    3 (Jinsha River) this march moves you 2 places at once, and you draw 1 card;
+    4 (Snow Mountains) lose 1 HP unless you wear armor;
+    5 (Grand Reunion) gain 2 maximum HP and recover to full, discard your whole hand and draw
+    5 cards."""
+
+    name = "long_march"
+    events = (Event.PHASE_START, Event.TURN_END)
+
+    @staticmethod
+    def cost(game) -> int:
+        return 2 if any(not p.alive for p in game.players) else 1
+
+    def can_trigger(self, game, owner, event, data):
+        if event == Event.TURN_END:
+            return data is owner and "_march_purge" in owner.turn_usage
+        if _my_phase(game, owner, event, data, Phase.DISCARD):
+            return "_march_purge" in owner.turn_usage
+        return (
+            _my_phase(game, owner, event, data, Phase.PLAY)
+            and owner.tokens.get("li", 0) < LI_MAX and len(_owned(owner)) >= self.cost(game)
+        )
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        if event == Event.PHASE_START and data == Phase.DISCARD:
+            # The Chishui River: the whole hand goes, so no picking what to keep: this discard
+            # phase is just that (one button), and nothing is left for the end of the turn.
+            owner.turn_usage.pop("_march_purge", None)
+            owner.skip_phases.add(Phase.DISCARD)
+            if owner.hand:
+                yield from game.ask(ChooseOptionRequest(seat=owner.seat, reason=self.name, choices=["march_purge"]))
+                if owner.hand:
+                    yield from game.discard(owner.seat, [c.id for c in owner.hand], reason=self.name)
+            return
+        if event == Event.TURN_END:
+            if owner.turn_usage.pop("_march_purge", None) and owner.hand:
+                yield from game.discard(owner.seat, [c.id for c in owner.hand], reason=self.name)
+            return
+        cost = self.cost(game)
+        if not (yield from _ask_yes(game, owner, self, context={"cost": cost})):
+            return
+        cards = yield from game.ask(DiscardRequest(seat=owner.seat, count=cost, options=_owned(owner), reason=self.name))
+        _announce(game, owner, self)
+        yield from game.discard(owner.seat, list(cards), reason=self.name)
+        li = owner.tokens.get("li", 0) + 1
+        game.set_token(owner.seat, "li", li)
+        # (the Jinsha River: 2 places at once)
+        yield from self.move(game, owner, 2 if li == 3 else 1)
+        if owner.alive:
+            yield from self.milestone(game, owner, li)
+
+    @staticmethod
+    def move(game, owner, places: int = 1) -> Gen:
+        """`places` places clockwise (against turn order: swapping with the player before him
+        each time). The player who was next in turn order when he first moved this turn still
+        plays next."""
+        for _ in range(places):
+            prev = game.prev_alive(owner.seat)
+            if prev == owner.seat:
+                break
+            if game.current == owner.seat and game.pass_to is None:
+                game.pass_to = game.next_alive(owner.seat)
+            game.swap_places(owner.seat, prev)
+        yield from game.hold()  # the table shows the seats changing (all at once) before the march goes on
+
+    def milestone(self, game, owner, li: int) -> Gen:
+        game._log("milestone", seat=owner.seat, skill=self.name, n=li)
+        yield from game.hold()  # the map plays out (the line reaches its mark) before any of this
+        if li == 1:  # the Xiang River: his maximum HP becomes 3
+            if owner.max_hp != 3:
+                yield from game.change_max_hp(owner.seat, 3 - owner.max_hp)
+        elif li == 2:  # the Chishui River
+            owner.turn_usage["_march_purge"] = True
+        elif li == 3:  # the Jinsha River (he has moved 2 places already)
+            yield from game.draw(owner.seat, 1, reason=self.name)
+        elif li == 4:  # the Snow Mountains
+            if game.equip_in(owner, EquipSlot.ARMOR) is None:
+                yield from game.lose_hp(owner.seat, 1, reason=self.name)
+        elif li == 5:  # the Grand Reunion
+            game.set_portrait(owner.seat, "25000li")  # his second hero card: heroes/mao@25000li.png
+            yield from game.change_max_hp(owner.seat, 2)
+            yield from game.recover(owner.seat, owner.max_hp - owner.hp, source=owner.seat)
+            if owner.hand:
+                yield from game.discard(owner.seat, [c.id for c in owner.hand], reason=self.name)
+            yield from game.draw(owner.seat, 5, reason=self.name)
+
+
+class TwentyFiveThousandLi(Skill):
+    """Locked. While you have 5 Li tokens, you draw 2 more cards in your draw phase."""
+
+    name = "twenty_five_thousand_li"
+    locked = True
+    events = (Event.DRAW_PHASE,)
+
+    def can_trigger(self, game, owner, event, data):
+        return data.seat == owner.seat and owner.tokens.get("li", 0) >= LI_MAX
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        data.count += 2
+        yield from ()
+
+
+class GreatFamine(ActiveSkill):
+    """Lord, limited. In your play phase: every other player who has no Supply Shortage in
+    their judgment area gets one, whatever the distance (the top card of the deck goes there,
+    face up, as a Supply Shortage)."""
+
+    name = "great_famine"
+    lord = limited = True
+
+    @staticmethod
+    def _hungry(game, owner) -> list[int]:
+        return [s for s in _others(game, owner) if not game.has_in_judge(game.players[s], "supply_shortage")]
+
+    def can_activate(self, game, owner):
+        return bool(self._hungry(game, owner))
+
+    def activate(self, game, owner, cards, targets) -> Gen:
+        hungry = self._hungry(game, owner)
+        ids = game._take_from_pile(len(hungry))
+        game.held.update(ids)  # (anything set off as one lands must not draw the others)
+        for cid in ids:
+            game.judge_as[cid] = "supply_shortage"
+        # one entry for the whole drought, before anything lands (the table's animation)
+        game._log("famine", seat=owner.seat, targets=hungry, cards=[game.judge_view(game.cards[i]) for i in ids])
+        for s, cid in zip(hungry, ids):
+            game.held.discard(cid)
+            if game.players[s].alive and game.location[cid][0] == Zone.DRAW_PILE:
+                yield from game.move_cards([cid], Zone.JUDGE, s, reason=self.name)
+            else:
+                game.judge_as.pop(cid, None)
+
+
 # ================================================================= roster
 
 
@@ -1778,8 +2049,10 @@ HEROES: list[Hero] = [
     Hero("marks", "Marks", RED, 3, "male", (Communism(), Sharing()), custom=True),
     Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
     Hero("kim", "Kim", RED, 4, "male", (NuclearThreat(), HereditaryRule(), ClosedBorders()), custom=True),
+    Hero("mao", "Mao", RED, 4, "male", (LongMarch(), TwentyFiveThousandLi(), GreatFamine()), custom=True),
     # (Blue)
     Hero("donald", "Donald", BLUE, 4, "male", (Tax(), TotalSanctions(), DodgedABullet()), custom=True),
+    Hero("biden", "Biden", BLUE, 3, "male", (SleepyJoe(), Dementia(), PresidentialPardon()), custom=True),
     Hero("diddy", "Diddy", PURPLE, 4, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", BLUE, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("jensen_huang", "Jensen Huang", BLUE, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
@@ -1791,8 +2064,8 @@ HEROES: list[Hero] = [
 
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
 MODERN = (  # by faction: Red, Blue, Purple
-    "chairman", "marks", "mr_liang", "kim",
-    "donald", "yilong_ma", "jensen_huang",
+    "chairman", "marks", "mr_liang", "kim", "mao",
+    "donald", "biden", "yilong_ma", "jensen_huang",
     "sam_altman", "dario", "jeffery", "diddy",
 )
 

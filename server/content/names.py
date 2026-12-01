@@ -49,6 +49,7 @@ SKILL_NAMES: dict[str, str] = {
     "live_by_the_sword": "Live and Die by the Sword",
     "sanction_strike": "Sanctioned: Strikes", "sanction_trick": "Sanctioned: Tricks",
     "sanction_equipment": "Sanctioned: Equipment",
+    "sleepy_joe": "Sleepy Joe / Dark Brandon", "twenty_five_thousand_li": "25,000 Li",
 }
 
 

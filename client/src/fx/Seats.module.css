@@ -1,0 +1,161 @@
+/* Places changed (seats.ts): the plan pops up (0–12%), the two glide round (script, 24–70%),
+   it holds, then goes (86–100%). --life is the whole length. */
+.seats {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: fade var(--life) linear forwards;
+}
+
+@keyframes fade {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.panel {
+  margin-bottom: 18vh; /* (above the middle: the hand sits along the bottom) */
+  padding: 10px 18px 6px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(36, 22, 14, 0.94), rgba(20, 12, 8, 0.94));
+  border: 1px solid rgba(214, 170, 90, 0.55);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  transform: scale(0.6);
+  opacity: 0;
+  animation: pop calc(var(--life) * 0.14) cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes pop {
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.title {
+  text-align: center;
+  font-family: var(--ik-font-display, serif);
+  font-size: 24px;
+  font-weight: 700;
+  color: #f0d79a;
+  margin-bottom: 4px;
+}
+
+.zh {
+  font-family: var(--ik-font-brush, var(--ik-font-display, serif));
+  font-size: 30px;
+  letter-spacing: 0.15em;
+}
+
+/* the plan: an oval table with everyone round it (RX 165px, RY 128px in seats.ts) */
+.ring {
+  position: relative;
+  width: 440px;
+  height: 396px;
+  max-width: 90vw;
+}
+
+.table {
+  position: absolute;
+  left: 50%;
+  top: 47%; /* (the oval sits a little high: room below for the bottom player's names) */
+  width: 220px;
+  height: 120px;
+  margin: -60px 0 0 -110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(120, 70, 36, 0.9), rgba(70, 38, 18, 0.95));
+  border: 2px solid rgba(214, 170, 90, 0.45);
+}
+
+/* each player: a mini hero card, their name, the hero's name */
+.node {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.card {
+  position: relative;
+  width: 50px;
+  height: 70px; /* 5:7, like the table's cards */
+  border-radius: 6px;
+  overflow: hidden;
+  background: #3a281a;
+  border: 2px solid rgba(214, 170, 90, 0.6);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+  container-type: inline-size; /* (the cloned portrait's brush character scales with it) */
+}
+
+.card > * {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.name {
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #2b1d12;
+  border: 1px solid rgba(214, 170, 90, 0.5);
+  color: #efe2c4;
+  font: 600 13px var(--ik-font-body, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero {
+  max-width: 100%;
+  color: rgba(239, 226, 196, 0.75);
+  font: 500 11px var(--ik-font-body, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+
+.you .card {
+  border-color: #9fd0ff;
+}
+
+/* the one who marched, and those they changed places with */
+.mover {
+  z-index: 2;
+}
+
+.mover .card {
+  border-color: #ffcf7a;
+  box-shadow: 0 0 14px 2px rgba(255, 90, 60, 0.8);
+}
+
+.mover .name {
+  background: #a3201a;
+  border-color: #ffcf7a;
+  color: #fff4dc;
+}
+
+.other {
+  z-index: 1;
+}
+
+.other .card {
+  border-color: #f0d79a;
+}
+
+.other .name {
+  background: #6b4a1c;
+  border-color: #f0d79a;
+  color: #fff4dc;
+}

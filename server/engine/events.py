@@ -100,6 +100,14 @@ class SkillBase:
         converted, or provided by equipment) (Total Sanctions)."""
         return False
 
+    def ignores_armor(self, game: Game, owner: Player) -> bool:
+        """True: the owner's cards ignore everyone else's armor (Dementia)."""
+        return False
+
+    def ignores_horses(self, game: Game, owner: Player) -> bool:
+        """True: the owner's distance to others ignores their horses (Dementia)."""
+        return False
+
     def unjudged(self, game: Game, owner: Player, trick: str) -> bool:
         """True: the delayed trick `trick` in the owner's judgment area simply takes effect: no
         judgment, and it can't be Nullified."""

@@ -1,0 +1,292 @@
+/* Long March milestone (longMarch.ts): the map pops up (0–12%), the route marches its next
+   fifth (script, 16–68%; the reunion 10–38%), holds, and goes (88–100%). At the reunion the
+   other two armies sweep in (40–62%) and rays burst from the destination (58–96%).
+   --life is the whole length. */
+.march {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  animation: fadeAll var(--life) linear forwards;
+}
+
+@keyframes fadeAll {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(20, 8, 4, 0.45), rgba(10, 4, 2, 0.75));
+  opacity: 0;
+  animation: show calc(var(--life) * 0.1) ease-out forwards;
+}
+
+@keyframes show {
+  to {
+    opacity: 1;
+  }
+}
+
+/* the map: old paper, red ink */
+.panel {
+  position: relative;
+  width: min(640px, 92%);
+  /* above the middle: clear of the hand along the bottom and the prompt above it */
+  margin-bottom: 22vh;
+  padding: 14px 18px 10px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 250, 235, 0.9), rgba(236, 220, 186, 0.95)),
+    #eadbb8;
+  border: 2px solid #7a2a18;
+  box-shadow:
+    0 0 0 4px rgba(122, 42, 24, 0.25),
+    0 18px 50px rgba(0, 0, 0, 0.55);
+  transform: scale(0.6) translateY(30px);
+  opacity: 0;
+  animation: pop calc(var(--life) * 0.14) cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes pop {
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #4a1a0c;
+}
+
+.title {
+  font-family: var(--ik-font-display, serif);
+  font-size: 26px;
+  font-weight: 700;
+  color: #a3201a;
+}
+
+.zh {
+  font-family: var(--ik-font-brush, var(--ik-font-display, serif));
+  letter-spacing: 0.12em;
+}
+
+.li {
+  font-family: var(--ik-font-display, serif);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* the milestone, under the map: stamped in as the line reaches its mark (--at) */
+.caption {
+  margin-top: 4px;
+  text-align: center;
+  color: #4a1a0c;
+  opacity: 0;
+  transform: scale(1.4);
+  animation: stamp calc(var(--life) * 0.12) cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+  animation-delay: calc(var(--life) * var(--at));
+}
+
+@keyframes stamp {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.place {
+  font-family: var(--ik-font-display, serif);
+  font-size: 30px;
+  font-weight: 700;
+  color: #a3201a;
+  line-height: 1.15;
+}
+
+.place.zh {
+  font-family: var(--ik-font-brush, var(--ik-font-display, serif));
+  font-size: 36px;
+  letter-spacing: 0.12em;
+}
+
+.effect {
+  font-family: var(--ik-font-body, sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.map {
+  margin-top: 6px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(38vh, 360px); /* (short screens: the whole map stays clear of the hand) */
+  overflow: visible;
+}
+
+.land {
+  fill: rgba(214, 190, 140, 0.55);
+  stroke: #6b3a1c;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.ghost {
+  fill: none;
+  stroke: rgba(122, 42, 24, 0.22);
+  stroke-width: 2;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+
+.route {
+  fill: none;
+  stroke: #c0221a;
+  stroke-width: 4;
+  stroke-dasharray: 0.1 8;
+  stroke-linecap: round;
+}
+
+/* how much of the route shows: its dash offset is set by script */
+.reveal {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 14;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.stop {
+  fill: #f4e8cc;
+  stroke: #7a2a18;
+  stroke-width: 1.5;
+}
+
+.stopDone {
+  fill: #c0221a;
+}
+
+.stopNow {
+  animation: ping calc(var(--life) * 0.12) ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(2.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.home {
+  fill: #c0221a;
+  stroke: #fff4dc;
+  stroke-width: 1.5;
+}
+
+.label {
+  font-family: var(--ik-font-display, serif);
+  font-size: 15px;
+  font-weight: 700;
+  fill: #4a1a0c;
+  paint-order: stroke;
+  stroke: rgba(245, 232, 200, 0.9);
+  stroke-width: 3px;
+}
+
+.star {
+  fill: #e0281e;
+  stroke: #ffe9a8;
+  stroke-width: 1.4;
+  filter: drop-shadow(0 0 4px rgba(255, 200, 80, 0.9));
+}
+
+/* the reunion: the other two armies sweep in... */
+.army {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: armyDraw calc(var(--life) * 0.16) ease-in-out forwards;
+}
+
+.armyA {
+  stroke: #d98a12;
+  animation-delay: calc(var(--life) * 0.26);
+}
+
+.armyB {
+  stroke: #2f6fb0;
+  animation-delay: calc(var(--life) * 0.29);
+}
+
+@keyframes armyDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ...then light breaks out of the destination */
+.rays,
+.raysSpin {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.rays {
+  opacity: 0;
+  animation: raysIn calc(var(--life) * 0.4) ease-out forwards;
+  animation-delay: calc(var(--life) * 0.44);
+}
+
+.raysSpin {
+  animation: spin calc(var(--life) * 1.2) linear infinite;
+}
+
+@keyframes raysIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sunCore {
+  fill: #fff6cf;
+  filter: drop-shadow(0 0 10px rgba(255, 210, 90, 1));
+}

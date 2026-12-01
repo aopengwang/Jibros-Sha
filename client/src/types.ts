@@ -60,6 +60,8 @@ export interface GameView {
   discard_cards?: Card[];
   processing: Card[];
   attack_range: number;
+  /** Seats round the table in turn order (a skill can swap places); absent: seat order. */
+  order?: number[];
   players: PlayerView[];
   hand: Card[];
   result: { side: string; winners: number[] } | null;

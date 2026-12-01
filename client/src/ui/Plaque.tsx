@@ -148,7 +148,10 @@ const TOKEN_CHAR: Record<string, string> = {
   aura: "气", beijing: "京", slippery: "滑", launch: "射",
   sanction_strike: "裁", sanction_trick: "裁", sanction_equipment: "裁",
   island: "岛", island_away: "远", playing_dead: "诈",
+  asleep: "睡", dark_brandon: "醒", li: "里",
 };
+/** Tokens that stack: their count shows on the chip. */
+const COUNTED = new Set(["aura", "li"]);
 
 /** Tokens and markers on a player (aura tokens, a Tariff...): seal chips, rules on hover. */
 function Tokens({ tokens }: { tokens?: Record<string, number> }) {
@@ -163,7 +166,7 @@ function Tokens({ tokens }: { tokens?: Record<string, number> }) {
           <Tip key={k} content={<TipBody title={label} text={tMaybe(`token.${k}Hint`) ?? ""} />}>
             <span className={`${s.token} token`} data-token={k} data-count={n} role="img" aria-label={label} lang="zh-CN">
               {TOKEN_CHAR[k] ?? title.slice(0, 1)}
-              {k === "aura" && <span className={s.tokenCount}>{n}</span>}
+              {COUNTED.has(k) && <span className={s.tokenCount}>{n}</span>}
             </span>
           </Tip>
         );
@@ -367,6 +370,8 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
     ) : null;
   // Fake Death: playing dead, the card goes pale and ghostly until their next turn
   const ghost = p.alive && (p.tokens?.playing_dead ?? 0) > 0;
+  // Sleepy Joe: asleep, the hero card lies face down (dark, the art barely showing)
+  const asleep = p.alive && (p.tokens?.asleep ?? 0) > 0;
   // what's happening to this seat, as a tag on the card's bottom edge (most urgent first)
   const status: { key: string; text: string } | null = !p.alive
     ? null
@@ -388,7 +393,11 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
       chip={false}
       role={p.role}
       judge={p.judge}
-      className={[beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : ""].join(" ").trim() || undefined}
+      className={
+        [beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : "", asleep ? `${s.faceDown} face-down` : ""]
+          .join(" ")
+          .trim() || undefined
+      }
       title={name}
       subtitle={hero ? hero.name : t("seat.choosing")}
       badges={

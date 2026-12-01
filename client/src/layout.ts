@@ -3,8 +3,11 @@
  * runs counter-clockwise from your point of view: the next player sits on your right,
  * the one before you on your left.
  */
-export function opponentOrder(you: number, n: number): number[] {
-  return Array.from({ length: n - 1 }, (_, i) => (you + 1 + i) % n);
+export function opponentOrder(you: number, n: number, order?: number[]): number[] {
+  // `order`: where everyone sits, in turn order (Long March swaps places); default seat order
+  const seats = order && order.length === n && order.includes(you) ? order : Array.from({ length: n }, (_, i) => i);
+  const at = seats.indexOf(you);
+  return Array.from({ length: n - 1 }, (_, i) => seats[(at + 1 + i) % n]);
 }
 
 export interface Box {

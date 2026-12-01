@@ -9,6 +9,12 @@ import { launch, type RenderCard } from "../fx/launch";
 import { babyOil, holdSlippery } from "../fx/babyOil";
 import { aura } from "../fx/aura";
 import { hammer } from "../fx/hammer";
+import { famine } from "../fx/famine";
+import { longMarch } from "../fx/longMarch";
+import { nap, napSound } from "../fx/nap";
+import napStyles from "../fx/Nap.module.css";
+import { huh, huhSound } from "../fx/huh";
+import { seatSwap } from "../fx/seats";
 import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
@@ -241,7 +247,13 @@ export function Effects({
   playSize = "sm",
   nameOf,
   hand = [],
+  sleepers = [],
+  heroOf,
 }: {
+  /** The name of the hero a seat is playing (the seating plan shows who's who). */
+  heroOf?: (seat: number) => string;
+  /** Seats asleep (Sleepy Joe): little Zs keep drifting up off their cards, over everything. */
+  sleepers?: number[];
   log: LogEntry[];
   you: number;
   /** Where your aim lines start: your seat, or the bot you're playing for (test room). */
@@ -287,6 +299,24 @@ export function Effects({
 
   useEffect(() => () => stage.current?.clear(), []);
 
+  // Where the sleepers' cards are (the Zs float off their top-right corners), measured after
+  // every change to the table: seats move as the layout does.
+  const sleepKey = sleepers.join(",");
+  const [snores, setSnores] = useState<{ seat: number; x: number; y: number; w: number }[]>([]);
+  useLayoutEffect(() => {
+    const el = layer.current;
+    if (!el) return;
+    const base = el.getBoundingClientRect();
+    const zoom = el.offsetWidth ? base.width / el.offsetWidth : 1;
+    const next = sleepers.flatMap((seat) => {
+      const r = document.querySelector(`[data-seat="${seat}"]`)?.querySelector(".hero-face")?.getBoundingClientRect();
+      if (!r || !r.width) return [];
+      return [{ seat, x: (r.right - base.left) / zoom - (r.width / zoom) * 0.14, y: (r.top - base.top) / zoom + (r.height / zoom) * 0.32, w: r.width / zoom }];
+    });
+    setSnores((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleepKey, resizes, log.length]);
+
   useEffect(() => {
     const onResize = () => setResizes((n) => n + 1);
     window.addEventListener("resize", onResize);
@@ -317,6 +347,7 @@ export function Effects({
     const launches: number[] = []; // SpaceX: a rocket lifts off from the seat
     const oils: number[] = []; // Baby Oil: a bottle is thrown at the target
     const auras: number[] = []; // Do Nothing, Win: the full aura (Aura Farmer's little one doesn't queue)
+    const mao: number[] = []; // Great Famine's drought, Long March's map
     for (let i = start; i < log.length; i++) {
       const e = log[i];
       if (e.type === "death") deaths.push(i);
@@ -326,6 +357,11 @@ export function Effects({
       if (e.type === "token" && e.token === "slippery" && e.delta > 0) oils.push(i);
       if (e.type === "skill" && e.skill === "spacex") launches.push(i); // Yilong Ma lifts off
       if (e.type === "skill" && e.skill === "do_nothing_win") auras.push(i); // the Chairman's big aura
+      if (e.type === "famine" || e.type === "milestone") mao.push(i); // Mao: the drought, the map of the march
+      // Biden: nods off (zzz) / wakes as Dark Brandon
+      if (e.type === "token" && (e.token === "asleep" || e.token === "dark_brandon") && e.delta > 0) mao.push(i);
+      if (e.type === "skill" && e.skill === "dementia") mao.push(i); // Biden forgot their armor: "?"
+      if (e.type === "swap_places" && Array.isArray(e.order)) mao.push(i); // the seating plan
     }
     // Sounds play even with reduced motion (that setting is about movement, not audio).
     // A killing blow sounds its own gong when it lands; a kill streak its own fanfare.
@@ -361,6 +397,13 @@ export function Effects({
       if (launches.length) play("launch", 0.1);
       if (oils.length) play("splat", 0.1);
       if (auras.length) play("auraBig", 0.1);
+      for (const i of mao) {
+        const e = log[i];
+        if (e.type === "token") napSound(e.token === "dark_brandon");
+        else if (e.type === "skill") huhSound();
+        else if (e.type === "swap_places") play("whoosh", 0.1);
+        else play(e.type === "famine" ? "boom" : "turn", 0.1);
+      }
       if (log.slice(start).some((e) => e.type === "skill" && e.skill === "aura_farmer")) play("aura", 0.1);
       const fired = log.slice(start).some((_, n) => launchedHit(log, start + n));
       if (fired) play("boom", 0.1);
@@ -369,8 +412,67 @@ export function Effects({
     }
     // Big moments take the stage in the order they happened (a Lightning judgment, then
     // the death it caused).
-    for (const i of [...judged, ...deaths, ...tariffs, ...launches, ...oils, ...auras].sort((a, b) => a - b)) {
+    const merged = new Set<number>(); // swaps shown together with the one before
+    for (const i of [...judged, ...deaths, ...tariffs, ...launches, ...oils, ...auras, ...mao].sort((a, b) => a - b)) {
       const d = log[i];
+      if (d.type === "token" && (d.token === "asleep" || d.token === "dark_brandon")) {
+        const waking = d.token === "dark_brandon";
+        stage.current!.add({ run: () => nap(el, d.seat, waking), skip: () => napSound(waking) });
+        continue;
+      }
+      if (d.type === "swap_places") {
+        if (merged.has(i)) continue;
+        // One move of several places (the Jinsha River: 2 at once) is a run of swaps by the
+        // same player, logged together: one seating plan for all of them.
+        let last = i;
+        while (log[last + 1]?.type === "swap_places" && log[last + 1].seat === d.seat && Array.isArray(log[last + 1].order)) {
+          merged.add(++last);
+        }
+        const first = d.order as number[];
+        const before = first.map((x) => (x === d.seat ? d.target : x === d.target ? d.seat : x));
+        const show = {
+          before,
+          after: log[last].order as number[],
+          mover: d.seat as number,
+          you,
+          name: (seat: number) => (seat === you ? t("name.you") : nameOf ? nameOf(seat) : String(seat)),
+          hero: (seat: number) => heroOf?.(seat) ?? "",
+          title: t("fx.seatsSwapped"),
+          zh: getLang() === "zh",
+        };
+        stage.current!.add({ run: () => seatSwap(el, show), skip: () => play("whoosh") });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "dementia") {
+        stage.current!.add({ run: () => huh(el, d.seat), skip: huhSound });
+        continue;
+      }
+      if (d.type === "famine") {
+        const show = { targets: Array.isArray(d.targets) ? d.targets : [], title: t("fx.famine"), zh: getLang() === "zh" };
+        stage.current!.add({ run: () => famine(el, show), skip: () => play("boom") });
+        continue;
+      }
+      if (d.type === "milestone") {
+        const n = Number(d.n);
+        const show = {
+          n,
+          title: t("fx.longMarch"),
+          li: t("fx.liMarched", { li: (n * 5000).toLocaleString() }),
+          place: tMaybe(`milestone.${n}`) ?? "",
+          effect: tMaybe(`milestoneFx.${n}`) ?? "",
+          start: t("fx.ruijin"),
+          end: t("fx.northShaanxi"),
+          zh: getLang() === "zh",
+        };
+        stage.current!.add({ run: () => longMarch(el, show), skip: () => play("turn") });
+        if (n === 5) {
+          // the Grand Reunion: once the map is done, the big aura bursts from his card
+          // (in two lines, so it fits by a seat at the edge of the screen)
+          const burst = () => aura(el, d.seat, "big", t("fx.reunionAura"), show.zh);
+          stage.current!.add({ run: burst, skip: () => play("auraBig") });
+        }
+        continue;
+      }
       if (d.type === "skill" && d.skill === "do_nothing_win") {
         const show = () => aura(el, d.seat, "big", skillTitle("do_nothing_win"), getLang() === "zh");
         stage.current!.add({ run: show, skip: () => play("auraBig") });
@@ -625,6 +727,17 @@ export function Effects({
 
   return (
     <div ref={layer} className={`${s.layer} fx-layer`} aria-hidden="true">
+      {snores.map((z) => (
+        <span
+          key={z.seat}
+          className={`${napStyles.snore} zzz`}
+          style={{ left: z.x, top: z.y, ["--w" as string]: `${z.w}px` }}
+        >
+          <i>z</i>
+          <i>z</i>
+          <i>Z</i>
+        </span>
+      ))}
       {(aimPaths.length > 0 || fx.some((f) => f.kind === "line")) && (
         <svg className={s.lines}>
           {aimPaths.map((d) => (

@@ -69,11 +69,11 @@ def start_phase(g):
 
 
 def test_roster_is_the_standard_set_plus_extras():
-    assert len({h.id for h in HEROES}) == len(HEROES) == 36
+    assert len({h.id for h in HEROES}) == len(HEROES) == 38
     names = [s.name for h in HEROES for s in h.skills]
     assert len(names) == len(set(names))
     assert all((type(s).__doc__ or "").strip() for h in HEROES for s in h.skills)
-    lords = ["cao_cao", "chairman", "donald", "liu_bei", "sun_quan"]
+    lords = ["biden", "cao_cao", "chairman", "donald", "liu_bei", "mao", "sun_quan"]
     assert sorted(h.id for h in HEROES if h.has_lord_skill) == lords
     standard = [h for h in HEROES if h.id not in MODERN]
     assert Counter(str(h.kingdom) for h in standard) == {"wei": 7, "shu": 7, "wu": 8, "qun": 3}
@@ -87,7 +87,8 @@ def test_draft_lord_picks_first_then_others_from_untaken():
     gen = g.run()
     req = next(gen)
     assert isinstance(req, ChooseHeroRequest) and req.seat == g.lord_seat
-    assert {"cao_cao", "liu_bei", "sun_quan", "chairman", "donald"} <= set(req.options) and len(req.options) == 7
+    lords = {"cao_cao", "liu_bei", "sun_quan", "chairman", "donald", "biden", "mao"}
+    assert lords <= set(req.options) and len(req.options) == len(lords) + 2
     req = gen.send("liu_bei")
     # the Lord's pick is public before anyone else chooses...
     assert any(e["type"] == "hero_chosen" and e["hero"] == "liu_bei" for e in g.log)
