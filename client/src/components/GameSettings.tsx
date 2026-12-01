@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { t, tMaybe, useLang } from "../i18n";
 import { send } from "../net";
 import type { GameOptions, RoomInfo } from "../types";
-import { Button } from "../ui/Button";
-import s from "./Screens.module.css";
+import { Button } from "../ui/Button";import s from "./Screens.module.css";
 
 type Key = keyof GameOptions;
 

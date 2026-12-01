@@ -145,7 +145,8 @@ function JudgeCards({ cards }: { cards: CardData[] }) {
 
 // One seal character per token (shown in both languages, like the other seals).
 const TOKEN_CHAR: Record<string, string> = {
-  aura: "气", beijing: "京", tariff: "税", slippery: "滑", launch: "射",
+  aura: "气", beijing: "京", slippery: "滑", launch: "射",
+  sanction_strike: "裁", sanction_trick: "裁", sanction_equipment: "裁",
   island: "岛", island_away: "远", playing_dead: "诈",
 };
 

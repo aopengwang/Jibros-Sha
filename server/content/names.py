@@ -46,7 +46,9 @@ SKILL_NAMES: dict[str, str] = {
     "nothing_to_hide": "Nothing to Hide", "pirates_raid": "Pirate's Raid",
     "do_nothing_win": "Do Nothing, Win", "whats_up_beijing": "What's up Beijing!",
     "dodged_a_bullet": "Dodged a Bullet", "spacex": "SpaceX", "deepseek": "DeepSeek",
-    "live_by_the_sword": "Live and Die by the Sword", "tariffs": "Tariff",
+    "live_by_the_sword": "Live and Die by the Sword",
+    "sanction_strike": "Sanctioned: Strikes", "sanction_trick": "Sanctioned: Tricks",
+    "sanction_equipment": "Sanctioned: Equipment",
 }
 
 

@@ -3,10 +3,10 @@ import { fxSpeed } from "./stage";
 import s from "./Tariff.module.css";
 
 /*
- * Tariffs: a giant seal stamp drops out of the sky onto the tariffed player's hero card. It
+ * Total Sanctions: a giant seal stamp drops out of the sky onto the sanctioned player's hero card. It
  * tilts and grows as it falls (CSS 3D: perspective + rotateX), its shadow gathers under it,
  * and on impact it squashes, dust flies, the seat shakes and a thud + a cash-register ching
- * play. Then it lifts away and leaves a red 税 imprint, which fades as the seat's Tariff chip
+ * play. Then it lifts away and leaves a red 裁 imprint, which fades as the seat's Sanctioned chip
  * (held back until now) takes over.
  *
  * Drawn on the effects layer; the table itself never moves.
@@ -43,7 +43,7 @@ export function holdTariff(seat: number): () => void {
 
 export interface TariffShow {
   seat: number;
-  /** "Tariff" / "关税", under the 税 on the imprint. */
+  /** "Sanctioned: Strikes" / "制裁：击", under the 裁 on the imprint. */
   label: string;
   /** Shows the seat's chip (from holdTariff). */
   release: () => void;
@@ -75,7 +75,7 @@ export function tariffStamp(layer: HTMLElement, t: TariffShow): Promise<void> {
 
   div(root, s.shadow);
   const imprint = div(root, `${s.imprint} tariff-imprint`);
-  const mark = div(imprint, s.mark, "税");
+  const mark = div(imprint, s.mark, "裁");
   mark.lang = "zh-CN";
   div(imprint, s.label, t.label);
   div(root, s.ring);
@@ -93,7 +93,7 @@ export function tariffStamp(layer: HTMLElement, t: TariffShow): Promise<void> {
   div(stamp, s.knob);
   div(stamp, s.neck);
   const block = div(stamp, s.block);
-  const side = div(block, s.blockMark, "税");
+  const side = div(block, s.blockMark, "裁");
   side.lang = "zh-CN";
   div(stamp, s.pad);
 

@@ -384,8 +384,8 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
             </div>
             {r.hidden_count > 0 && <Button onClick={() => answer("hand")}>{t("act.randomHand", { n: r.hidden_count })}</Button>}
             {r.optional && (
-              <Button variant="ghost" onClick={() => answer(null)} shortcut={KEY.back}>
-                {t("act.none")}
+              <Button variant="ghost" className="skip-card" onClick={() => answer(null)} shortcut={KEY.back}>
+                {tMaybe(`skipCard.${r.reason}`) ?? t("act.none")}
               </Button>
             )}
           </>

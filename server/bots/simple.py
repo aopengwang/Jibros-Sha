@@ -204,6 +204,8 @@ class SimpleBot:
         return req.options[0]
 
     def _choose(self, game: Game, req: ChooseCardRequest) -> Any:
+        if req.reason == "distillation":  # always copy the trick, paying any card
+            return self.rng.choice(req.options)
         if req.optional and req.about == req.seat:  # e.g. replacing a judgment card: don't bother
             return None
         if req.about is None:  # harvest: pick the best revealed card

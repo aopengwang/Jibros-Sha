@@ -15,7 +15,7 @@ import s from "./Aura.module.css";
 export type AuraSize = "small" | "big";
 
 /** Lengths at speed 1 (ms). */
-export const AURA = { small: 1200, big: 2400 } as const;
+export const AURA = { small: 1200, big: 1700 } as const;
 
 const COUNT = {
   small: { wisps: 7, sparks: 6, flames: 0 },

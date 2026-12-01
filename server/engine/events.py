@@ -95,6 +95,11 @@ class SkillBase:
     def copies_paid(self, game: Game, owner: Player, card_name: str) -> None:
         """The owner just played the first of several required copies (a Tariff is used up)."""
 
+    def bans(self, game: Game, owner: Player, card_name: str) -> bool:
+        """True: the owner can't use or play a `card_name` right now, in any way (from hand,
+        converted, or provided by equipment) (Total Sanctions)."""
+        return False
+
     def unjudged(self, game: Game, owner: Player, trick: str) -> bool:
         """True: the delayed trick `trick` in the owner's judgment area simply takes effect: no
         judgment, and it can't be Nullified."""

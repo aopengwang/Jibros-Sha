@@ -141,6 +141,12 @@ export async function settleFonts(page: Page) {
 }
 
 /** Create a room as `name`, fill it with hard bots up to `players`, start the game. */
+/** Open the lobby's hero pool pop-up (from the side panel's button). */
+export async function openHeroPool(page: Page) {
+  await page.locator(".hero-pool-open").click();
+  await page.locator(".hero-pool").waitFor();
+}
+
 export async function startBotGame(page: Page, name: string, players: number) {
   await page.goto("/?lang=en");
   await page.getByPlaceholder("e.g. Jason").fill(name);

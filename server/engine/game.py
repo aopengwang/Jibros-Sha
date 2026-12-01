@@ -391,6 +391,10 @@ class Game:
             return name
         return None
 
+    def banned(self, p: Player, card_name: str) -> bool:
+        """Can `p` not use or play a `card_name` at all right now (Total Sanctions)?"""
+        return any(s.bans(self, p, card_name) for s in self.skills_of(p))
+
     def conversions(self, p: Player) -> list[ViewAs]:
         return [
             s for s in self.skills_of(p)
@@ -482,6 +486,8 @@ class Game:
         """(max targets, min targets or None, candidates) for using `d`, or None if impossible.
         `free`: a Strike used outside the per-turn limit (its limit is its only use rule)."""
         if not (free and d.name == "strike") and not d.can_use(self, p):
+            return None
+        if self.banned(p, d.name):
             return None
         if not d.target_count:
             return 0, None, ()
@@ -883,8 +889,8 @@ class Game:
             return None
         # Saving someone who is dying (yourself or anyone else), a Wine works just like a Peach.
         fits = {card_name, "wine"} if card_name == "peach" and reason == "save" else {card_name}
-        options = [c.id for c in p.hand if c.name in fits]
-        convs = self.response_conversions(p, card_name)
+        options = [c.id for c in p.hand if c.name in fits and not self.banned(p, c.name)]
+        convs = [] if self.banned(p, card_name) else self.response_conversions(p, card_name)
         if not options and not convs and (card_name, reason) not in UNDER_ATTACK:
             return None
         answer = yield from self.ask(
@@ -946,6 +952,8 @@ class Game:
 
     def _could_respond(self, p: Player, card_name: str, reason: str, about: int | None, use: CardUse | None) -> bool:
         """Has `p` anything that could answer with one `card_name` (a card, a conversion, gear)?"""
+        if self.banned(p, card_name):
+            return False
         if any(c.name == card_name for c in p.hand) or self.response_conversions(p, card_name):
             return True
         if any(card_name in eq.assists and (eq.slot != EquipSlot.ARMOR or self.armor_active(p.seat, use))
@@ -970,6 +978,8 @@ class Game:
             if card_name in eq.assists and (eq.slot != EquipSlot.ARMOR or self.armor_active(seat, use))
         ]
         helpers += [s for s in self.skills_of(p) if card_name in s.assists]
+        if self.banned(p, card_name):
+            helpers = []  # (not even gear may provide it)
         for h in helpers:
             got = yield from h.assist(self, p, card_name, reason, about)
             if got is not None:

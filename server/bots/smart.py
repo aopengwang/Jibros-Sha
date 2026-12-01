@@ -80,7 +80,7 @@ HARMFUL_TRICKS = {
     "fire_attack", "supply_shortage",
 }
 HELPFUL_TRICKS = {"ex_nihilo", "peach_garden", "harvest"}
-HARMFUL_SKILLS = {"false_letter", "call_to_arms", "tariffs", "baby_oil", "safety"}
+HARMFUL_SKILLS = {"false_letter", "call_to_arms", "total_sanctions", "baby_oil", "safety"}
 FRIENDLY_SKILLS = {"open_hand", "wedding_vow", "healing_herbs"}
 # Judgments where a hit is good for the judged player (others: a hit is bad for them).
 GOOD_JUDGMENTS = {"eight_trigrams", "rippling_steps", "blood_for_blood", "headlong_charge", "playing_dead", "supply_chain"}
@@ -619,10 +619,10 @@ class SmartBot:
             return Play(skill=s, targets=(t,)) if p.hp > 3 and game.players[t].hp <= 3 else None
         if s == "whats_up_beijing":  # hide when hurt: nobody can reach us until our next turn
             return Play(skill=s) if p.hp <= 2 else None
-        if s == "tariffs":  # a spare Heart to tax the enemy most likely to need a response
+        if s == "total_sanctions":  # a spare card to tie the hands of the enemy holding the most
             es = self._enemies(game, me, opt.candidates)
             if not es or self._value(game, me, cheap(1)[0]) > 5:
-                return None  # (never a Peach)
+                return None
             return Play(skill=s, cards=cheap(1), targets=(max(es, key=lambda t: self._hand_count(game, t)),))
         if s == "baby_oil":  # a cheap card to make an enemy slip
             es = self._enemies(game, me, opt.candidates)
@@ -870,7 +870,7 @@ class SmartBot:
         keep = [i for i in left if self._value(game, me, i) >= 4]
         return (tuple(top + keep), tuple(i for i in left if i not in keep))
 
-    def _distill(self, game: Game, me: int, req: ConfirmRequest) -> bool:
+    def _distill(self, game: Game, me: int, req: ChooseCardRequest) -> bool:
         """Copy another player's trick when the copy would help us (paying a spare card)."""
         name = req.context.get("card")
         others = [s for s in self._alive(game) if s != me]
@@ -893,6 +893,8 @@ class SmartBot:
     def _choose_card(self, game: Game, me: int, req: ChooseCardRequest) -> Any:
         if req.reason == "bend_fate":
             return self._bend_fate(game, me, req)
+        if req.reason == "distillation":  # pay our least useful card, if the copy is worth it
+            return self._lowest(game, me, req.options, 1)[0] if self._distill(game, me, req) else None
         if req.reason == "fire_attack":
             if req.context.get("step") == "discard":  # pay a card to burn them, unless they're a friend
                 return self._lowest(game, me, req.options, 1)[0] if self.rel(game, me, req.context.get("target")) < FRIEND else None
@@ -926,8 +928,6 @@ class SmartBot:
 
     def _confirm(self, game: Game, me: int, req: ConfirmRequest) -> bool:
         r = self.rel(game, me, req.about)
-        if req.reason == "distillation":
-            return self._distill(game, me, req)
         if req.reason == "frost_blade":
             t = game.players[req.about] if req.about is not None else None
             if r >= FRIEND:

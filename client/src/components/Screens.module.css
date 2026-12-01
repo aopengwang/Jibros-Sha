@@ -386,6 +386,121 @@
   margin-top: var(--ik-space-2);
 }
 
+/* the seats' heading, with the host's bot-strength switch at its right */
+.seatsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ik-space-3);
+}
+.segSmall {
+  margin-top: 0;
+  padding: 2px;
+}
+.segSmall button {
+  min-height: 26px;
+  padding: 0 12px;
+  font-size: var(--ik-text-sm);
+}
+
+/* the first open seat, for the host: click it to seat a bot */
+/* an open seat's two lines: what it is, and whether the game needs it filled */
+.openBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.openLabel {
+  font-size: var(--ik-text-xs);
+  font-weight: 500;
+  color: var(--ik-text-faint);
+}
+/* a seat the game can't start without: vermilion edge and label */
+.needed {
+  border-color: var(--ik-vermilion-bright);
+  background: rgba(200, 60, 40, 0.07);
+}
+.needed .openLabel {
+  color: var(--ik-vermilion-bright);
+  font-weight: 600;
+}
+.needed .seatNo {
+  border-color: var(--ik-vermilion-bright);
+}
+
+/* the seats meter: a pip per seat, filled by players; the minimum's pip is marked */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+.pip {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--ik-gold-line-strong);
+  box-sizing: border-box;
+}
+.pipOn {
+  background: var(--ik-gold);
+  border-color: var(--ik-gold);
+}
+.meterShort .pipNeed:not(.pipOn) {
+  border-color: var(--ik-vermilion-bright);
+}
+.pipMin {
+  margin-right: 8px;
+  position: relative;
+}
+.pipMin::after {
+  /* the line between "needed" and "optional" seats */
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ik-gold-line-strong);
+}
+.meterText {
+  margin-left: 6px;
+  font: 600 var(--ik-text-sm) var(--ik-font-body);
+}
+.meterShort .meterText {
+  color: var(--ik-vermilion-bright);
+}
+.meterReady .meterText {
+  color: var(--ik-jade-light);
+}
+.needNote {
+  color: var(--ik-vermilion-bright);
+  text-align: center;
+}
+
+.addBot {
+  font: inherit;
+  font-size: var(--ik-text-sm);
+  font-weight: 600;
+  color: var(--ik-gold);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.addBot:hover {
+  background: rgba(217, 179, 108, 0.08);
+  border-style: solid;
+}
+.addBot:focus-visible {
+  outline: 2px solid var(--ik-gold);
+  outline-offset: 2px;
+}
+.addBot .seatNo {
+  color: var(--ik-gold);
+  border-color: var(--ik-gold);
+  font-size: var(--ik-text-md);
+}
+
 /* game settings: label + select per row */
 .options {
   display: grid;

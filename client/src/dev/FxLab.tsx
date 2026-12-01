@@ -327,17 +327,17 @@ const EFFECTS: Record<string, Effect> = {
     ],
   },
   tariff: {
-    label: "Tariffs: a giant stamp falls on the target",
+    label: "Total Sanctions: a giant stamp falls on the target",
     uses: ["killer", "victim"],
     steps: ({ killer, victim }) => [
       {
         entries: [
-          { type: "skill", seat: killer, skill: "tariffs", targets: [victim] },
-          { type: "token", seat: victim, token: "tariff", count: 1, delta: 1 },
+          { type: "skill", seat: killer, skill: "total_sanctions", targets: [victim] },
+          { type: "token", seat: victim, token: "sanction_strike", count: 1, delta: 1 },
         ],
         view: (v) => ({
           ...v,
-          players: v.players.map((p) => (p.seat === victim ? { ...p, tokens: { ...p.tokens, tariff: 1 } } : p)),
+          players: v.players.map((p) => (p.seat === victim ? { ...p, tokens: { ...p.tokens, sanction_strike: 1 } } : p)),
         }),
       },
     ],

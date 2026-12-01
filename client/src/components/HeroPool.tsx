@@ -4,6 +4,8 @@ import { send } from "../net";
 import type { HeroInfo, RoomInfo } from "../types";
 import { Button } from "../ui/Button";
 import { HeroFace, SkillsTip } from "../ui/Plaque";
+import { useState, type ReactNode } from "react";
+import { Modal } from "../ui/Modal";
 import { Tip } from "../ui/Tip";
 import s from "./HeroPool.module.css";
 import sc from "./Screens.module.css";
@@ -17,6 +19,7 @@ import sc from "./Screens.module.css";
 export function HeroPool({ room }: { room: RoomInfo }) {
   useLang();
   const { heroes } = useContent();
+  const [open, setOpen] = useState(false);
   if (!heroes.length || !room.disabled_heroes) return null;
   const off = new Set(room.disabled_heroes);
   const editable = room.you === room.host && room.status !== "playing";
@@ -64,13 +67,37 @@ export function HeroPool({ room }: { room: RoomInfo }) {
       </li>
     );
   };
+  const body = <PoolBody editable={editable} off={off} heroes={heroes} groups={groups} on={on} send_={send_} card={card} />;
 
+  const count = <span className={sc.count}>{t("heroes.count", { n: on, total: heroes.length })}</span>;
+  const tooFew = on < players && <span className={`${sc.note} ${s.warn}`}>{t("heroes.tooFew", { n: players })}</span>;
   return (
-    <section className={`${sc.panel} ${s.pool} hero-pool`} aria-labelledby="hero-pool-title">
+    // in the side panel: how many heroes are in, and a button opening the full draft in a pop-up
+    <div className={`${s.launcher} hero-pool-launcher`}>
+      <h2 className={sc.subhead}>
+        {t("heroes.title")} {count}
+      </h2>
+      {tooFew}
+      <Button shape="small" className={`${s.open} hero-pool-open`} onClick={() => setOpen(true)}>
+        {t(editable ? "heroes.openEdit" : "heroes.openView")}
+      </Button>
+      <Modal open={open} onClose={() => setOpen(false)} wide title={<>{t("heroes.title")} {count}</>}>
+        <div className={`${s.pool} hero-pool`}>
+          {tooFew}
+          {body}
+          <Button variant="primary" className={`${s.done} hero-pool-done`} onClick={() => setOpen(false)}>
+            {t("heroes.done")}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function PoolBody({ editable, off, heroes, groups, on, send_, card }: BodyProps) {
+  return (
+    <>
       <div className={s.head}>
-        <h2 id="hero-pool-title" className={sc.subhead}>
-          {t("heroes.title")} <span className={sc.count}>{t("heroes.count", { n: on, total: heroes.length })}</span>
-        </h2>
         {editable && (
           <div className={s.actions}>
             {off.size > 0 && (
@@ -124,7 +151,16 @@ export function HeroPool({ room }: { room: RoomInfo }) {
           </div>
         );
       })}
-      {on < players && <p className={`${sc.note} ${s.warn}`}>{t("heroes.tooFew", { n: players })}</p>}
-    </section>
+    </>
   );
 }
+
+type BodyProps = {
+  editable: boolean;
+  off: Set<string>;
+  heroes: HeroInfo[];
+  groups: { key: string; list: HeroInfo[] }[];
+  on: number;
+  send_: (disabled: string[]) => void;
+  card: (h: HeroInfo) => ReactNode;
+};

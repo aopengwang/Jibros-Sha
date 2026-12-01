@@ -1,6 +1,6 @@
 // Settings: interface size (whole-app zoom) and the host's game settings.
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, EN, step } from "./helpers";
+import { collectErrors, EN, openHeroPool, step } from "./helpers";
 
 /** Everything that must hold at any interface size. */
 async function checkFits(page: Page, height: number) {
@@ -104,9 +104,11 @@ test("host chooses the heroes in the draft; guests see it; the hero pick only of
   await guest.goto(`/?room=${code}&lang=en`);
   await guest.getByPlaceholder("e.g. Jason").fill("Bob");
   await guest.getByRole("button", { name: "Join" }).click();
+  await openHeroPool(host);
+  await openHeroPool(guest);
 
   const heroes = host.locator(".hero-pool button.pool-hero");
-  const total = 35; // the standard 25 + 10 custom heroes
+  const total = 36; // the standard 25 + 11 custom heroes
   await expect(heroes).toHaveCount(total);
   await expect(host.locator(".hero-pool button.pool-hero[aria-pressed=false]")).toHaveCount(0);
   const ids = await heroes.evaluateAll((els) => els.map((el) => el.getAttribute("data-hero")!));
@@ -130,7 +132,8 @@ test("host chooses the heroes in the draft; guests see it; the hero pick only of
 
   // The guest sees the same pool, read-only.
   await expect(guest.locator(".hero-pool .is-off")).toHaveCount(total - 4);
-  await expect(guest.locator(".hero-pool button")).toHaveCount(0);
+  await expect(guest.locator(".hero-pool button.pool-hero")).toHaveCount(0);
+  await expect(guest.locator(".hero-pool .pool-hero")).toHaveCount(total);
   await expect(guest.locator(".hero-pool")).toContainText("The host chooses which heroes can be picked.");
 
   // Six heroes for five players: start, and every hero offered is one of the six.
@@ -142,6 +145,9 @@ test("host chooses the heroes in the draft; guests see it; the hero pick only of
     await expect(card).toHaveAttribute("aria-pressed", "false");
   }
   const allowed = new Set(ids.slice(total - 6));
+  await host.getByRole("button", { name: "Done" }).click();
+  await expect(host.locator(".hero-pool")).toHaveCount(0);
+  await expect(host.locator(".hero-pool-launcher h2")).toContainText("6 of 36");
   for (let i = 0; i < 3; i++) await host.getByRole("button", { name: "Add bot" }).click();
   await host.locator(".members li").nth(4).waitFor();
   await host.getByRole("button", { name: "Start game" }).click();
@@ -166,10 +172,11 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   await page.goto("/?lang=en");
   await page.getByPlaceholder("e.g. Jason").fill("Alice");
   await page.getByRole("button", { name: "Create a room" }).click();
+  await openHeroPool(page);
   const classic = page.locator('.hero-group[data-group="classic"]');
   const custom = page.locator('.hero-group[data-group="custom"]');
   await expect(classic.locator(".pool-hero")).toHaveCount(25);
-  await expect(custom.locator(".pool-hero")).toHaveCount(10);
+  await expect(custom.locator(".pool-hero")).toHaveCount(11);
   await expect(custom).toContainText("Custom heroes");
   // each card shows the hero's health: one bead per HP
   await expect(page.locator('.hero-pool [data-hero="dario"] .pool-hp')).toHaveAttribute("data-hp", "3");
@@ -179,7 +186,7 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   // Only the custom heroes...
   await custom.getByRole("button", { name: "Only these" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(11);
   await expect(custom.getByRole("button", { name: "Only these" })).toHaveCount(0); // already just these
   // ...then only the classic ones...
   await classic.getByRole("button", { name: "Only these" }).click();
@@ -187,10 +194,12 @@ test("hero pool: classic and custom heroes in their own groups, each selectable 
   await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
   // ...then add the custom group back, and remove the classic one.
   await custom.getByRole("button", { name: "Add all" }).click();
-  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(10);
+  await expect(custom.locator(".pool-hero[aria-pressed=true]")).toHaveCount(11);
   await classic.getByRole("button", { name: "Remove all" }).click();
   await expect(classic.locator(".pool-hero[aria-pressed=true]")).toHaveCount(0);
-  await expect(page.locator(".hero-pool h2")).toContainText("10 of 35");
+  await expect(page.getByRole("dialog")).toContainText("11 of 36");
+  await page.keyboard.press("Escape"); // closes, like Done
+  await expect(page.locator(".hero-pool-launcher h2")).toContainText("11 of 36");
   expect(errors).toEqual([]);
 });
 

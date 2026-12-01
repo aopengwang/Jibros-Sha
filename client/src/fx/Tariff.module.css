@@ -1,4 +1,4 @@
-/* Tariffs (tariff.ts): a giant stamp falls onto the seat, lands at 62% (TARIFF.impact),
+/* Total Sanctions (tariff.ts): a giant stamp falls onto the seat, lands at 62% (TARIFF.impact),
    lifts away and leaves an imprint. --life is the whole length, --w the stamp's width,
    --fall how far above the seat it starts. */
 .tariff {
@@ -10,8 +10,8 @@
   --ink: var(--ik-vermilion-bright, #e3624b);
 }
 
-/* while the stamp is in the air, the seat's Tariff chip waits */
-:global([data-fx-tariff] .token[data-token="tariff"]) {
+/* while the stamp is in the air, the seat's Sanctioned chip waits */
+:global([data-fx-tariff] .token[data-token^="sanction_"]) {
   visibility: hidden;
 }
 

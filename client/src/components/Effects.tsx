@@ -313,7 +313,7 @@ export function Effects({
     const motion = !!el && !reducedMotion();
     const deaths: number[] = [];
     const judged: number[] = [];
-    const tariffs: number[] = []; // a Tariff put on a player: the stamp falls on them
+    const tariffs: number[] = []; // Total Sanctions put on a player: the stamp falls on them
     const launches: number[] = []; // SpaceX: a rocket lifts off from the seat
     const oils: number[] = []; // Baby Oil: a bottle is thrown at the target
     const auras: number[] = []; // Do Nothing, Win: the full aura (Aura Farmer's little one doesn't queue)
@@ -321,7 +321,7 @@ export function Effects({
       const e = log[i];
       if (e.type === "death") deaths.push(i);
       if (e.type === "judge_result") judged.push(i);
-      if (e.type === "token" && e.token === "tariff" && e.delta > 0) tariffs.push(i);
+      if (e.type === "token" && String(e.token).startsWith("sanction_") && e.delta > 0) tariffs.push(i);
       // Baby Oil (thrown on purpose, or at whoever hurt Diddy): the player is made Slippery
       if (e.type === "token" && e.token === "slippery" && e.delta > 0) oils.push(i);
       if (e.type === "skill" && e.skill === "spacex") launches.push(i); // Yilong Ma lifts off
@@ -395,7 +395,7 @@ export function Effects({
       }
       if (d.type === "token") {
         const release = holdTariff(d.seat); // before this paints: the chip appears on impact
-        const show = { seat: d.seat, label: t("token.tariff"), release };
+        const show = { seat: d.seat, label: tMaybe(`token.${d.token}`) ?? "", release };
         stage.current!.add({ run: () => tariffStamp(el, show), skip: release });
         continue;
       }

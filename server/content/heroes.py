@@ -728,13 +728,17 @@ class FalseLetter(ActiveSkill):
 
 
 class NuclearThreat(ActiveSkill):
-    """Once per turn, in your play phase: choose another player. You and they each secretly
-    name a suit, then you judge. If exactly one of you named the judgment card's suit, the
-    other takes 3 damage from them. If you both named it, or neither did, nothing happens
-    and you may use Nuclear Threat again this turn."""
+    """Once per turn, in your play phase, while it hasn't gone off yet this game: choose
+    another player. You and they each secretly name a suit, then you judge. If exactly one of
+    you named the judgment card's suit, it goes off: the other takes 3 damage from them, and
+    Nuclear Threat can't be used again. If you both named it, or neither did, nothing
+    happens."""
 
     name = "nuclear_threat"
     min_targets = max_targets = 1
+    EXPLODED = name  # (owner.marks: it went off, for good; clients show the skill as spent)
+    def can_activate(self, game, owner):
+        return not owner.marks.get(self.EXPLODED)
 
     def target_options(self, game, owner):
         return _others(game, owner)
@@ -752,9 +756,9 @@ class NuclearThreat(ActiveSkill):
         kim_right, their_right = picks[owner.seat] == suit, picks[t] == suit
         if kim_right != their_right:
             winner, loser = (owner.seat, t) if kim_right else (t, owner.seat)
+            owner.marks[self.EXPLODED] = True
             yield from game.damage(winner, loser, 3)
-        elif owner.alive:  # a stand-off: the threat can be made again
-            owner.turn_usage[self.name] = owner.turn_usage.get(self.name, 1) - 1
+        # (a stand-off: nothing happens, and the threat waits for Kim's next turn)
 
 
 class HereditaryRule(Skill):
@@ -779,6 +783,16 @@ class HereditaryRule(Skill):
             yield from game.move_cards([c.id], Zone.HAND, heir, reason=self.name)
         for c in list(owner.hand):
             yield from _give(game, owner.seat, heir, c.id, self.name)
+
+
+class ClosedBorders(Skill):
+    """Locked. While you are at 1 HP, you can't be targeted by Strike or Duel."""
+
+    name = "closed_borders"
+    locked = True
+
+    def can_be_targeted(self, game, owner, card_name, user):
+        return owner.hp != 1 or card_name not in ("strike", "duel")
 
 
 class Captivate(_Conversion):
@@ -1133,54 +1147,65 @@ class Tax(NightRaid):
     name = "tax"
 
 
-TARIFFED = ("strike", "dodge")
+SANCTION_KINDS = ("strike", "trick", "equipment")
 
 
-class Tariffs(ActiveSkill):
-    """In your play phase: discard a Heart card to put a Tariff on another player who has none.
-    The next time they need a Strike or a Dodge in response to a card, they must play 2 of them
-    instead of 1, or the response fails; if they could have played one, the Tariff then goes,
-    whether they play or not. A Nullify they play works as usual, and also ends the Tariff."""
+def sanction_kind(game, card_name: str) -> str | None:
+    """Which kind of card Total Sanctions sees `card_name` as: any Strike (fire and thunder
+    too), any trick (Nullify too), any equipment; None for the other basic cards."""
+    if card_name == "strike":
+        return "strike"
+    d = game.ruleset.card_defs.get(card_name)
+    if d is None:
+        return None
+    return {CardType.TRICK: "trick", CardType.EQUIPMENT: "equipment"}.get(d.type)
 
-    name = "tariffs"
-    per_turn = None
+
+class TotalSanctions(ActiveSkill):
+    """Once per turn, in your play phase: discard a Strike, a trick or an equipment card (from
+    your hand or equipment area) and choose another player. During their next turn they can't
+    use or play any card of that kind: no Strikes, no tricks (Nullify included), or no
+    equipment."""
+
+    name = "total_sanctions"
     min_cards = max_cards = 1
     min_targets = max_targets = 1
 
     def card_options(self, game, owner):
-        return [c.id for c in owner.hand if c.suit == Suit.HEART]
+        return [c.id for c in [*owner.hand, *owner.equips] if sanction_kind(game, game.card_def(c).name)]
 
     def target_options(self, game, owner):
-        return [s for s in _others(game, owner) if not game.players[s].tokens.get("tariff")]
+        return _others(game, owner)
 
     def activate(self, game, owner, cards, targets) -> Gen:
         (t,) = targets
+        kind = sanction_kind(game, game.card_def(game.cards[cards[0]]).name)
         yield from game.discard(owner.seat, list(cards), reason=self.name)
-        if game.players[t].alive:
-            game.set_token(t, "tariff", 1)
+        if game.players[t].alive and kind:
+            game.set_token(t, f"sanction_{kind}", 1)
 
 
-class TariffMarker(Skill):
-    """Tariff: the next time you need a Strike or a Dodge in response to a card, you must play
-    2 of them instead of 1, or the response fails; if you could have played one, the Tariff then
-    goes, whether you play or not. A Nullify you play works as usual, and also ends the Tariff."""
+class Sanctioned(Skill):
+    """Sanctioned: during your next turn, you can't use or play any card of this kind. The
+    marker goes at the end of that turn."""
 
-    name = "tariff"
-    events = (Event.CARD_RESPONDED,)
+    events = (Event.TURN_END,)
 
-    def copies_needed(self, game, owner, card_name):
-        return 2 if owner.tokens.get("tariff") and card_name in TARIFFED else 1
+    def __init__(self, kind: str):
+        self.kind = kind
+        self.name = f"sanction_{kind}"
 
-    def copies_paid(self, game, owner, card_name):
-        if card_name in TARIFFED:
-            game.set_token(owner.seat, "tariff", 0)
+    def bans(self, game, owner, card_name):
+        return (
+            game.current == owner.seat and bool(owner.tokens.get(self.name))
+            and sanction_kind(game, card_name) == self.kind
+        )
 
-    def can_trigger(self, game, owner, event, data):  # a Nullify spends the Tariff (one is enough)
-        seat, card = data
-        return seat == owner.seat and card.name == "nullify" and bool(owner.tokens.get("tariff"))
+    def can_trigger(self, game, owner, event, data):
+        return data is owner and bool(owner.tokens.get(self.name))
 
     def on_trigger(self, game, owner, event, data) -> Gen:
-        game.set_token(owner.seat, "tariff", 0)
+        game.set_token(owner.seat, self.name, 0)
         yield from ()
 
 class DodgedABullet(Skill):
@@ -1393,13 +1418,14 @@ class Distillation(Skill):
     def on_trigger(self, game, owner, event, use) -> Gen:
         name = use.card.name
         context = {"card": name, "source": use.source}
-        if not (yield from game.ask(ConfirmRequest(seat=owner.seat, reason=self.name, about=use.source, context=context))):
-            return
-        paid = yield from game.ask(
-            DiscardRequest(seat=owner.seat, count=1, options=_owned(owner), reason=self.name,
-                           about=use.source, context=context)
+        # One pop-up: every card he could pay with (hand and equipment, face up), or none.
+        cid = yield from game.ask(
+            ChooseCardRequest(seat=owner.seat, reason=self.name, about=owner.seat, options=_owned(owner),
+                              optional=True, context=context)
         )
-        paid = list(paid)
+        if cid is None:
+            return
+        paid = [cid]
         spec = self._spec(game, owner, use)
         if spec is None:
             return
@@ -1751,10 +1777,10 @@ HEROES: list[Hero] = [
     Hero("chairman", "The Chairman", RED, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
     Hero("marks", "Marks", RED, 3, "male", (Communism(), Sharing()), custom=True),
     Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
-    Hero("kim", "Kim", RED, 4, "male", (NuclearThreat(), HereditaryRule()), custom=True),
+    Hero("kim", "Kim", RED, 4, "male", (NuclearThreat(), HereditaryRule(), ClosedBorders()), custom=True),
     # (Blue)
-    Hero("donald", "Donald", BLUE, 4, "male", (Tax(), Tariffs(), DodgedABullet()), custom=True),
-    Hero("diddy", "Diddy", BLUE, 4, "male", (BabyOil(),), custom=True),
+    Hero("donald", "Donald", BLUE, 4, "male", (Tax(), TotalSanctions(), DodgedABullet()), custom=True),
+    Hero("diddy", "Diddy", PURPLE, 4, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", BLUE, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("jensen_huang", "Jensen Huang", BLUE, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
     # (Purple)
@@ -1766,14 +1792,14 @@ HEROES: list[Hero] = [
 HERO_MAP: dict[str, Hero] = {h.id: h for h in HEROES}
 MODERN = (  # by faction: Red, Blue, Purple
     "chairman", "marks", "mr_liang", "kim",
-    "donald", "diddy", "yilong_ma", "jensen_huang",
-    "sam_altman", "dario", "jeffery",
+    "donald", "yilong_ma", "jensen_huang",
+    "sam_altman", "dario", "jeffery", "diddy",
 )
 
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).
 STATUSES = {
     "slippery": Slippery(),
-    "tariff": TariffMarker(),
+    **{f"sanction_{k}": Sanctioned(k) for k in SANCTION_KINDS},
     "island": OnTheIsland(),
     "island_away": AwayOnTheIsland(),
     "playing_dead": PlayingDead(),

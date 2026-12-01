@@ -16,8 +16,8 @@ def test_big_moments_pause_for_their_animation_at_table_speed():
     assert pause_for(two) == pytest.approx((2.0 + 1.3) / TABLE_FX_SPEED)  # they play one after another
     # a judgment is announced like a one-card reveal: 2.5s to read, not sped up
     assert pause_for([{"type": "judge_result", "hit": True}]) == pytest.approx(2.5)
-    assert pause_for([{"type": "token", "token": "tariff", "delta": 1}]) > 0
-    assert pause_for([{"type": "token", "token": "tariff", "delta": -1}]) == 0  # (removing it: no stamp)
+    assert pause_for([{"type": "token", "token": "sanction_trick", "delta": 1}]) > 0
+    assert pause_for([{"type": "token", "token": "sanction_trick", "delta": -1}]) == 0  # (removing it: no stamp)
 
 
 def test_cards_shown_to_everyone_pause_two_seconds_plus_half_a_second_each():

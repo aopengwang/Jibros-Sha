@@ -19,9 +19,9 @@ EMBLEM_SKILLS = frozenset({
 })
 EMBLEM_MS = 1300
 KILL_MS = 1500 + 500  # killBlow.ts: the blow, then the fall lingers
-STAMP_MS = 2000  # tariff.ts / babyOil.ts
+STAMP_MS = 2000  # tariff.ts (Total Sanctions' stamp) / babyOil.ts
 LAUNCH_MS = 3000  # launch.ts
-AURA_BIG_MS = 2400  # aura.ts
+AURA_BIG_MS = 1700  # aura.ts
 HAMMER_MS = 1100  # hammer.ts (Marks)
 
 
@@ -30,7 +30,8 @@ def moment_ms(e: dict[str, Any]) -> int:
     t = e.get("type")
     if t == "death":
         return KILL_MS
-    if t == "token" and e.get("delta", 0) > 0 and e.get("token") in ("tariff", "slippery"):
+    tok = str(e.get("token", ""))
+    if t == "token" and e.get("delta", 0) > 0 and (tok == "slippery" or tok.startswith("sanction_")):
         return STAMP_MS
     if t == "skill":
         s = e.get("skill")

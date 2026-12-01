@@ -175,6 +175,7 @@ export function Lobby({ net }: { net: NetState }) {
   const link = `${location.origin}/?room=${room.code}`;
   const help = tMaybe(`levelHelp.${level}`);
   const roles = rolesFor(n);
+  const short = room.sandbox ? 0 : Math.max(0, room.min_players - n); // players still needed to start
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -205,17 +206,42 @@ export function Lobby({ net }: { net: NetState }) {
               <span className={s.note}>{t("lobby.inviteHint")}</span>
               {room.locked && <span className={`${s.note} locked-note`}>{t("lobby.passwordHint")}</span>}
               <span className={s.linkRow}>
-                <code className="invite-link">{link}</code>
-                <Button shape="small" onClick={copy}>
+                {/* (the link itself is long and noisy: it's in the button's tooltip, and copied) */}
+                <Button shape="small" onClick={copy} title={link} data-link={link} className="invite-link">
                   {copied ? t("lobby.copied") : t("lobby.copy")}
                 </Button>
               </span>
             </div>
           </div>
 
-          <h2 className={s.subhead}>
-            {t("lobby.seats")} <span className={s.count}>{t("lobby.players", { n, max: room.max_players })}</span>
-          </h2>
+          <div className={s.seatsHead}>
+            <h2 className={s.subhead}>
+              {t("lobby.seats")} <span className={s.count}>{t("lobby.players", { n, max: room.max_players })}</span>
+            </h2>
+            {/* how full the table is: one pip per seat, the minimum marked; filled pips are players */}
+            <div
+              className={`${s.meter} player-meter ${short > 0 ? s.meterShort : s.meterReady}`}
+              role="img"
+              aria-label={t("lobby.meter", { min: room.min_players, max: room.max_players, n })}
+            >
+              {Array.from({ length: room.max_players }, (_, i) => (
+                <span key={i} className={`${s.pip} ${i < n ? s.pipOn : ""} ${i < room.min_players ? s.pipNeed : ""} ${i === room.min_players - 1 ? s.pipMin : ""}`} />
+              ))}
+              <span className={s.meterText}>
+                {short > 0 ? t("lobby.needCount", { k: short }) : t("lobby.readyRange", { min: room.min_players, max: room.max_players })}
+              </span>
+            </div>
+            {/* the host picks how strong the bots they add from an open seat are */}
+            {isHost && (
+              <div className={`${s.segmented} ${s.segSmall}`} role="radiogroup" aria-label={t("lobby.botLevel")} title={help ?? undefined}>
+                {levels.map((l) => (
+                  <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? s.segOn : ""} onClick={() => setLevel(l)}>
+                    {levelName(l)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className={s.seats}>
             <ol className={`${s.members} members`}>
               {room.members.map((m, i) => (
@@ -242,12 +268,30 @@ export function Lobby({ net }: { net: NetState }) {
                 </li>
               ))}
             </ol>
-            {Array.from({ length: Math.max(0, room.max_players - n) }, (_, i) => (
-              <div key={`open${i}`} className={s.open}>
-                <span className={s.seatNo}>{n + i + 1}</span>
-                {t("lobby.openSeat")}
-              </div>
-            ))}
+            {Array.from({ length: Math.max(0, room.max_players - n) }, (_, i) => {
+              // seats below the minimum are needed before the game can start: marked as such
+              const needed = n + i < room.min_players && !room.sandbox;
+              const cls = `${s.open} ${needed ? `${s.needed} seat-needed` : ""}`;
+              const label = <span className={s.openLabel}>{t(needed ? "lobby.seatNeeded" : "lobby.seatOptional")}</span>;
+              // the first open seat: the host fills it with a bot from here
+              return isHost && i === 0 ? (
+                <button key="open0" type="button" className={`${cls} ${s.addBot} add-bot`} onClick={() => send({ type: "add_bot", level })}>
+                  <span className={s.seatNo}>+</span>
+                  <span className={s.openBody}>
+                    {t("lobby.addBot")}
+                    {label}
+                  </span>
+                </button>
+              ) : (
+                <div key={`open${i}`} className={cls}>
+                  <span className={s.seatNo}>{n + i + 1}</span>
+                  <span className={s.openBody}>
+                    {t("lobby.openSeat")}
+                    {label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
           <h2 className={s.subhead}>{t("chat.title")}</h2>
@@ -255,39 +299,34 @@ export function Lobby({ net }: { net: NetState }) {
         </section>
 
         <aside className={`${s.panel} ${s.side}`}>
-          <div>
-            <h2 className={s.subhead}>{roles.length ? t("lobby.rolesFor", { n }) : t("lobby.rolesNeed", { min: room.min_players, max: room.max_players })}</h2>
-            <div className={s.rolePreview}>
-              {roles.map((r, i) => (
-                <span key={i} className={s.rolePill}>
-                  <RoleSeal role={r} />
-                </span>
-              ))}
+          {roles.length > 0 && (
+            <div>
+              <h2 className={s.subhead}>{t("lobby.rolesFor", { n })}</h2>
+              <div className={s.rolePreview}>
+                {roles.map((r, i) => (
+                  <span key={i} className={s.rolePill}>
+                    <RoleSeal role={r} />
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
+          <HeroPool room={room} />
           <GameSettings room={room} />
 
           {isHost ? (
             <>
-              <div>
-                <h2 className={s.subhead}>{t("lobby.botLevel")}</h2>
-                <div className={s.segmented} role="radiogroup" aria-label={t("lobby.botLevel")}>
-                  {levels.map((l) => (
-                    <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? s.segOn : ""} onClick={() => setLevel(l)}>
-                      {levelName(l)}
-                    </button>
-                  ))}
-                </div>
-                {help && <p className={s.note}>{help}</p>}
-              </div>
-              <Button className={s.wide} disabled={n >= room.max_players} onClick={() => send({ type: "add_bot", level })}>
-                {t("lobby.addBot")}
+              <Button variant="primary" className={`${s.wide} ${s.start}`} disabled={short > 0} onClick={() => send({ type: "start" })}>
+                {short > 0
+                  ? t("lobby.needCount", { k: short })
+                  : room.status === "finished"
+                    ? t("lobby.rematch")
+                    : room.sandbox
+                      ? t("lobby.startTest")
+                      : t("lobby.start")}
               </Button>
-              <Button variant="primary" className={`${s.wide} ${s.start}`} disabled={n < room.min_players && !room.sandbox} onClick={() => send({ type: "start" })}>
-                {room.status === "finished" ? t("lobby.rematch") : room.sandbox ? t("lobby.startTest") : t("lobby.start")}
-              </Button>
-              {n < room.min_players && !room.sandbox && <p className={s.note}>{t("lobby.needMore", { min: room.min_players }).trim()}</p>}
+              {short > 0 && <p className={`${s.note} ${s.needNote}`}>{t("lobby.needHint", { min: room.min_players, max: room.max_players })}</p>}
             </>
           ) : (
             <p className={s.waiting}>{t("lobby.waitHost")}</p>
@@ -296,8 +335,6 @@ export function Lobby({ net }: { net: NetState }) {
             {t("lobby.leave")}
           </Button>
         </aside>
-
-        <HeroPool room={room} />
       </div>
     </div>
   );
