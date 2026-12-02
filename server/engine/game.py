@@ -1065,6 +1065,7 @@ class Game:
         if spread:
             t.chained = False
             self._log("chain", seat=target, chained=False)
+        yield from self.trigger(Event.HP_LOST, (target, dmg.amount))
         if t.hp <= 0:
             yield from self.dying(target, dmg)
         if t.alive:
@@ -1082,6 +1083,7 @@ class Game:
             return
         p.hp -= amount
         self._log("lose_hp", seat=seat, amount=amount, hp=p.hp, reason=reason)
+        yield from self.trigger(Event.HP_LOST, (seat, amount))
         if p.hp <= 0:
             yield from self.dying(seat, None)
 

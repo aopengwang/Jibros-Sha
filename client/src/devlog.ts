@@ -15,6 +15,22 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.1",
+    date: "2026-12-02",
+    en: [
+      "Biden reworked (Blue, 3 HP, no longer a Lord). Dementia: once a turn, discard a card and use the top card of the deck on the spot (a Dodge is thrown away). Sleepy Joe: he falls asleep as his turn ends; asleep, Barbarians and Arrows can't target him; anyone losing HP wakes him. Beauty Sleep: slept through a whole round with more than 2 players alive? Recover 1 HP.",
+      "Diddy's Baby Oil can now be used on himself as Golden Baby Oil: his Strikes deal 1 extra damage for the rest of the turn. With its own golden animation.",
+      "Kim now has 3 HP, and Mr. Liang 4 HP.",
+      "Hard bots retrained for Biden, Diddy, Kim and Mr. Liang.",
+    ],
+    zh: [
+      "败登重做（蓝，3体力，不再是主公武将）。老年痴呆：出牌阶段限一次，弃置一张牌，然后立即使用牌堆顶的牌（若为闪则弃置）。瞌睡乔：回合结束时入睡；入睡期间不能成为南蛮入侵和万箭齐发的目标；任意角色失去体力后醒来。美容觉：睡满一整轮且存活角色多于2名时，回复1点体力。",
+      "迪迪的婴儿油现在可以对自己使用，成为黄金婴儿油：本回合剩余时间内其使用的击伤害+1。附带专属金色动画。",
+      "金三胖体力改为3，梁武锋体力改为4。",
+      "困难电脑重新训练了败登、迪迪、金三胖和梁武锋。",
+    ],
+  },
+  {
     version: "1.0",
     date: "2026-12-02",
     en: [

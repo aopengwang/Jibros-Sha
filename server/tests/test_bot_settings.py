@@ -31,8 +31,8 @@ def test_the_registry_is_sound():
 
 
 def test_resolve_keeps_values_in_range_and_rejects_unknown_names():
-    s = resolve({"biden.nap_hp": 99, "general.aoe_worth": -9, "kim.nuke_my_hp": 2.6})
-    assert s["biden.nap_hp"] == KNOB_MAP["biden.nap_hp"].hi
+    s = resolve({"biden.dementia_max_value": 99, "general.aoe_worth": -9, "kim.nuke_my_hp": 2.6})
+    assert s["biden.dementia_max_value"] == KNOB_MAP["biden.dementia_max_value"].hi
     assert s["general.aoe_worth"] == KNOB_MAP["general.aoe_worth"].lo
     assert s["kim.nuke_my_hp"] == 3  # (integers round)
     assert resolve(None) == DEFAULTS

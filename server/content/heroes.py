@@ -1231,11 +1231,12 @@ class DodgedABullet(Skill):
 
 class BabyOil(ActiveSkill, Skill):
     """Once per turn, in your play phase: discard a black card (hand or equipment) to put a Slippery
-    marker on another player. After you take damage, you may also put one on the player who
-    dealt it (at most 1 marker per player). Slippery: whenever the marked player uses a card
-    during their turn, they must judge. If it's black, that card has no effect (it goes to the
-    discard pile) and the marker is removed. Otherwise, the marker is removed at the end of
-    their turn."""
+    marker on another player, or Golden Baby Oil on yourself (your Strikes deal 1 extra damage
+    until the end of this turn). After you take damage, you may also put a Slippery marker on
+    the player who dealt it (at most 1 marker per player). Slippery: whenever the marked player
+    uses a card during their turn, they must judge. If it's black, that card has no effect (it
+    goes to the discard pile) and the marker is removed. Otherwise, the marker is removed at
+    the end of their turn."""
 
     name = "baby_oil"
     min_cards = max_cards = 1
@@ -1246,11 +1247,15 @@ class BabyOil(ActiveSkill, Skill):
         return [c for c in _owned(owner) if game.cards[c].is_black]
 
     def target_options(self, game, owner):
-        return [s for s in _others(game, owner) if not game.players[s].tokens.get("slippery")]
+        mine = [] if owner.tokens.get("golden_oil") else [owner.seat]
+        return mine + [s for s in _others(game, owner) if not game.players[s].tokens.get("slippery")]
 
     def activate(self, game, owner, cards, targets) -> Gen:
         yield from game.discard(owner.seat, cards, reason=self.name)
-        if game.players[targets[0]].alive:
+        if targets[0] == owner.seat:
+            if owner.alive:
+                game.set_token(owner.seat, "golden_oil", 1)
+        elif game.players[targets[0]].alive:
             game.set_token(targets[0], "slippery", 1)
 
     def can_trigger(self, game, owner, event, dmg):
@@ -1291,6 +1296,28 @@ class Slippery(Skill):
             if data.card.name == "strike" and not data.data.get("free"):
                 owner.strikes_used += 1  # a Strike that slipped still counts as used
             game.set_token(owner.seat, "slippery", 0)
+
+
+class GoldenOil(Skill):
+    """Locked. Your Strikes deal 1 extra damage. It wears off when your turn ends."""
+
+    name = "golden_oil"
+    locked = True
+    events = (Event.DAMAGE_CAUSED, Event.TURN_END)
+
+    def can_trigger(self, game, owner, event, data):
+        if not owner.tokens.get("golden_oil"):
+            return False
+        if event == Event.TURN_END:
+            return data is owner
+        return data.source == owner.seat and data.card is not None and data.card.name == "strike"
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        if event == Event.TURN_END:
+            game.set_token(owner.seat, "golden_oil", 0)
+        else:
+            data.amount += 1
+        yield from ()
 
 
 class LiveByTheSword(_Conversion):
@@ -1745,127 +1772,89 @@ class SupplyChain(Skill):
 # ----------------------------------------------------------------- Biden
 
 
-class SleepyJoe(Skill):
-    """Switch skill. At the start of your play phase you may fall asleep (your hero card turns
-    face down): skip that play phase, recover 1 HP and draw 2 cards; your hand limit is +1
-    until your next turn. As your next turn starts you wake up as Dark Brandon (face up again)
-    and play the whole turn: you may use 1 more Strike this turn, and you can't fall asleep
-    again during it."""
-
-    name = "sleepy_joe"
-    events = (Event.TURN_START, Event.PHASE_START, Event.TURN_END)
-
-    def can_trigger(self, game, owner, event, data):
-        if event == Event.TURN_START:
-            return data is owner and bool(owner.tokens.get("asleep"))
-        if event == Event.TURN_END:
-            return data is owner and bool(owner.tokens.get("dark_brandon"))
-        return (
-            _my_phase(game, owner, event, data, Phase.PLAY)
-            and not owner.tokens.get("asleep") and not owner.tokens.get("dark_brandon")
-        )
-
-    def on_trigger(self, game, owner, event, data) -> Gen:
-        if event == Event.TURN_START:  # wake up: Dark Brandon, for the whole of this turn
-            game.set_token(owner.seat, "asleep", 0)
-            game.set_token(owner.seat, "dark_brandon", 1)
-            game.set_portrait(owner.seat, "awake")  # heroes/biden@awake.png
-            return
-        if event == Event.TURN_END:
-            game.set_token(owner.seat, "dark_brandon", 0)
-            game.set_portrait(owner.seat, None)
-            return
-        if not (yield from _ask_yes(game, owner, self)):
-            return
-        _announce(game, owner, self)
-        game.set_token(owner.seat, "asleep", 1)
-        game.set_portrait(owner.seat, "sleep")  # heroes/biden@sleep.png
-        owner.skip_phases.add(Phase.PLAY)  # (skipped as soon as this trigger is over)
-        yield from game.recover(owner.seat, 1, source=owner.seat)
-        yield from game.draw(owner.seat, 2, reason=self.name)
-
-    def hand_limit_bonus(self, game, owner):
-        return 1 if owner.tokens.get("asleep") else 0
-
-    def extra_strikes(self, game, owner):
-        return 1 if owner.tokens.get("dark_brandon") else 0
-
-
-class Dementia(Skill):
-    """Locked. Your cards ignore other players' armor, and your distance to other players
-    ignores their horses."""
+class Dementia(ActiveSkill):
+    """Once per turn, in your play phase: discard a card from your hand, then reveal the top
+    card of the deck and use it straight away (you choose its targets). If it's a Dodge, or a
+    card you can't use right now (or you choose not to), it is discarded."""
 
     name = "dementia"
-    locked = True
-    # (it shows: whenever he Strikes someone wearing armor or a horse, it goes off on the table)
-    events = (Event.CARD_USED,)
-    GEAR = (EquipSlot.ARMOR, EquipSlot.PLUS_HORSE, EquipSlot.MINUS_HORSE)
+    harmful = False
+    min_cards = max_cards = 1
 
-    def can_trigger(self, game, owner, event, use):
-        return (
-            use.source == owner.seat and use.card.name == "strike"
-            and any(game.equip_in(game.players[t], slot) is not None for t in use.targets for slot in self.GEAR)
-        )
+    def activate(self, game, owner, cards, targets) -> Gen:
+        yield from game.discard(owner.seat, list(cards), reason=self.name)
+        if not owner.alive:
+            return
+        (cid,) = game._take_from_pile(1)
+        card = game.cards[cid]
+        # face up, for everyone: what he "remembered" he was holding
+        game._log("draw", seat=owner.seat, count=1, reason=self.name, cards=[card.to_dict()], shown=True)
+        yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
+        opts = {} if card.name == "dodge" else game.play_options(owner, only=lambda c: c.id == cid)
+        answer = None
+        if opts and owner.alive:
+            answer = yield from game.ask(
+                PlayRequest(seat=owner.seat, options=opts, reason=self.name, context={"card": card.to_dict()})
+            )
+        if answer is None or answer is REFRESH or answer.card_id != cid:
+            if game.location[cid] == (Zone.HAND, owner.seat):
+                yield from game.discard(owner.seat, [cid], reason=self.name)
+            return
+        if game.card_def(card).recastable and not answer.targets:
+            yield from game.recast(owner.seat, cid)
+        else:
+            yield from game.use_card(owner.seat, cid, list(answer.targets))
 
-    def on_trigger(self, game, owner, event, use) -> Gen:
-        yield from ()  # (the engine logs a locked skill as it fires: that's all this is for)
 
-    def ignores_armor(self, game, owner):
-        return True
+class SleepyJoe(Skill):
+    """Locked. At the end of your turn you fall asleep (your hero card turns face down). While
+    asleep, Barbarians and Arrows can't target you. You wake up as soon as anyone loses HP, or
+    at the start of your next turn."""
 
-    def ignores_horses(self, game, owner):
-        return True
+    name = "sleepy_joe"
+    events = (Event.TURN_END, Event.HP_LOST, Event.PHASE_START)
+    AREA = ("barbarians", "arrows")
 
-
-class PresidentialPardon(Skill):
-    """Lord, once per round (from the start of your turn to the start of the next). When a Blue
-    character (you included) is about to take lethal damage, you may discard 2 cards (hand or
-    equipment) to prevent that damage. Or, when one is dying, discard 2 cards to bring them
-    back to 1 HP."""
-
-    name = "presidential_pardon"
-    lord = True
-    events = (Event.TURN_START, Event.DAMAGE_INFLICTED, Event.DYING)
-    USED = "_pardon_used"
-
-    def _ready(self, game, owner, seat) -> bool:
-        t = game.players[seat]
-        return t.alive and t.kingdom == BLUE and not owner.marks.get(self.USED) and len(_owned(owner)) >= 2
+    @staticmethod
+    def wake(game, owner) -> None:
+        game.set_token(owner.seat, "asleep", 0)
+        game.set_portrait(owner.seat, None)
 
     def can_trigger(self, game, owner, event, data):
-        if event == Event.TURN_START:  # a new round
-            return data is owner and bool(owner.marks.get(self.USED))
-        if event == Event.DAMAGE_INFLICTED:
-            lethal = data.amount >= game.players[data.target].hp
-            return not data.prevented and data.amount > 0 and lethal and self._ready(game, owner, data.target)
-        cause = game.dying_cause  # (declined as the blow landed: not asked again as they fall)
-        if cause is not None and cause.data.get("pardon_declined"):
-            return False
-        return game.players[data].hp <= 0 and self._ready(game, owner, data)
+        if event == Event.TURN_END:
+            return data is owner and owner.alive and not owner.tokens.get("asleep")
+        if event == Event.PHASE_START:  # his own turn: up he gets (Beauty Sleep has had its look)
+            return _my_phase(game, owner, event, data, Phase.START) and bool(owner.tokens.get("asleep"))
+        return bool(owner.tokens.get("asleep"))  # someone lost HP: the noise wakes him
 
     def on_trigger(self, game, owner, event, data) -> Gen:
-        if event == Event.TURN_START:
-            owner.marks.pop(self.USED, None)
-            return
-        lethal = event == Event.DAMAGE_INFLICTED
-        target = data.target if lethal else data
-        step = "damage" if lethal else "dying"
-        if not (yield from _ask_yes(game, owner, self, about=target, context={"step": step})):
-            if lethal:
-                data.data["pardon_declined"] = True
-            return
-        cards = yield from game.ask(
-            DiscardRequest(seat=owner.seat, count=2, options=_owned(owner), reason=self.name, about=target)
+        if event == Event.TURN_END:
+            game.set_token(owner.seat, "asleep", 1)
+            game.set_portrait(owner.seat, "sleep")  # heroes/biden@sleep.png
+        else:
+            self.wake(game, owner)
+        yield from ()
+
+    def can_be_targeted(self, game, owner, card_name, user):
+        return not (owner.tokens.get("asleep") and card_name in self.AREA)
+
+
+class BeautySleep(Skill):
+    """At the start of your turn, if you slept through the whole round (nobody lost HP since
+    the end of your last turn) and more than 2 players are alive, recover 1 HP."""
+
+    name = "beauty_sleep"
+    events = (Event.TURN_START,)
+
+    def can_trigger(self, game, owner, event, data):
+        return (
+            data is owner and bool(owner.tokens.get("asleep"))
+            and len(game.alive_players()) > 2 and owner.hp < owner.max_hp
         )
-        owner.marks[self.USED] = True
-        game._log("skill", seat=owner.seat, skill=self.name, targets=[target])
-        yield from game.discard(owner.seat, list(cards), reason=self.name)
-        t = game.players[target]
-        if lethal:
-            data.prevented = True
-            game._log("prevented", seat=target, target=target, reason=self.name)
-        elif t.alive and t.hp <= 0:
-            yield from game.recover(target, 1 - t.hp, source=owner.seat)
+
+    def on_trigger(self, game, owner, event, data) -> Gen:
+        _announce(game, owner, self)
+        yield from game.recover(owner.seat, 1, source=owner.seat)
 
 
 # ----------------------------------------------------------------- Mao
@@ -2051,12 +2040,12 @@ HEROES: list[Hero] = [
     # (Red)
     Hero("chairman", "The Chairman", RED, 4, "male", (AuraFarmer(), DoNothingWin(), WhatsUpBeijing()), custom=True),
     Hero("marks", "Marks", RED, 3, "male", (Communism(), Sharing()), custom=True),
-    Hero("mr_liang", "Mr. Liang", RED, 3, "male", (DeepSeek(), Distillation()), custom=True),
-    Hero("kim", "Kim", RED, 4, "male", (NuclearThreat(), HereditaryRule(), ClosedBorders()), custom=True),
+    Hero("mr_liang", "Mr. Liang", RED, 4, "male", (DeepSeek(), Distillation()), custom=True),
+    Hero("kim", "Kim", RED, 3, "male", (NuclearThreat(), HereditaryRule(), ClosedBorders()), custom=True),
     Hero("mao", "Mao", RED, 4, "male", (LongMarch(), TwentyFiveThousandLi(), GreatFamine()), custom=True),
     # (Blue)
     Hero("donald", "Donald", BLUE, 4, "male", (Tax(), TotalSanctions(), DodgedABullet()), custom=True),
-    Hero("biden", "Biden", BLUE, 3, "male", (SleepyJoe(), Dementia(), PresidentialPardon()), custom=True),
+    Hero("biden", "Biden", BLUE, 3, "male", (Dementia(), SleepyJoe(), BeautySleep()), custom=True),
     Hero("diddy", "Diddy", PURPLE, 4, "male", (BabyOil(),), custom=True),
     Hero("yilong_ma", "Yilong Ma", BLUE, 4, "male", (LiveByTheSword(), SpaceX(), Gigafactory()), custom=True),
     Hero("jensen_huang", "Jensen Huang", BLUE, 4, "male", (LeatherJacket(), Honeypot(), SupplyChain()), custom=True),
@@ -2076,6 +2065,7 @@ MODERN = (  # by faction: Red, Blue, Purple
 # Status skills that come with a token on a player (Baby Oil's "slippery" marker).
 STATUSES = {
     "slippery": Slippery(),
+    "golden_oil": GoldenOil(),
     **{f"sanction_{k}": Sanctioned(k) for k in SANCTION_KINDS},
     "island": OnTheIsland(),
     "island_away": AwayOnTheIsland(),

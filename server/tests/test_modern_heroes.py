@@ -324,6 +324,7 @@ def test_nuclear_threat_hits_whoever_guessed_wrong_when_the_other_guessed_right(
     assert "nuclear_threat" not in active(g, 0)  # once per turn after a hit
 
     g = heroes("kim", None, None, None)
+    g.players[0].max_hp = g.players[0].hp = 4  # (at his usual 3 HP the backfire would end the game)
     hp0 = g.players[0].hp
     _nuke(g, Suit.SPADE, Suit.HEART, Suit.HEART)  # they guessed it, Kim didn't: Kim is hit
     dmg = next(e for e in g.log if e["type"] == "damage")
@@ -458,6 +459,21 @@ def test_baby_oil_marks_whoever_hurts_diddy():
     (s,) = give(g, 0, "strike")
     drive(g.use_card(0, s, [1]), script(confirm=True))
     assert g.players[0].tokens == {"slippery": 1}
+
+
+def test_golden_baby_oil_on_himself_makes_his_strikes_hit_harder_this_turn():
+    g = heroes("diddy", None, None, None)
+    give_where(g, 0, lambda c: c.is_black)
+    assert 0 in skill_option(g, 0, "baby_oil").candidates
+    c = give_where(g, 0, lambda c: c.is_black and c.name != "strike")
+    (s,) = give(g, 0, "strike")
+    drive(g.phase_play(g.players[0]), script(Play(skill="baby_oil", cards=(c,), targets=(0,)), Play(s, (1,))))
+    assert g.players[0].tokens == {"golden_oil": 1} and "golden_oil" in skill_names(g, 0)
+    assert g.players[1].hp == g.players[1].max_hp - 2  # 1 + 1 extra
+    assert not any(e["type"] == "judge" for e in g.log)  # (not Slippery: no judgments)
+    drive(g.trigger(Event.TURN_END, g.players[0]), pass_all)
+    assert g.players[0].tokens == {}
+    assert_cards_conserved(g)
 
 
 # ================================================================= Yilong Ma

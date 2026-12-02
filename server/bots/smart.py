@@ -125,6 +125,8 @@ class SmartBot:
         if isinstance(req, PlayRequest):
             if req.reason == "safety":
                 return self._safety(game, me, req)
+            if req.reason == "dementia":
+                return self._dementia(game, me, req)
             return self._play(game, me, req)
         if isinstance(req, RespondRequest):
             return self._respond(game, me, req)
@@ -211,7 +213,8 @@ class SmartBot:
         elif t == "skill" and e.get("targets"):
             if e["skill"] in HARMFUL_SKILLS:
                 for target in e["targets"]:
-                    self._shift(game, me, e["seat"], target, -1.0)
+                    if target != e["seat"]:  # (Golden Baby Oil: on himself, a boost)
+                        self._shift(game, me, e["seat"], target, -1.0)
             elif e["skill"] in FRIENDLY_SKILLS:
                 for target in e["targets"]:
                     self._shift(game, me, e["seat"], target, 0.5)
@@ -680,6 +683,16 @@ class SmartBot:
             if self._value(game, me, pay) > self.k["donald.sanction_max_value"]:
                 return None
             return Play(skill=s, cards=(pay,), targets=(max(es, key=lambda t: self._hand_count(game, t)),))
+        if s == "baby_oil" and me in opt.candidates and self.k["diddy.golden_strikes"]:
+            # Golden Baby Oil on ourselves when we're about to Strike anyway (+1 damage each)
+            pay_pool = [c for c in opt.cards if game.cards[c].name != "strike"] or list(opt.cards)
+            pay = self._lowest(game, me, pay_pool, 1)[0]
+            strikes = [c for c in p.hand if c.name == "strike" and c.id != pay]
+            sd = game.ruleset.card_defs["strike"]
+            ready = min(len(strikes), max(0, game.strike_limit(p) - p.strikes_used)) if sd.can_use(game, p) else 0
+            if (ready >= self.k["diddy.golden_strikes"] and self._enemies(game, me, sd.candidates(game, p))
+                    and self._value(game, me, pay) <= self.k["diddy.oil_max_value"]):
+                return Play(skill=s, cards=(pay,), targets=(me,))
         if s == "baby_oil":  # a cheap card to make an enemy slip
             es = [t for t in self._enemies(game, me, opt.candidates) if self._hand_count(game, t) >= self.k["diddy.oil_min_hand"]]
             if not es or self._value(game, me, cheap(1)[0]) > self.k["diddy.oil_max_value"]:
@@ -704,6 +717,32 @@ class SmartBot:
             return Play(skill=s, targets=(max(es, key=lambda t: self._hand_count(game, t)),)) if es else None
         if s == "leather_jacket":
             return self._jacket(game, me, opt)
+        if s == "dementia":  # a spare card for a blind draw used on the spot
+            pool = list(opt.cards)
+            if self.k["biden.dementia_keep_dodge"] and sum(1 for c in p.hand if c.name == "dodge") == 1:
+                pool = [c for c in pool if game.cards[c].name != "dodge"]
+            if not pool:
+                return None
+            pay = self._lowest(game, me, pool, 1)[0]
+            return Play(skill=s, cards=(pay,)) if self._value(game, me, pay) <= self.k["biden.dementia_max_value"] else None
+        return None
+
+    def _dementia(self, game: Game, me: int, req: PlayRequest) -> Play | None:
+        """Dementia: the card off the top of the deck is used now or lost, so use it unless
+        that would hurt our side (our usual judgement first; then anything aimed at an enemy)."""
+        play = self._play(game, me, req)
+        if play is not None and play.card_id is not None:
+            return play
+        p = game.players[me]
+        for opt in req.options.values():
+            name = game.cards[opt.card_id].name
+            if name == "peach" and p.is_wounded:
+                return Play(opt.card_id)
+            if not opt.target_count:
+                return Play(opt.card_id) if name != "lightning" else None
+            es = self._enemies(game, me, opt.candidates)
+            if es and opt.target_count == 1:
+                return Play(opt.card_id, (es[0],))
         return None
 
     def _sanction_card(self, game: Game, me: int, cards) -> int:
@@ -1049,12 +1088,6 @@ class SmartBot:
                          if game.players[s].hp <= k["xu_chu.fury_kill_hp"]]
                 return bool(reach)
             return True
-        if req.reason == "sleepy_joe":  # nap when hurt, or with nothing to attack with anyway
-            p = game.players[me]
-            idle = not any(c.name in ("strike", "duel") for c in p.hand)
-            return p.hp <= k["biden.nap_hp"] or (idle and bool(k["biden.nap_idle"])) or len(p.hand) <= k["biden.nap_hand"]
-        if req.reason == "presidential_pardon":  # pardon our own side only
-            return req.about == me or r >= k["biden.pardon_rel"]
         if req.reason == "long_march":  # march on unless the next milestone would cost too much HP
             p = game.players[me]
             owned = [c.id for c in (*p.hand, *p.equips)]

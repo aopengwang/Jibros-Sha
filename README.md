@@ -229,6 +229,11 @@ row; its home and lobby stay 100%). Or pick 50–160%. Remembered per browser
 ## Changelog
 The full, player-facing list is the in-game dev log (`client/src/devlog.ts`); in short:
 
+- **Beta 1.1** (2026-12-02): Biden reworked (Dementia uses the top of the deck, Sleepy Joe
+  sleeps through Barbarians/Arrows until anyone loses HP, Beauty Sleep heals; no longer a Lord;
+  new `Event.HP_LOST`); Diddy's Golden Baby Oil (on himself: Strikes +1 damage this turn);
+  Kim 3 HP, Mr. Liang 4 HP; Hard bots retrained for them. For developers: the balance page
+  can download its report as a self-contained HTML file.
 - **Beta 1.0** (2026-12-02): first numbered version. New heroes Biden (Blue) and Mao (Red) with
   their animations (the Great Famine's drought, the Long March map, the seating plan, Biden's
   nap and wake, Dementia's question marks); Jeffery's Fake Death reworked (skips the draw phase,
@@ -370,6 +375,10 @@ that are too strong or too weak. Use it from the browser or the command line.
   size, search for a hero, and click a hero for their skill uses per game.
 - **Compare with** another run adds a **Δ edge** column (this run minus that one), and the
   old skill uses in each hero's details: run the same seeds before and after a change.
+- **Download report** saves what's on screen (that run, table size and comparison) as one
+  self-contained HTML file: the summary, the hero table with its edge bars, each hero's details,
+  click-to-sort columns, and the data itself embedded (`<script id="data">`). It opens in any
+  browser with no server, so it can be shared.
 
 The page and its API (`/api/balance/...`) only answer requests from the machine running the
 server, so nobody else can load it with games; set `SGS_BALANCE=1` to open it to everyone.

@@ -25,18 +25,39 @@ function div(parent: HTMLElement, cls: string): HTMLElement {
   return e;
 }
 
-/** Keep the seat's Slippery chip out of sight until the oil lands. Returns the release. */
-export function holdSlippery(seat: number): () => void {
+/** Keep the seat's Slippery (or Golden Baby Oil) chip out of sight until the oil lands. Returns
+ * the release. */
+export function holdSlippery(seat: number, token = "slippery"): () => void {
   const el = document.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
   if (!el) return () => {};
-  el.dataset.fxSlippery = "";
+  const key = token === "golden_oil" ? "fxGolden" : "fxSlippery";
+  el.dataset[key] = "";
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    delete el.dataset.fxSlippery;
+    delete el.dataset[key];
   };
 }
+
+/** Golden Baby Oil: the same bottle, gilded, with a star on the label. */
+const GOLD_BOTTLE = `<svg viewBox="0 0 30 60" width="100%" height="100%" aria-hidden="true">
+  <defs>
+    <linearGradient id="oilGold" x1="0" x2="1">
+      <stop offset="0" stop-color="#a8780a"/><stop offset="0.3" stop-color="#fff3b0"/>
+      <stop offset="0.55" stop-color="#f2c230"/><stop offset="1" stop-color="#9a6a05"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="0" width="10" height="8" rx="2" fill="#2b2112" stroke="#d9b24a" stroke-width="0.8"/>
+  <rect x="9" y="7" width="12" height="3" rx="1" fill="#d9b24a"/>
+  <path d="M11 10 L19 10 L22 16 L8 16 Z" fill="url(#oilGold)"/>
+  <rect x="4" y="15" width="22" height="43" rx="7" fill="url(#oilGold)"/>
+  <rect x="7" y="27" width="16" height="17" rx="2" fill="#2b2112"/>
+  <path d="M15 29.5 L16.6 33.4 L20.7 33.6 L17.5 36.2 L18.6 40.2 L15 37.9 L11.4 40.2 L12.5 36.2 L9.3 33.6 L13.4 33.4 Z" fill="#f6d061"/>
+  <rect x="6.5" y="18" width="2.4" height="34" rx="1.2" fill="#fff" opacity="0.7"/>
+</svg>`;
+
+const SPARKLES = 9;
 
 /** A plain bottle of baby oil: amber, a white flip cap, a label with a drop on it. */
 const BOTTLE = `<svg viewBox="0 0 30 60" width="100%" height="100%" aria-hidden="true">
@@ -88,6 +109,9 @@ export interface OilShow {
   seat: number;
   /** Shows the seat's Slippery chip (from holdSlippery). */
   release: () => void;
+  /** Golden Baby Oil (Diddy on himself): a gilded bottle drops onto his own card, and the
+   * splash sparkles. */
+  golden?: boolean;
 }
 
 export function babyOil(layer: HTMLElement, o: OilShow): Promise<void> {
@@ -106,11 +130,12 @@ export function babyOil(layer: HTMLElement, o: OilShow): Promise<void> {
     play("splat");
     return Promise.resolve();
   }
-  const from = o.from != null && o.from !== o.seat ? faceOf(o.from) : null;
+  // (on himself, golden: the bottle drops in from just above his own card)
+  const from = o.from != null && o.from !== o.seat ? faceOf(o.from) : o.golden ? { ...at, y: at.y - at.h * 1.1 } : null;
   const total = OIL.total * k;
   const impact = total * OIL.impact;
 
-  const root = div(layer, `${s.oil} oil-fx`);
+  const root = div(layer, `${s.oil} ${o.golden ? s.golden : ""} oil-fx`);
   Object.assign(root.style, { left: `${at.x}px`, top: `${at.y}px` });
   root.style.setProperty("--life", `${total}ms`);
   root.style.setProperty("--w", `${at.w}px`);
@@ -134,12 +159,25 @@ export function babyOil(layer: HTMLElement, o: OilShow): Promise<void> {
     drip.style.setProperty("--len", `${at.h * (0.22 + (i % 3) * 0.08)}px`);
     drip.style.setProperty("--d", `${i * 0.03}`);
   }
+  if (o.golden) {
+    // a gleam sweeps across his card, and sparkles twinkle round it
+    div(splash, s.gleam);
+    for (let i = 0; i < SPARKLES; i++) {
+      const a = (i / SPARKLES) * Math.PI * 2 + 0.2;
+      const r = 0.45 + (i % 3) * 0.12;
+      const sp = div(splash, s.sparkle);
+      sp.style.setProperty("--x", `${Math.cos(a) * at.w * r}px`);
+      sp.style.setProperty("--y", `${Math.sin(a) * at.h * r * 0.8}px`);
+      sp.style.setProperty("--d", `${0.44 + (i % 4) * 0.05}`);
+      sp.style.setProperty("--size", `${10 + (i % 3) * 5}px`);
+    }
+  }
 
   // The bottle: thrown on an arc from the thrower's card, spinning, landing as the splash starts.
   if (from) {
     play("whoosh");
     const bottle = div(root, `${s.bottle} oil-bottle`);
-    bottle.innerHTML = BOTTLE;
+    bottle.innerHTML = o.golden ? GOLD_BOTTLE : BOTTLE;
     const dx = from.x - at.x;
     const dy = from.y - at.y;
     // How high it's lobbed: a little with the distance, never up past the top bar.
@@ -163,6 +201,7 @@ export function babyOil(layer: HTMLElement, o: OilShow): Promise<void> {
   return new Promise((done) => {
     window.setTimeout(() => {
       play("splat");
+      if (o.golden) play("aura"); // (a shimmer over the splat)
       o.release();
       document.querySelector(`[data-seat="${o.seat}"] .seat`)?.animate(
         [{ transform: "none" }, { transform: "translate(0, 3px) scale(0.985)" }, { transform: "none" }],

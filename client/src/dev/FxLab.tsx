@@ -1,4 +1,4 @@
-// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, tariff, sleep, dementia, famine, seats, longMarch, reunion, emblems, island, fakeDeath, turn). Replays table effects on a real
+// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, goldenOil, tariff, sleep, dementia, famine, seats, longMarch, reunion, emblems, island, fakeDeath, turn). Replays table effects on a real
 // captured table, with the seats and speed you choose, so an animation can be tuned in
 // seconds instead of playing games until the moment comes up. Press P to replay.
 import { useEffect, useRef, useState } from "react";
@@ -326,6 +326,23 @@ const EFFECTS: Record<string, Effect> = {
       },
     ],
   },
+  goldenOil: {
+    label: "Golden Baby Oil: Diddy oils himself in gold (his Strikes deal 1 extra damage this turn)",
+    uses: ["killer"],
+    steps: ({ killer }) => [
+      {
+        entries: [
+          { type: "skill", seat: killer, skill: "baby_oil", targets: [killer], cards: 1 },
+          { type: "discard", seat: killer, reason: "baby_oil", cards: [{ id: nextCardId++, name: "dodge", suit: "spade", rank: 2 }] },
+          { type: "token", seat: killer, token: "golden_oil", count: 1, delta: 1 },
+        ],
+        view: (v) => ({
+          ...v,
+          players: v.players.map((p) => (p.seat === killer ? { ...p, tokens: { ...p.tokens, golden_oil: 1 } } : p)),
+        }),
+      },
+    ],
+  },
   tariff: {
     label: "Total Sanctions: a giant stamp falls on the target",
     uses: ["killer", "victim"],
@@ -343,7 +360,7 @@ const EFFECTS: Record<string, Effect> = {
     ],
   },
   sleep: {
-    label: "Biden's Sleepy Joe: he nods off (zzz), and wakes as Dark Brandon",
+    label: "Biden's Sleepy Joe: he nods off (zzz) as his turn ends, and wakes when someone loses HP",
     uses: ["killer"],
     steps: ({ killer }) => [
       {
@@ -352,27 +369,22 @@ const EFFECTS: Record<string, Effect> = {
         after: 3200,
       },
       {
-        entries: [
-          { type: "token", seat: killer, token: "asleep", count: 0, delta: -1 },
-          { type: "token", seat: killer, token: "dark_brandon", count: 1, delta: 1 },
-        ],
+        entries: [{ type: "token", seat: killer, token: "asleep", count: 0, delta: -1 }],
         view: (v) => ({
           ...v,
           players: v.players.map((p) => {
             if (p.seat !== killer) return p;
             const { asleep: _gone, ...rest } = p.tokens ?? {};
-            return { ...p, tokens: { ...rest, dark_brandon: 1 } };
+            return { ...p, tokens: rest };
           }),
         }),
       },
     ],
   },
   dementia: {
-    label: "Biden's Dementia: he Strikes someone in armor and forgets it's there (?)",
-    uses: ["killer", "victim"],
-    steps: ({ killer, victim }) => [
-      { entries: [use(killer, "strike", [victim]), { type: "skill", seat: killer, skill: "dementia" }] },
-    ],
+    label: "Biden's Dementia: he throws away a card and uses whatever's on top of the deck (?)",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "dementia" }] }],
   },
   famine: {
     label: "Mao's Great Famine: drought cracks the board, each target's card parches",

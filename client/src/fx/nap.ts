@@ -7,7 +7,7 @@ import s from "./Nap.module.css";
  * - Falling asleep: the snooze sound (client/public/sfx/snooze.* if present), and big
  *   "Z"s drift up off his hero card one after another as it darkens. (Small ones keep
  *   floating over the card for as long as he's asleep: Plaque.tsx.)
- * - Waking as Dark Brandon: the card jolts, red laser eyes flash across it, a shock ring
+ * - Waking up (someone lost HP, or his turn came round): the card jolts, red laser eyes flash across it, a shock ring
  *   bursts out and a "!" pops up (client/public/sfx/wake.* if present).
  *
  * Drawn on the effects layer; the table never moves (apart from the card's little jolt).

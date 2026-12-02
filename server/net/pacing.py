@@ -24,7 +24,7 @@ LAUNCH_MS = 3000  # launch.ts
 AURA_BIG_MS = 1700  # aura.ts
 HAMMER_MS = 1100  # hammer.ts (Marks)
 HUH_MS = 1300  # huh.ts: Biden's Dementia, question marks over his card
-NAP_MS = 1400  # nap.ts: Biden falls asleep (zzz) / wakes as Dark Brandon
+NAP_MS = 1400  # nap.ts: Biden falls asleep (zzz) / wakes up
 FAMINE_MS = 2600
 SWAP_MS = 1800  # seats.ts: the seating circle, two players changing places  # famine.ts (Mao's Great Famine: drought cracks the table)
 MARCH_MS = 3200  # longMarch.ts: the map, the route marched a fifth further
@@ -45,10 +45,10 @@ def moment_ms(e: dict[str, Any]) -> int:
     if t == "milestone":
         return REUNION_MS if e.get("n") == 5 else MARCH_MS
     tok = str(e.get("token", ""))
-    if t == "token" and e.get("delta", 0) > 0 and (tok == "slippery" or tok.startswith("sanction_")):
+    if t == "token" and e.get("delta", 0) > 0 and (tok in ("slippery", "golden_oil") or tok.startswith("sanction_")):
         return STAMP_MS
-    if t == "token" and e.get("delta", 0) > 0 and tok in ("asleep", "dark_brandon"):
-        return NAP_MS  # Sleepy Joe nods off / wakes as Dark Brandon
+    if t == "token" and e.get("delta", 0) != 0 and tok == "asleep":
+        return NAP_MS  # Sleepy Joe nods off / wakes up
     if t == "skill":
         s = e.get("skill")
         if s == "spacex":

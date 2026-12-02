@@ -164,7 +164,7 @@ class _AreaAttack(InstantTrick):
     answer_with = ""
 
     def auto_targets(self, game, user):
-        return _others(game, user)
+        return [s for s in _others(game, user) if game.targetable(user, s, self.name)]
 
     def effect(self, game, use, target):
         card = yield from game.respond(target, self.answer_with, reason=self.name, about=use.source, use=use)

@@ -10,8 +10,110 @@
 }
 
 /* while the bottle is in the air, the target's Slippery chip waits */
-:global([data-fx-slippery] .token[data-token="slippery"]) {
+:global([data-fx-slippery] .token[data-token="slippery"]),
+:global([data-fx-golden] .token[data-token="golden_oil"]) {
   visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- Golden Baby Oil */
+/* the same splash, richer and brighter: liquid gold */
+.golden .splat {
+  filter: saturate(1.6) brightness(1.12) drop-shadow(0 0 10px rgba(255, 205, 60, 0.85));
+}
+
+.golden .drop,
+.golden .drip {
+  filter: saturate(1.5) brightness(1.1);
+}
+
+/* a band of light sweeping across his card as the gold lands */
+.gleam {
+  position: absolute;
+  left: calc(var(--w) * -0.5);
+  top: calc(var(--h) * -0.5);
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.gleam::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -60%;
+  width: 40%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 190, 0.85), transparent);
+  transform: rotate(18deg) translateX(0);
+  opacity: 0;
+  animation: gleam var(--life) linear forwards;
+}
+
+@keyframes gleam {
+  0%,
+  44% {
+    opacity: 0;
+    transform: rotate(18deg) translateX(0);
+  }
+  48% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(18deg) translateX(calc(var(--w) * 2.6));
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(18deg) translateX(calc(var(--w) * 2.6));
+  }
+}
+
+/* four-pointed sparkles twinkling round the card */
+.sparkle {
+  position: absolute;
+  left: calc(var(--x) - var(--size) / 2);
+  top: calc(var(--y) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  background: radial-gradient(circle, #fffbe0 0 18%, #ffd447 40%, transparent 70%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  transform: scale(0);
+  animation: sparkle var(--life) linear forwards;
+  animation-delay: calc(var(--life) * (var(--d) - 0.44));
+}
+
+@keyframes sparkle {
+  0%,
+  44% {
+    opacity: 0;
+    transform: scale(0) rotate(0deg);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(1.2) rotate(45deg);
+  }
+  64% {
+    opacity: 0.9;
+    transform: scale(0.7) rotate(90deg);
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.05) rotate(135deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gleam::before,
+  .sparkle {
+    animation: none;
+  }
 }
 
 .bottle {

@@ -1,15 +1,17 @@
 {
  "group": "mr_liang",
- "settings": {},
+ "settings": {
+  "general.harvest_worth": 1.6667
+ },
  "history": [
   {
    "pass": 1,
    "knob": "mr_liang.deepseek_max_value",
    "from": 4,
    "to": 5,
-   "screen": 0.06666666666666667,
-   "confirm": 0.007333333333333333,
-   "z": 1.1794775492609793,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.006666666666666667,
+   "z": -0.8339518199818524,
    "kept": false
   },
   {
@@ -17,29 +19,29 @@
    "knob": "mr_liang.distill_max_value",
    "from": 5,
    "to": 6,
-   "screen": 0.02,
-   "confirm": -0.005,
-   "z": -0.36637609613392885,
+   "screen": 0.023333333333333334,
+   "confirm": 0.014666666666666666,
+   "z": 1.211248698474434,
    "kept": false
   },
   {
    "pass": 1,
    "knob": "general.aoe_worth",
    "from": 0.6,
-   "to": 0.0833,
-   "screen": 0.008333333333333333,
-   "confirm": 0.0026666666666666666,
-   "z": 0.4998749635290748,
+   "to": 1.8333,
+   "screen": 0.016666666666666666,
+   "confirm": -0.024444444444444446,
+   "z": -2.53114180530552,
    "kept": false
   },
   {
    "pass": 1,
-   "knob": "general.peach_hp",
-   "from": 2,
-   "to": 3,
-   "screen": 0.0033333333333333335,
-   "confirm": -0.006666666666666667,
-   "z": -2.4563299955380318,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.01904761904761905,
+   "confirm": -0.0033333333333333335,
+   "z": -0.6544457121033946,
    "kept": false
   },
   {
@@ -47,26 +49,33 @@
    "knob": "general.duel_strike_ratio",
    "from": 2,
    "to": 1,
-   "screen": 0.0033333333333333335,
-   "confirm": 0.0,
-   "z": 0.0,
+   "screen": 0.005,
+   "confirm": -0.0033333333333333335,
+   "z": -1.0,
    "kept": false
   },
   {
    "pass": 1,
    "knob": "general.harvest_worth",
    "from": 0.5,
-   "to": 1.0,
-   "screen": 0.01,
-   "confirm": 0.005333333333333333,
-   "z": 1.3723926547709182,
-   "kept": false
+   "to": 1.6667,
+   "screen": 0.03333333333333333,
+   "confirm": 0.02666666666666667,
+   "z": 2.8621287221083906,
+   "kept": true
   }
  ],
- "games": 19393,
- "results": 43500,
- "seconds": 113,
- "opponents": "hard",
- "from": "saved settings",
- "trained": "2026-12-02 11:57:01"
+ "games": 20877,
+ "results": 39500,
+ "seconds": 156,
+ "opponents": "medium",
+ "from": "defaults",
+ "holdout": {
+  "games": 1000,
+  "before": 0.489,
+  "after": 0.501,
+  "gain": 0.012,
+  "z": 1.853894982328985
+ },
+ "trained": "2026-12-02 22:16:18"
 }

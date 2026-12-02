@@ -17,123 +17,99 @@ def _yes(req):
 # ================================================================= Biden
 
 
-def test_sleepy_joe_skips_the_play_phase_heals_draws_and_raises_the_hand_limit():
-    g = heroes(None, "biden", None, None)
-    b = g.players[1]
-    b.hp = 2
+def _dementia(g, seat, paid, answer):
+    p = g.players[seat]
+    skill = g.find_skill(p, "dementia")
+    drive(skill.activate(g, p, [paid], []), answer)
+
+
+def test_dementia_discards_a_card_and_uses_the_top_of_the_deck_on_the_spot():
+    g = heroes("biden", None, None, None)
+    (paid,) = give(g, 0, "peach")
+    top = stack_top(g, lambda c: c.name == "strike")
     asked = []
 
     def answer(req):
-        asked.append(req.kind)
-        return _yes(req)
-
-    drive(g.take_turn(1), answer)
-    assert "play" not in asked  # the play phase was skipped
-    assert b.hp == 3 and drawn(g, "sleepy_joe") == 2
-    assert b.tokens == {"asleep": 1} and b.portrait == "sleep"
-    assert g.hand_limit(b) == b.hp + 1
-    assert any(e["type"] == "phase_skipped" and e["phase"] == "play" for e in g.log)
-
-
-def test_dark_brandon_wakes_for_a_full_turn_with_an_extra_strike_and_no_nap():
-    g = heroes(None, "biden", None, None)
-    g.set_token(1, "asleep", 1)
-    b = g.players[1]
-    seen = []
-
-    def answer(req):
-        if isinstance(req, ConfirmRequest):
-            seen.append(req.reason)
-            return True
         if isinstance(req, PlayRequest):
-            seen.append(("limit", g.strike_limit(b), dict(b.tokens)))
+            asked.append((req.reason, sorted(req.options)))
+            return Play(top, (1,))
         return req.default()
 
-    drive(g.take_turn(1), answer)
-    assert ("limit", 2, {"dark_brandon": 1}) in seen  # played the turn, 2 Strikes allowed
-    assert any(e["type"] == "portrait" and e["portrait"] == "awake" for e in g.log)
-    assert "sleepy_joe" not in seen  # can't fall asleep as Dark Brandon
-    assert b.tokens == {} and b.portrait is None and g.strike_limit(b) == 1
-    assert g.hand_limit(b) == b.hp
-
-
-def test_dementia_ignores_other_players_armor_and_horses():
-    g = heroes("biden", None, None, None)
-    equip(g, 1, "plus_horse")
-    equip(g, 1, "benevolent_shield")
-    equip(g, 0, "plus_horse")  # (his own horse is no help to anyone reaching him)
-    assert g.distance(0, 1) == 1 and g.distance(2, 1) == 2
-    assert g.distance(1, 0) == 2
-    (s,) = give(g, 0, "strike")
-    strike = g.cards[s]
-    assert not g.armor_against(1, 0, strike) and g.armor_against(1, 2, strike)
-    assert g.strike_blocked_by(1, 0, strike) is None
-
-
-def test_dementia_goes_off_when_he_strikes_someone_wearing_armor_or_a_horse():
-    def fired(g):
-        return [e for e in g.log if e["type"] == "skill" and e["skill"] == "dementia"]
-
-    g = heroes("biden", None, None, None)
-    (s,) = give(g, 0, "strike")
-    drive(g.use_card(0, s, [1]), pass_all)
-    assert fired(g) == []  # nothing on them: nothing to forget
-    g = heroes("biden", None, None, None)
-    equip(g, 3, "minus_horse")
-    (s,) = give(g, 0, "strike")
-    drive(g.use_card(0, s, [3]), pass_all)
-    assert len(fired(g)) == 1
-
-
-def test_presidential_pardon_prevents_lethal_damage_to_a_blue_hero_once_a_round():
-    g = heroes("biden", "donald", None, None)
-    d = g.players[1]
-    d.hp = 1
-    give(g, 0, "dodge", "peach")
-    drive(g.damage(2, 1, 1), _yes)
-    assert d.hp == 1 and len(g.players[0].hand) == 0
-    assert any(e["type"] == "prevented" and e["reason"] == "presidential_pardon" for e in g.log)
-    assert g.players[0].marks.get("_pardon_used")
-    # once a round: a new round starts with his turn
-    drive(g.trigger(Event.TURN_START, g.players[0]), pass_all)
-    assert not g.players[0].marks.get("_pardon_used")
+    _dementia(g, 0, paid, answer)
+    assert asked == [("dementia", [top])]  # just the revealed card, nothing else
+    assert g.location[paid][0] == Zone.DISCARD_PILE
+    assert g.players[1].hp == g.players[1].max_hp - 1
+    assert any(e["type"] == "draw" and e.get("shown") and e["reason"] == "dementia" for e in g.log)
     assert_cards_conserved(g)
 
 
-def test_presidential_pardon_brings_a_dying_blue_hero_back_to_1_hp():
-    g = heroes("biden", "yilong_ma", None, None)
-    give(g, 0, "dodge")
-    equip(g, 0, "plus_horse")  # (equipment pays too)
-    drive(g.lose_hp(1, 4), _yes)
-    assert g.players[1].alive and g.players[1].hp == 1
-    assert g.players[0].hand == [] and g.players[0].equips == []
-
-
-def test_presidential_pardon_declined_on_the_blow_isnt_asked_again_as_they_fall():
-    g = heroes("biden", "donald", None, None)
-    g.players[1].hp = 1
-    give(g, 0, "dodge", "dodge")
+def test_dementia_throws_away_a_dodge_or_a_card_he_chooses_not_to_use():
+    g = heroes("biden", None, None, None)
+    (paid,) = give(g, 0, "strike")
+    dodge = stack_top(g, lambda c: c.name == "dodge")
     asked = []
+    _dementia(g, 0, paid, lambda r: asked.append(r.kind) or r.default())
+    assert "play" not in asked and g.location[dodge][0] == Zone.DISCARD_PILE
+    assert g.players[0].hand == []
+    g = heroes("biden", None, None, None)
+    (paid,) = give(g, 0, "strike")
+    top = stack_top(g, lambda c: c.name == "strike")
+    _dementia(g, 0, paid, lambda r: None if isinstance(r, PlayRequest) else r.default())
+    assert g.location[top][0] == Zone.DISCARD_PILE and g.players[0].hand == []
+    assert all(p.hp == p.max_hp for p in g.players)
+    assert_cards_conserved(g)
 
-    def answer(req):
-        if isinstance(req, ConfirmRequest) and req.reason == "presidential_pardon":
-            asked.append(req.context["step"])
-            return False
-        return req.default()
 
-    drive(g.damage(2, 1, 1), answer)
-    assert asked == ["damage"] and not g.players[1].alive
-
-
-def test_presidential_pardon_is_only_for_blue_heroes_and_the_lord():
-    g = heroes("biden", "kim", None, None)  # Kim is Red
-    g.players[1].hp = 1
-    give(g, 0, "dodge", "dodge")
-    asked = []
-    drive(g.damage(2, 1, 1), lambda r: asked.append(getattr(r, "reason", None)) or r.default())
-    assert "presidential_pardon" not in asked
+def test_sleepy_joe_falls_asleep_at_the_end_of_his_turn_and_dodges_area_attacks():
     g = heroes(None, "biden", None, None)
-    assert "presidential_pardon" not in {s.name for s in g.skills_of(g.players[1])}
+    b = g.players[1]
+    drive(g.take_turn(1), pass_all)
+    assert b.tokens == {"asleep": 1} and b.portrait == "sleep"
+    for name in ("barbarians", "arrows"):
+        d = g.ruleset.card_defs[name]
+        assert 1 not in d.auto_targets(g, g.players[0])
+        assert 2 in d.auto_targets(g, g.players[0])
+    assert 1 in g.ruleset.card_defs["harvest"].auto_targets(g, g.players[0])  # (just those two)
+    # awake: a target again
+    g.set_token(1, "asleep", 0)
+    assert 1 in g.ruleset.card_defs["arrows"].auto_targets(g, g.players[0])
+
+
+def test_sleepy_joe_wakes_when_anyone_loses_hp():
+    for hurt in (lambda g: g.damage(0, 2, 1), lambda g: g.lose_hp(3, 1), lambda g: g.damage(0, 1, 1)):
+        g = heroes(None, "biden", None, None)
+        g.set_token(1, "asleep", 1)
+        g.set_portrait(1, "sleep")
+        drive(hurt(g), pass_all)
+        assert g.players[1].tokens == {} and g.players[1].portrait is None
+
+
+def test_beauty_sleep_heals_him_after_a_whole_round_asleep():
+    g = heroes(None, "biden", None, None)
+    b = g.players[1]
+    b.hp = 1
+    g.set_token(1, "asleep", 1)
+    drive(g.take_turn(1), pass_all)
+    assert b.hp == 2 and any(e["type"] == "skill" and e["skill"] == "beauty_sleep" for e in g.log)
+    assert any(e["type"] == "token" and e["token"] == "asleep" and e["delta"] < 0 for e in g.log)  # woke up
+    assert b.tokens == {"asleep": 1}  # (and nodded off again as the turn ended)
+
+
+def test_beauty_sleep_needs_an_uninterrupted_round_and_more_than_2_players():
+    g = heroes(None, "biden", None, None)
+    b = g.players[1]
+    b.hp = 1
+    drive(g.take_turn(1), pass_all)  # asleep
+    drive(g.lose_hp(2, 1), pass_all)  # woken
+    drive(g.take_turn(1), pass_all)
+    assert b.hp == 1
+    g = heroes(None, "biden", None, None)
+    b = g.players[1]
+    b.hp = 1
+    g.set_token(1, "asleep", 1)
+    g.players[2].alive = g.players[3].alive = False  # (just the two of them left)
+    drive(g.take_turn(1), pass_all)
+    assert b.hp == 1
 
 
 # ================================================================= Mao

@@ -354,13 +354,13 @@ export function Effects({
       if (e.type === "judge_result") judged.push(i);
       if (e.type === "token" && String(e.token).startsWith("sanction_") && e.delta > 0) tariffs.push(i);
       // Baby Oil (thrown on purpose, or at whoever hurt Diddy): the player is made Slippery
-      if (e.type === "token" && e.token === "slippery" && e.delta > 0) oils.push(i);
+      if (e.type === "token" && (e.token === "slippery" || e.token === "golden_oil") && e.delta > 0) oils.push(i);
       if (e.type === "skill" && e.skill === "spacex") launches.push(i); // Yilong Ma lifts off
       if (e.type === "skill" && e.skill === "do_nothing_win") auras.push(i); // the Chairman's big aura
       if (e.type === "famine" || e.type === "milestone") mao.push(i); // Mao: the drought, the map of the march
-      // Biden: nods off (zzz) / wakes as Dark Brandon
-      if (e.type === "token" && (e.token === "asleep" || e.token === "dark_brandon") && e.delta > 0) mao.push(i);
-      if (e.type === "skill" && e.skill === "dementia") mao.push(i); // Biden forgot their armor: "?"
+      // Biden: nods off (zzz) / wakes up (Sleepy Joe)
+      if (e.type === "token" && e.token === "asleep" && e.delta !== 0) mao.push(i);
+      if (e.type === "skill" && e.skill === "dementia") mao.push(i); // Biden, confused: "?"
       if (e.type === "swap_places" && Array.isArray(e.order)) mao.push(i); // the seating plan
     }
     // Sounds play even with reduced motion (that setting is about movement, not audio).
@@ -399,7 +399,7 @@ export function Effects({
       if (auras.length) play("auraBig", 0.1);
       for (const i of mao) {
         const e = log[i];
-        if (e.type === "token") napSound(e.token === "dark_brandon");
+        if (e.type === "token") napSound(e.delta < 0);
         else if (e.type === "skill") huhSound();
         else if (e.type === "swap_places") play("whoosh", 0.1);
         else play(e.type === "famine" ? "boom" : "turn", 0.1);
@@ -415,8 +415,8 @@ export function Effects({
     const merged = new Set<number>(); // swaps shown together with the one before
     for (const i of [...judged, ...deaths, ...tariffs, ...launches, ...oils, ...auras, ...mao].sort((a, b) => a - b)) {
       const d = log[i];
-      if (d.type === "token" && (d.token === "asleep" || d.token === "dark_brandon")) {
-        const waking = d.token === "dark_brandon";
+      if (d.type === "token" && d.token === "asleep") {
+        const waking = d.delta < 0;
         stage.current!.add({ run: () => nap(el, d.seat, waking), skip: () => napSound(waking) });
         continue;
       }
@@ -478,14 +478,15 @@ export function Effects({
         stage.current!.add({ run: show, skip: () => play("auraBig") });
         continue;
       }
-      if (d.type === "token" && d.token === "slippery") {
+      if (d.type === "token" && (d.token === "slippery" || d.token === "golden_oil")) {
         // the thrower: whoever's Baby Oil went off just before
         let from: number | null = null;
         for (let j = i - 1; j >= Math.max(0, i - 12) && from == null; j--) {
           if (log[j].type === "skill" && log[j].skill === "baby_oil") from = log[j].seat;
         }
-        const release = holdSlippery(d.seat); // before this paints: the chip shows on impact
-        stage.current!.add({ run: () => babyOil(el, { from, seat: d.seat, release }), skip: release });
+        const golden = d.token === "golden_oil"; // Diddy oiled himself: Golden Baby Oil
+        const release = holdSlippery(d.seat, String(d.token)); // before this paints: the chip shows on impact
+        stage.current!.add({ run: () => babyOil(el, { from, seat: d.seat, release, golden }), skip: release });
         continue;
       }
       if (d.type === "skill") {

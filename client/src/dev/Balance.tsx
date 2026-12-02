@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { heroInfo, heroName, loadContent, roleName, skillTitle, useContent } from "../content";
 import { Button } from "../ui/Button";
 import s from "./Balance.module.css";
+import { type Report, reportHtml } from "./balanceReport";
 
 interface RoleStat {
   games: number;
@@ -261,6 +262,45 @@ export default function Balance() {
   );
 
   const sizes = Object.keys(stats?.players ?? detail?.stats?.players ?? {});
+
+  /** Save what's on screen (this run, this table size, the comparison) as one HTML file. */
+  const download = () => {
+    if (!detail || !stats) return;
+    const old = compareDetail?.stats ?? null;
+    const was = new Map((old?.heroes ?? []).map((h) => [h.id, h]));
+    const report: Report = {
+      run: detail.name,
+      started: detail.params.started ?? "",
+      params: detail.params as Record<string, unknown>,
+      tableSize: players ? `${players} players` : "All sizes",
+      compareWith: old ? compareDetail!.name : null,
+      games: stats.games,
+      sides: stats.sides,
+      roles: ROLES.filter((r) => stats.roles[r]).map((r) => ({ id: r, name: roleName(r), rate: stats.roles[r].rate })),
+      players: stats.players,
+      errors: stats.errors,
+      capped: stats.capped,
+      heroes: stats.heroes.map((h) => {
+        const b = was.get(h.id);
+        return {
+          ...h,
+          name: heroName(h.id),
+          kingdom: heroInfo(h.id)?.kingdom ?? "",
+          skills: Object.entries(h.skills).map(([id, n]) => ({ id, title: skillTitle(id), perGame: n, ...(b?.skills[id] !== undefined ? { was: b.skills[id] } : {}) })),
+          ...(b ? { before: b.edge } : {}),
+        };
+      }),
+      generated: new Date().toLocaleString(),
+    };
+    const blob = new Blob([reportHtml(report)], { type: "text/html" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `balance-${detail.name}${players ? `-${players}p` : ""}${old ? `-vs-${compareDetail!.name}` : ""}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  };
   const others = runs.filter((r) => r.name !== selected);
 
   return (
@@ -433,6 +473,11 @@ export default function Balance() {
                     ))}
                   </select>
                 </label>
+                {stats && (
+                  <Button shape="small" className="balance-download" onClick={download} title="Save this view as one HTML file">
+                    Download report
+                  </Button>
+                )}
               </div>
               {detail.error && <p className={s.error}>The run failed: {detail.error}</p>}
 

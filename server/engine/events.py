@@ -39,6 +39,7 @@ class Event(StrEnum):
     DAMAGE_CAUSED = "damage_caused"  # data: Damage (source side may modify)
     DAMAGE_INFLICTED = "damage_inflicted"  # data: Damage (target side may modify)
     DAMAGED = "damaged"  # data: Damage (after HP loss, if survived)
+    HP_LOST = "hp_lost"  # data: (seat, amount); any HP loss, damage or not (before dying)
     RECOVERED = "recovered"  # data: (seat, amount)
     JUDGE_CARD = "judge_card"  # data: Judgment (skills may swap .card here)
     JUDGE_RESULT = "judge_result"  # data: Judgment (.hit decided)

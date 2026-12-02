@@ -97,6 +97,8 @@ KNOBS: list[Knob] = [
     _int("diddy.oil_max_value", 4, 1, 8, "Baby Oil: pay a card worth at most this to make an enemy Slippery."),
     _int("diddy.oil_min_hand", 0, 0, 5, "Baby Oil: only on an enemy holding at least this many cards."),
     _flag("diddy.oil_back", True, "Baby Oil: mark whoever hurt us (unless they're a friend)."),
+    _int("diddy.golden_strikes", 1, 0, 3,
+         "Golden Baby Oil (on ourselves, Strikes +1 damage): only with this many Strikes ready to use (0: never)."),
     # ---- Jeffery. The Island: an enemy usually stays away (out of reach for a round); a
     # wounded friend can rest, and then Jeffery heals too.
     _int("jeffery.fake_death_hp", 2, 0, 4, "Fake Death: play dead (skip the draw phase) at this HP or lower."),
@@ -110,12 +112,10 @@ KNOBS: list[Knob] = [
     _int("mao.march_max_cost", 13, 3, 13, "Long March: only pay a card worth at most this (13: anything)."),
     Knob("mao.famine_score", 1.5, -1.0, 4.0, 0.25,
          "Great Famine: when the players it hurts lean against us by at least this much."),
-    # ---- Biden. Sleepy Joe trades a play phase for 1 HP and 2 cards.
-    _int("biden.nap_hp", 2, 0, 3, "Sleepy Joe: fall asleep at this HP or lower."),
-    _flag("biden.nap_idle", True, "Sleepy Joe: also fall asleep with no Strike or Duel to attack with."),
-    _int("biden.nap_hand", -1, -1, 4, "Sleepy Joe: also fall asleep holding this many cards or fewer (-1: never)."),
-    Knob("biden.pardon_rel", 0.3, -0.5, 1.0, 0.1,
-         "Presidential Pardon: save a Blue hero we rate at least this friendly (always ourselves)."),
+    # ---- Biden. Dementia trades a hand card for a blind use of the top of the deck (a Dodge,
+    # or anything he can't use, is lost): which card he pays decides whether it's worth it.
+    _int("biden.dementia_max_value", 3, 0, 8, "Dementia: pay a card worth at most this (0: never use it)."),
+    _flag("biden.dementia_keep_dodge", True, "Dementia: never pay with our last Dodge."),
     # ---- Kim
     _int("kim.nuke_my_hp", 3, 0, 5, "Nuclear Threat: only above this HP of ours (a backfire costs 3)."),
     _int("kim.nuke_their_hp", 3, 1, 6, "Nuclear Threat: only on an enemy at this HP or lower."),
