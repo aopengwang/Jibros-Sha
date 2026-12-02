@@ -1,0 +1,34 @@
+{
+ "group": "sam_altman",
+ "settings": {
+  "general.aoe_worth": 0.0833
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.0833,
+   "to": 1.25,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0033333333333333335,
+   "z": -0.3609830195413061,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.03333333333333333,
+   "confirm": 0.004666666666666667,
+   "z": 0.8191982002628676,
+   "kept": false
+  }
+ ],
+ "games": 8073,
+ "results": 23040,
+ "seconds": 50,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:07:21"
+}

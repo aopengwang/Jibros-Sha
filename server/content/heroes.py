@@ -1644,9 +1644,9 @@ class AwayOnTheIsland(Skill):
 
 
 class FakeDeath(Skill):
-    """At the start of your turn, you may fake your death: skip your play phase this turn (you can't
-    play cards, but you still draw as usual). Until the start of your next turn, whenever you
-    would take damage, judge: if it's red, prevent that damage."""
+    """At the start of your turn, you may fake your death: skip your draw phase this turn (you
+    still play your turn, but draw no cards). Until the start of your next turn, whenever you
+    would take damage, judge: if it's red, prevent that damage and draw 2 cards."""
 
     name = "fake_death"
     events = (Event.TURN_START,)
@@ -1659,12 +1659,13 @@ class FakeDeath(Skill):
         if not (yield from _ask_yes(game, owner, self)):
             return
         _announce(game, owner, self)
-        owner.skip_phases.add(Phase.PLAY)  # no cards played; the draw phase still happens
+        owner.skip_phases.add(Phase.DRAW)  # no cards drawn; the rest of the turn is played as usual
         game.set_token(owner.seat, "playing_dead", 1)
 
 
 class PlayingDead(Skill):
-    """Playing dead: whenever you would take damage, judge: if it's red, prevent that damage."""
+    """Playing dead: whenever you would take damage, judge: if it's red, prevent that damage and
+    draw 2 cards."""
 
     name = "playing_dead"
     events = (Event.DAMAGE_INFLICTED,)
@@ -1677,6 +1678,8 @@ class PlayingDead(Skill):
         if j.hit:
             dmg.prevented = True
             game._log("prevented", seat=owner.seat, target=owner.seat, reason=self.name)
+            if owner.alive:
+                yield from game.draw(owner.seat, 2, reason=self.name)
 
 
 def jacket_armors(game) -> list[str]:

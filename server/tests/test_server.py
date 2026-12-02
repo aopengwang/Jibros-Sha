@@ -205,9 +205,9 @@ def test_bot_levels():
         with pytest.raises(RoomError, match="unknown bot level"):
             await room.handle(host, c.conn, {"type": "add_bot", "level": "godlike"})
         info = c.of("room")[-1]
-        assert [m["level"] for m in info["members"]] == [None, "easy", "hard"]
-        assert info["bot_levels"] == ["easy", "hard"]
-        room.add_bot("hard")
+        assert [m["level"] for m in info["members"]] == [None, "easy", "medium"]
+        assert info["bot_levels"] == ["easy", "medium", "hard"]
+        room.add_bot("medium")
         await room.start(seed=1)
         assert [type(b).__name__ for b in room.bots] == ["SmartBot", "SimpleBot", "SmartBot", "SmartBot"]
         await room.close()

@@ -1,0 +1,69 @@
+{
+ "group": "lu_xun",
+ "settings": {
+  "general.harvest_worth": -1.0
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.08333333333333333,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.005,
+   "confirm": 0.0033333333333333335,
+   "z": 1.2912816235694624,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 4,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.1,
+   "confirm": 0.016666666666666666,
+   "z": 2.9334368349690365,
+   "kept": true
+  }
+ ],
+ "games": 10760,
+ "results": 28760,
+ "seconds": 59,
+ "holdout": {
+  "games": 1000,
+  "before": 0.395,
+  "after": 0.404,
+  "gain": 0.009,
+  "z": 1.733787199791972
+ },
+ "trained": "2026-12-02 11:17:06"
+}

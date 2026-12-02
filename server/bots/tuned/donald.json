@@ -1,0 +1,74 @@
+{
+ "group": "donald",
+ "settings": {
+  "donald.sanction_max_value": 2
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "donald.sanction_max_value",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0016666666666666668,
+   "z": -0.19237285421957975,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "donald.sanction_kind",
+   "from": 0,
+   "to": 1,
+   "screen": 0.011666666666666667,
+   "confirm": 0.004666666666666667,
+   "z": 1.0435293299728228,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.027777777777777776,
+   "confirm": -0.016666666666666666,
+   "z": -2.472983270971197,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.008333333333333333,
+   "confirm": -0.005555555555555556,
+   "z": -1.5086249921993895,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0033333333333333335,
+   "z": -0.9044425788992536,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 0.3333,
+   "screen": 0.005,
+   "confirm": 0.002,
+   "z": 0.7744933414654963,
+   "kept": false
+  }
+ ],
+ "games": 15650,
+ "results": 36420,
+ "seconds": 91,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:01:45"
+}

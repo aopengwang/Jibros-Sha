@@ -1,0 +1,59 @@
+{
+ "group": "zhuge_liang",
+ "settings": {
+  "general.save_rel": 0.1667
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "zhuge_liang.keep_value",
+   "from": 4,
+   "to": 7,
+   "screen": 0.006666666666666667,
+   "confirm": -0.011111111111111112,
+   "z": -0.6017158978686583,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.01,
+   "confirm": 0.002,
+   "z": 0.35593083915502405,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.1667,
+   "screen": 0.005,
+   "confirm": 0.002,
+   "z": 1.7332074359499108,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.013888888888888888,
+   "confirm": 0.004,
+   "z": 1.2794759120014976,
+   "kept": false
+  }
+ ],
+ "games": 16442,
+ "results": 37100,
+ "seconds": 91,
+ "holdout": {
+  "games": 1000,
+  "before": 0.381,
+  "after": 0.383,
+  "gain": 0.002,
+  "z": 0.7069298939339521
+ },
+ "trained": "2026-12-02 11:18:37"
+}

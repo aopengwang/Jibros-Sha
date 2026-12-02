@@ -1,0 +1,49 @@
+{
+ "group": "huang_yueying",
+ "settings": {
+  "general.harvest_worth": -1.0
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 0.0833,
+   "screen": 0.06666666666666667,
+   "confirm": 0.004,
+   "z": 0.8164058137015073,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.8333,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0011111111111111111,
+   "z": -0.3013590122563251,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.005,
+   "confirm": 0.03666666666666667,
+   "z": 3.373517872691686,
+   "kept": true
+  }
+ ],
+ "games": 7944,
+ "results": 25040,
+ "seconds": 47,
+ "holdout": {
+  "games": 1000,
+  "before": 0.428,
+  "after": 0.45,
+  "gain": 0.022,
+  "z": 2.951184365009965
+ },
+ "trained": "2026-12-02 11:23:40"
+}

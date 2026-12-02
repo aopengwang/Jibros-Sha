@@ -1,0 +1,40 @@
+{
+ "group": "ma_chao",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.05,
+   "confirm": -0.01,
+   "z": -1.5223908889985378,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.004,
+   "z": 1.5006258083629935,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0016666666666666668,
+   "z": -0.4262560217642875,
+   "kept": false
+  }
+ ],
+ "games": 8170,
+ "results": 26760,
+ "seconds": 51,
+ "trained": "2026-12-02 11:19:27"
+}

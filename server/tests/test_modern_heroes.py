@@ -739,7 +739,7 @@ def test_the_island_never_the_same_guest_twice_in_a_row():
     assert skill_option(g, 0, "the_island").candidates == (2, 3)
 
 
-def test_fake_death_skips_only_the_play_phase_and_judges_damage():
+def test_fake_death_skips_only_the_draw_phase_and_judges_damage():
     g = heroes("jeffery", None, None, None)
     asked = []
 
@@ -748,17 +748,18 @@ def test_fake_death_skips_only_the_play_phase_and_judges_damage():
         return True if req.kind == "confirm" else req.default()
 
     drive(g.take_turn(0), answer)
-    assert "play" not in asked  # no play phase...
-    assert len(g.players[0].hand) == 2  # ...but he drew as usual
-    assert [e["phase"] for e in g.log if e["type"] == "phase_skipped"] == ["play"]
+    assert "play" in asked  # he still plays his turn...
+    assert g.players[0].hand == []  # ...but draws nothing
+    assert [e["phase"] for e in g.log if e["type"] == "phase_skipped"] == ["draw"]
     assert g.players[0].tokens == {"playing_dead": 1}
     g.current = 1
     stack_top(g, lambda c: c.is_red)
     drive(g.damage(1, 0, 1), pass_all)
-    assert g.players[0].hp == 4  # red: prevented
+    assert g.players[0].hp == 4  # red: prevented...
+    assert len(g.players[0].hand) == 2 and drawn(g, "playing_dead") == 2  # ...and he draws 2 cards
     stack_top(g, lambda c: c.is_black)
     drive(g.damage(1, 0, 1), pass_all)
-    assert g.players[0].hp == 3
+    assert g.players[0].hp == 3 and drawn(g, "playing_dead") == 2  # (black: hurt, no cards)
 
 
 # ================================================================= content, test room, whole games

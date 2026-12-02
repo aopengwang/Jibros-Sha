@@ -1,0 +1,62 @@
+{
+ "group": "jensen_huang",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "jensen_huang.jacket_max_value",
+   "from": 5,
+   "to": 3,
+   "screen": 0.016666666666666666,
+   "confirm": -0.0077777777777777776,
+   "z": -0.7776069385125833,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.01,
+   "confirm": -0.0022222222222222222,
+   "z": -0.24986974869298736,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0033333333333333335,
+   "z": -0.7744244026610719,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.6667,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0044444444444444444,
+   "z": -1.634508982437886,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.011666666666666667,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  }
+ ],
+ "games": 13569,
+ "results": 37380,
+ "seconds": 90,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:06:31"
+}

@@ -1,0 +1,60 @@
+{
+ "group": "sun_quan",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "sun_quan.weigh_max_value",
+   "from": 3,
+   "to": 6,
+   "screen": 0.028333333333333332,
+   "confirm": 0.019333333333333334,
+   "z": 1.4138440724821917,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.006666666666666667,
+   "confirm": -0.0044444444444444444,
+   "z": -0.5771363168868595,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.03333333333333333,
+   "confirm": -0.0033333333333333335,
+   "z": -1.1340736452735989,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 4,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.008333333333333333,
+   "confirm": -0.0026666666666666666,
+   "z": -0.4849475692937495,
+   "kept": false
+  }
+ ],
+ "games": 15844,
+ "results": 34620,
+ "seconds": 100,
+ "trained": "2026-12-02 11:21:07"
+}

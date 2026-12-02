@@ -1,0 +1,70 @@
+{
+ "group": "xu_chu",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "xu_chu.fury_in_reach",
+   "from": 0,
+   "to": 1,
+   "screen": 0.005,
+   "confirm": 0.012666666666666666,
+   "z": 1.3540700013524447,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "xu_chu.fury_kill_hp",
+   "from": 9,
+   "to": 5,
+   "screen": 0.005,
+   "confirm": -0.005555555555555556,
+   "z": -0.4743746294980259,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.008666666666666666,
+   "z": 1.5890098827669614,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0033333333333333335,
+   "z": -1.7339806697915356,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.6667,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -0.3333,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.002,
+   "z": 0.3972481401479898,
+   "kept": false
+  }
+ ],
+ "games": 20305,
+ "results": 46200,
+ "seconds": 112,
+ "trained": "2026-12-02 11:16:07"
+}

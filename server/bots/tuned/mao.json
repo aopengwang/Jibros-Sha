@@ -1,0 +1,73 @@
+{
+ "group": "mao",
+ "settings": {
+  "mao.march_snow_hp": 0,
+  "mao.march_hp": 0,
+  "mao.famine_score": 0.6667
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "mao.march_first_hp",
+   "from": 1,
+   "to": 2,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0044444444444444444,
+   "z": -1.4150007673115252,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "mao.famine_score",
+   "from": 1.5,
+   "to": 0.6667,
+   "screen": 0.005,
+   "confirm": 0.015555555555555555,
+   "z": 2.5639412933951355,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 0.6667,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0011111111111111111,
+   "z": -1.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.005,
+   "confirm": 0.0006666666666666666,
+   "z": 0.21814860151568471,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.6667,
+   "screen": 0.005,
+   "confirm": 0.0033333333333333335,
+   "z": 0.7292111128534067,
+   "kept": false
+  }
+ ],
+ "games": 16682,
+ "results": 50840,
+ "seconds": 95,
+ "opponents": "hard",
+ "from": "saved settings",
+ "holdout": {
+  "games": 1000,
+  "before": 0.41,
+  "after": 0.421,
+  "gain": 0.011,
+  "z": 1.9785353564709416
+ },
+ "trained": "2026-12-02 12:00:14"
+}

@@ -75,7 +75,7 @@ export interface Waiting {
 export interface RoomMember {
   name: string;
   bot: boolean;
-  level: string | null; // bot difficulty ("easy" | "hard"), null for humans
+  level: string | null; // bot difficulty ("easy" | "medium"), null for humans
   connected: boolean;
 }
 

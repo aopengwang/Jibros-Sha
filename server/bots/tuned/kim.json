@@ -1,0 +1,74 @@
+{
+ "group": "kim",
+ "settings": {
+  "kim.nuke_my_hp": 1
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "kim.nuke_their_hp",
+   "from": 3,
+   "to": 4,
+   "screen": 0.018333333333333333,
+   "confirm": -0.006666666666666667,
+   "z": -0.749131644899696,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0033333333333333335,
+   "z": -0.42837698132629703,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.1667,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.0033333333333333335,
+   "z": 1.1471995141201647,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.006666666666666667,
+   "confirm": 0.0026666666666666666,
+   "z": 0.632328994528918,
+   "kept": false
+  }
+ ],
+ "games": 17543,
+ "results": 44280,
+ "seconds": 98,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 11:58:39"
+}

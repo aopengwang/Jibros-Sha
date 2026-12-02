@@ -1,0 +1,39 @@
+{
+ "group": "general",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 3.0,
+   "screen": 0.01,
+   "confirm": -0.004,
+   "z": -0.8484488997323407,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.garden_worth",
+   "from": 0.5,
+   "to": 1.6667,
+   "screen": 0.006666666666666667,
+   "confirm": -0.002,
+   "z": -0.8319649120601086,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.wine_hp",
+   "from": 1,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0013333333333333333,
+   "z": 0.35345024721513213,
+   "kept": false
+  }
+ ],
+ "games": 24300,
+ "seconds": 105,
+ "trained": "2026-12-02 09:56:17"
+}

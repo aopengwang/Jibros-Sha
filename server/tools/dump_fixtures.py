@@ -3,7 +3,7 @@
     cd server
     python -m tools.dump_fixtures            # -> ../client/src/dev/fixtures/*.json
 
-Each scenario plays hard-bot games (seeded, so the output is reproducible) until a
+Each scenario plays medium-bot games (seeded, so the output is reproducible) until a
 moment matching its predicate comes up, then saves exactly what that player's
 client would hold at that moment: room info, view_for(), log_for() and the pending
 request. The gallery renders these through the real UI, so designers can work on
@@ -86,12 +86,12 @@ def _room(game: Game, you: int, status: str) -> dict[str, Any]:
         members.append({
             "name": f"Bot {bots}" if bot else NAMES[i],
             "bot": bot,
-            "level": "hard" if bot else None,
+            "level": "medium" if bot else None,
             "connected": True,
         })
     return {
         "type": "room", "code": "DEMOS", "status": status, "you": you, "host": 0,
-        "members": members, "min_players": 4, "max_players": 8, "bot_levels": ["easy", "hard"],
+        "members": members, "min_players": 4, "max_players": 8, "bot_levels": ["easy", "medium", "hard"],
     }
 
 

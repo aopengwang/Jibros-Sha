@@ -1,0 +1,25 @@
+{
+ "group": "chairman",
+ "settings": {
+  "chairman.beijing_hp": 3,
+  "general.save_rel": 0.1667
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 0.0833,
+   "screen": 0.011666666666666667,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  }
+ ],
+ "games": 7503,
+ "results": 28260,
+ "seconds": 57,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 11:53:52"
+}

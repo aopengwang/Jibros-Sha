@@ -10,6 +10,7 @@ import { Card } from "../ui/Card";
 import { GameSettings } from "./GameSettings";
 import { HeroPool } from "./HeroPool";
 import { LangToggle } from "./LangToggle";
+import { DevLogButton, WhatsNew } from "./DevLog";
 import { SettingsButton } from "./Settings";
 import s from "./Screens.module.css";
 
@@ -82,9 +83,11 @@ export function Home({ error, initialCode, needsPassword = false }: { error: str
   return (
     <div className={s.screen}>
       <div className={s.corner}>
+        <DevLogButton />
         <SettingsButton />
         <LangToggle />
       </div>
+      <WhatsNew />
       <div className={s.homeGrid}>
         <header className={s.head}>
           <Brand />
@@ -168,8 +171,8 @@ export function Lobby({ net }: { net: NetState }) {
   useContent();
   const room = net.room!;
   const [copied, setCopied] = useState(false);
-  const levels = room.bot_levels ?? ["easy", "hard"];
-  const [level, setLevel] = useState(levels.includes("hard") ? "hard" : levels[0]);
+  const levels = room.bot_levels ?? ["easy", "medium", "hard"];
+  const [level, setLevel] = useState(levels.includes("medium") ? "medium" : levels[0]);
   const isHost = room.you === room.host;
   const n = room.members.length;
   const link = `${location.origin}/?room=${room.code}`;
@@ -189,9 +192,11 @@ export function Lobby({ net }: { net: NetState }) {
     <div className={s.screen}>
       <div className={s.corner}>
         {net.conn !== "open" && <span className="pill warn">{t("conn.reconnecting")}</span>}
+        <DevLogButton />
         <SettingsButton />
         <LangToggle />
       </div>
+      <WhatsNew />
       <div className={s.lobbyGrid}>
         <section className={`${s.panel} lobby`}>
           <h1 className={`${s.roomTitle} room-title`}>{t("lobby.room", { code: room.code })}</h1>

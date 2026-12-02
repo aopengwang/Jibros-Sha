@@ -478,12 +478,12 @@ select:focus-visible {
 /* (minmax: the hand is as wide as its column, never as wide as its cards; it fits them to it) */
 .dock-main { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
 /* The hand: a straight stack, sorted by type, centred; cards overlap more as the hand grows,
-   and pointing at one thins the stack there (layout.ts handRow). It's the top layer of the
-   table: a picked card lifts over everything but dialogs (z-index: over the effects layer,
-   15; under modals, 40). */
+   and pointing at one thins the stack there (layout.ts handRow). Over the table, but under
+   the effects layer (16: animations play over your cards), your seat (16), the prompt (17)
+   and dialogs; a picked card lifts over the rest of the hand (.hand-slot z-index). */
 .hand {
   position: relative;
-  z-index: 18;
+  z-index: 15;
   box-sizing: border-box;
   height: 100%;
   min-height: calc(var(--hand-h, 124px) + 24px);
@@ -503,8 +503,8 @@ select:focus-visible {
   left: 0;
   right: 0;
   bottom: 10px;
-  /* over the seats and the effects layer (15: flying cards, emblems), so an animation never
-     draws across a question you're answering; under the hand (18), the log drawer (20),
+  /* over the seats, the hand (15) and the effects layer (16: flying cards, emblems), so an
+     animation never draws across a question you're answering; under the log drawer (20),
      the top bar and dialogs */
   z-index: 17;
   display: flex;

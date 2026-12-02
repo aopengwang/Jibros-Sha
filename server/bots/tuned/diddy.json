@@ -1,0 +1,84 @@
+{
+ "group": "diddy",
+ "settings": {
+  "diddy.oil_max_value": 2
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "diddy.oil_max_value",
+   "from": 2,
+   "to": 1,
+   "screen": 0.015,
+   "confirm": 0.008666666666666666,
+   "z": 0.9662610222774467,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "diddy.oil_min_hand",
+   "from": 0,
+   "to": 5,
+   "screen": 0.043333333333333335,
+   "confirm": -0.0011111111111111111,
+   "z": -0.08799654206812182,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 1.25,
+   "screen": 0.006666666666666667,
+   "confirm": 0.004,
+   "z": 0.717021008449318,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 4,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0044444444444444444,
+   "z": -0.7842967872970592,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.8333,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.006666666666666667,
+   "z": -1.9001162509352616,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.005,
+   "confirm": 0.0013333333333333333,
+   "z": 0.5772219263472732,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.06666666666666667,
+   "confirm": -0.0022222222222222222,
+   "z": -0.35338145868313403,
+   "kept": false
+  }
+ ],
+ "games": 18519,
+ "results": 40620,
+ "seconds": 105,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:12:00"
+}

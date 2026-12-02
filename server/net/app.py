@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,6 +26,8 @@ from content.i18n import LANGS
 from content.names import content_info
 from content.standard import STANDARD
 
+from .balance import RUNS_DIR, BalanceRuns
+from .balance import router as balance_router
 from .room import RoomError, RoomManager, Settings
 
 STATIC = Path(__file__).parent / "static"
@@ -108,10 +111,22 @@ def create_app(
     art_dir: Path = ART_DIR,
     music_dir: Path = MUSIC_DIR,
     sfx_dir: Path = SFX_DIR,
+    runs_dir: Path = RUNS_DIR,
 ) -> FastAPI:
-    app = FastAPI(title="Cardgame server")
+    # hero balance runs (the /?balance page; localhost only): their worker processes stop
+    # with the server
+    balance = BalanceRuns(runs_dir)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        balance.shutdown()
+
+    app = FastAPI(title="Cardgame server", lifespan=lifespan)
     manager = RoomManager(settings or settings_from_env())
     app.state.rooms = manager
+    app.state.balance = balance
+    app.include_router(balance_router(balance))
     content = {lang: content_info(STANDARD, lang) for lang in LANGS}
 
     @app.get("/debug")

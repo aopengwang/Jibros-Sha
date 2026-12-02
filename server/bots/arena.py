@@ -38,10 +38,10 @@ def main() -> None:
     args = ap.parse_args()
     lineups = {
         "all easy": {"lord": "easy", "rebel": "easy", "spy": "easy"},
-        "all hard": {"lord": "hard", "rebel": "hard", "spy": "hard"},
-        "hard Lord side": {"lord": "hard", "rebel": "easy", "spy": "easy"},
-        "hard Rebels": {"lord": "easy", "rebel": "hard", "spy": "easy"},
-        "hard Spy": {"lord": "easy", "rebel": "easy", "spy": "hard"},
+        "all hard": {"lord": "medium", "rebel": "medium", "spy": "medium"},
+        "hard Lord side": {"lord": "medium", "rebel": "easy", "spy": "easy"},
+        "hard Rebels": {"lord": "easy", "rebel": "medium", "spy": "easy"},
+        "hard Spy": {"lord": "easy", "rebel": "easy", "spy": "medium"},
     }
     print(f"{args.games} games x {args.players} players (Lord side / Rebels / Spy / draw win %)")
     for name, lineup in lineups.items():

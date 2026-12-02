@@ -9,23 +9,32 @@ const params = new URLSearchParams(location.search);
 const roomFromUrl = params.get("room");
 const galleryFixture = params.get("gallery"); // developer gallery: /?gallery[=fixture]
 const fxLab = params.get("fx"); // animation lab: /?fx[=effect]
+const balance = params.get("balance"); // hero balance runs: /?balance (localhost only)
 
 // Loaded on demand so fixtures never ship in the game's main bundle.
 const Gallery = lazy(() => import("./dev/Gallery"));
 const FxLab = lazy(() => import("./dev/FxLab"));
+const Balance = lazy(() => import("./dev/Balance"));
 
 export function App() {
   const net = useNet();
   const lang = useLang();
   useEffect(() => {
     loadContent();
-    if (galleryFixture === null && fxLab === null) resume(roomFromUrl);
+    if (galleryFixture === null && fxLab === null && balance === null) resume(roomFromUrl);
   }, []);
   useEffect(() => {
     document.documentElement.lang = getLang() === "zh" ? "zh-CN" : "en";
     document.title = t("app.title");
   }, [lang]);
 
+  if (balance !== null) {
+    return (
+      <Suspense fallback={null}>
+        <Balance />
+      </Suspense>
+    );
+  }
   if (fxLab !== null) {
     return (
       <Suspense fallback={null}>

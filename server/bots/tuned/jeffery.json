@@ -1,0 +1,64 @@
+{
+ "group": "jeffery",
+ "settings": {
+  "jeffery.fake_death_hp": 1
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "jeffery.island_heal_hp",
+   "from": 0,
+   "to": 1,
+   "screen": 0.008333333333333333,
+   "confirm": 0.004666666666666667,
+   "z": 1.0435293299728228,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": -0.5,
+   "screen": 0.006666666666666667,
+   "confirm": -0.005555555555555556,
+   "z": -0.6999416090866367,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.004666666666666667,
+   "z": 1.528205038197238,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.006666666666666667,
+   "confirm": -0.0011111111111111111,
+   "z": -0.3777844184664128,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.03333333333333333,
+   "confirm": -0.0044444444444444444,
+   "z": -0.8943277162522357,
+   "kept": false
+  }
+ ],
+ "games": 15227,
+ "results": 36480,
+ "seconds": 110,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:10:15"
+}

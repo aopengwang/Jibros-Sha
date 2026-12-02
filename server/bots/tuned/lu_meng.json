@@ -1,0 +1,70 @@
+{
+ "group": "lu_meng",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "lu_meng.strike_max_hp",
+   "from": 9,
+   "to": 2,
+   "screen": 0.008333333333333333,
+   "confirm": -0.035555555555555556,
+   "z": -2.4325317841408896,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 3.0,
+   "screen": 0.05,
+   "confirm": -0.017777777777777778,
+   "z": -1.6882808657860964,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0011111111111111111,
+   "z": -0.5771363168868595,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.1667,
+   "screen": 0.008333333333333333,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0011111111111111111,
+   "z": -1.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.013333333333333334,
+   "confirm": -0.005555555555555556,
+   "z": -0.8004809673220867,
+   "kept": false
+  }
+ ],
+ "games": 13153,
+ "results": 36240,
+ "seconds": 77,
+ "trained": "2026-12-02 11:14:14"
+}

@@ -1,0 +1,71 @@
+{
+ "group": "yilong_ma",
+ "settings": {
+  "general.save_rel": 0.1667
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "yilong_ma.launch_strikes",
+   "from": 2,
+   "to": 1,
+   "screen": 0.013333333333333334,
+   "confirm": -0.0011111111111111111,
+   "z": -0.09486352871346695,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "yilong_ma.gigafactory_max_value",
+   "from": 5,
+   "to": 7,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0033333333333333335,
+   "z": -0.5441713878756983,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.1667,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.005833333333333334,
+   "z": 2.6523961552956212,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 4,
+   "screen": 0.005,
+   "confirm": -0.0044444444444444444,
+   "z": -1.2653333815007648,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.006666666666666667,
+   "confirm": -0.006666666666666667,
+   "z": -0.8845447954813985,
+   "kept": false
+  }
+ ],
+ "games": 17451,
+ "results": 39740,
+ "seconds": 111,
+ "opponents": "hard",
+ "from": "saved settings",
+ "holdout": {
+  "games": 1000,
+  "before": 0.457,
+  "after": 0.458,
+  "gain": 0.001,
+  "z": 0.44703463847178404
+ },
+ "trained": "2026-12-02 12:05:01"
+}

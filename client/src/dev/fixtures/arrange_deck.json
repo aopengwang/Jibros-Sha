@@ -31,7 +31,7 @@
    {
     "name": "Bot 1",
     "bot": true,
-    "level": "hard",
+    "level": "medium",
     "connected": true
    },
    {
@@ -45,6 +45,7 @@
   "max_players": 8,
   "bot_levels": [
    "easy",
+   "medium",
    "hard"
   ]
  },

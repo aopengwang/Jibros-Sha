@@ -96,8 +96,8 @@ def test_hard_bots_beat_easy_bots():
     # gain about 12 wins per 100 on average, but a single run of 100 seeds can show only 6.)
     games = 200
     base = run({"lord": "easy", "rebel": "easy", "spy": "easy"}, games, 5)
-    hard_lord = run({"lord": "hard", "rebel": "easy", "spy": "easy"}, games, 5)
-    hard_rebels = run({"lord": "easy", "rebel": "hard", "spy": "easy"}, games, 5)
+    hard_lord = run({"lord": "medium", "rebel": "easy", "spy": "easy"}, games, 5)
+    hard_rebels = run({"lord": "easy", "rebel": "medium", "spy": "easy"}, games, 5)
     assert hard_lord["lord"] >= base["lord"] + games * 15 // 100
     assert hard_rebels["rebel"] >= base["rebel"] + games * 75 // 1000
 
@@ -227,7 +227,7 @@ def test_discards_lowest_value_cards():
 
 
 def test_make_bot_levels():
-    assert isinstance(make_bot("easy"), SimpleBot) and isinstance(make_bot("hard"), SmartBot)
+    assert isinstance(make_bot("easy"), SimpleBot) and isinstance(make_bot("medium"), SmartBot)
     with pytest.raises(KeyError):
         make_bot("impossible")
 

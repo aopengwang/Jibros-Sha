@@ -135,7 +135,7 @@ class Member:
     name: str
     token: str
     is_bot: bool = False
-    bot_level: str = "hard"  # for bot seats; humans who go AFK are covered by a hard bot
+    bot_level: str = "medium"  # for bot seats; humans who go AFK are covered by a medium bot
     conns: set[Conn] = field(default_factory=set)
     chat_times: list[float] = field(default_factory=list)  # recent message times (rate limit)
     emote_times: list[float] = field(default_factory=list)
@@ -220,7 +220,7 @@ class Room:
             self.host_token = m.token
         return m
 
-    def add_bot(self, level: str = "hard") -> Member:
+    def add_bot(self, level: str = "medium") -> Member:
         if level not in BOT_LEVELS:
             raise RoomError(f"unknown bot level {level!r} (choose from {', '.join(BOT_LEVELS)})")
         if len(self.members) >= MAX_PLAYERS:
@@ -388,7 +388,7 @@ class Room:
             await self._on_answer(m, conn, msg)
         elif t == "add_bot":
             self._need(host and self.status != "playing", "only the host can add bots before the game")
-            level = msg.get("level", "hard")
+            level = msg.get("level", "medium")
             self.add_bot(level if isinstance(level, str) else "")
             await self.broadcast_room()
         elif t == "remove":
@@ -503,7 +503,7 @@ class Room:
             raise RoomError("the game is already running")
         if self.sandbox:  # fill the table with bots
             while len(self.members) < MIN_PLAYERS:
-                self.add_bot("hard")
+                self.add_bot("medium")
         if not MIN_PLAYERS <= len(self.members) <= MAX_PLAYERS:
             raise RoomError(f"need {MIN_PLAYERS}-{MAX_PLAYERS} players")
         n = len(self.members)

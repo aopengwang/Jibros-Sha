@@ -7,10 +7,11 @@ playable with friends from a browser link.
 server/            Python 3.11+
   engine/          pure rules engine: no I/O, seeded RNG, generator-based prompts
   content/         card definitions + deck (standard ruleset)
-  bots/            bots: simple.py ("easy"), smart.py ("hard"), arena.py (head-to-head stats)
+  bots/            bots: simple.py ("easy"), smart.py ("medium"), hard.py ("hard": trained), arena.py
   tests/           pytest suite (unit rules + hundreds of bot games)
   net/             FastAPI app: rooms, websocket protocol, static test client
   sim.py           watch a bot game in the terminal
+  tools/balance.py hero balance: many bot games, per-hero win rates (see "Hero balance")
 client/            React 19 + TypeScript + Vite
   src/selection.ts what's clickable / when an answer is complete (pure, unit-tested)
   src/net.ts       websocket store: reconnects, session token in localStorage
@@ -225,6 +226,28 @@ row; its home and lobby stay 100%). Or pick 50–160%. Remembered per browser
 - `engine.view.view_for(game, seat)` / `log_for(...)` are the only things a client
   should ever see (hidden hands/roles are filtered out).
 
+## Changelog
+The full, player-facing list is the in-game dev log (`client/src/devlog.ts`); in short:
+
+- **Beta 1.0** (2026-12-02): first numbered version. New heroes Biden (Blue) and Mao (Red) with
+  their animations (the Great Famine's drought, the Long March map, the seating plan, Biden's
+  nap and wake, Dementia's question marks); Jeffery's Fake Death reworked (skips the draw phase,
+  prevented damage draws 2 cards); bot levels Easy / Medium / Hard, Hard being the new trained
+  bot; long-press tooltips on phones; animations always on top. For developers: the hero
+  balance page (`/?balance`), bot settings, the trainer and league rounds.
+
+## Dev log (versions)
+The game has a player-facing dev log in `client/src/devlog.ts`: one entry per version, newest
+first (Beta 1.0 on 2026-12-02, then 1.1, 1.2...), each a date and a list of changes in English
+and Chinese. Players see it as a **"What's new" pop-up** the first time they open a new version
+(on the home or lobby screen, never mid-game; the last version seen is remembered per browser),
+and any time from the **Dev log** button next to Settings.
+
+**Every commit adds an entry** at the top: the next version number, the date, and what changed,
+written for players (heroes, rules, balance, things they'll notice), in both languages with the
+same number of lines (`devlog.test.ts` checks the order, dates and line counts). Put the version
+in the commit message too.
+
 ## Languages (English / 中文)
 The game is fully playable in English and Simplified Chinese. Players switch with the
 English/中文 button on any screen. The default follows the browser language and the
@@ -241,17 +264,162 @@ choice is remembered.
 - The `/debug` test client and `sim.py` are English-only developer tools.
 
 ## Bots
-Two levels; the host picks one per bot in the lobby (humans who disconnect are covered by "hard").
+Three levels, **Easy / Medium / Hard** (简单 / 中等 / 困难; ids `easy` / `medium` / `hard`); the
+host picks one per bot in the lobby (humans who disconnect are covered by a medium bot).
 - **easy** (`bots/simple.py`): legal moves, only knows who the Lord is.
-- **hard** (`bots/smart.py`): infers allegiances from public actions (attacks, saves,
+- **medium** (`bots/smart.py`, `SmartBot`): infers allegiances from public actions (attacks, saves,
   Nullifies, playing a card for the Lord, passing a Strike on), plays its role (Rebels focus the Lord; the Spy keeps the sides
   balanced, then turns on everyone, Lord last), values cards, picks targets by HP/armor,
   only uses area attacks when they favour its side. It only sees what a human in its seat
   could; `tests/test_smart_bot.py` re-deals the hidden cards mid-game and checks its
   decisions don't change.
+- **hard** (`bots/hard.py`, `HardBot`): the medium bot playing with **trained settings**: the
+  general ones, plus its own hero's (`bots/tuned/<hero>.json`, made by the trainer below). Same
+  information as the medium bot; only its choices differ. A hero nobody has trained plays like
+  "medium".
 
 Compare levels: `python -m bots.arena --games 300 --players 5`. Watch one:
-`python sim.py --level hard --seed 3`.
+`python sim.py --level medium --seed 3`.
+
+**Bot settings (for tuning).** The numbers the medium bot decides by are settings in
+`bots/settings.py`: each has a default (how "medium" plays), a range to try, and what it means.
+A setting's name starts with the hero it governs (`gan_ning.raid_keep_strikes`) or `general`.
+`SmartBot(seed, settings={...})` plays with some of them changed. The settings are chosen to sit
+on the decisions that matter for each hero (which cards Gan Ning spends on Pirate's Raid, how far
+Huang Gai drains himself, whom Jeffery invites, which ban Donald picks...), and new ones default to
+"off" so the medium bot plays exactly as before.
+
+Check that each one actually changes games (a setting that never does can't be tuned: it's dead
+or sits on the wrong decision):
+```powershell
+.\.venv\Scripts\python -m tools.knob_check --games 60            # every setting
+.\.venv\Scripts\python -m tools.knob_check --only gan_ning,mao    # some heroes (or general)
+```
+It plays the same games with each setting at its default, lowest and highest value (a hero's
+setting in games that hero is dealt; with the Battle cards or other settings it depends on) and
+reports how many games changed and the wins at each end.
+
+**Training the hard bot.** `tools/train.py` tunes the settings hero by hero and writes
+`bots/tuned/<hero>.json` (and `general.json`), which the hard bot plays by:
+```powershell
+.\.venv\Scripts\python -m tools.train --passes 1                  # every hero with settings, then general
+.\.venv\Scripts\python -m tools.train --groups gan_ning,mao       # retrain some (e.g. after changing their skills)
+.\.venv\Scripts\python -m tools.train --opponents hard --groups mao,biden   # a league round (see below)
+.\.venv\Scripts\python -m tools.train --evaluate 4000             # how much better hard plays than medium
+```
+How it trains a hero: games where that hero is always dealt and only their seat plays with the
+settings being tried (everyone else is the ordinary medium bot). Each candidate value plays **the
+very same deals** as the current best, so the only difference between them is that one choice:
+a paired comparison, far less noisy than comparing different games.
+1. *Screen by racing*: every value of a setting plays the same deals as the current one, 60
+   games a round. After each round a value that can no longer beat the current (its best case,
+   mean + 2 standard errors, is ≤ 0) or the leader is dropped; the race ends as soon as one is
+   clearly ahead, none is left, or `--screen` games (600) are used. Bad values are gone after
+   60–120 games instead of being played out in full, so training takes a fraction of the games
+   a fixed-size screen would. (A setting that hasn't changed a game yet isn't counted as
+   useless too early: rare situations get their games.)
+2. *Confirm*: fresh deals, 300 at a time, up to `--confirm` (1500): kept once clearly better
+   (z ≥ 2.5), dropped once clearly not, otherwise kept only at z ≥ 1.65 (one-sided 95%).
+3. Repeat over the settings until a pass changes nothing (at most `--passes`, default 2;
+   `--passes 1` takes about half the time and loses little).
+4. *Hold-out check*: `--holdout` games (1000) the trainer never used, where it started vs
+   where it ended; saved in the file. (A whole batch is best judged together: `--evaluate`.)
+
+Games where a candidate would decide exactly like the bot being played aren't played twice:
+the candidate watches the played game and, if it would have made every decision the same way,
+gets that game's result (the engine is deterministic, so it's exact; `tests/test_train.py`
+checks it against playing everything).
+
+**League rounds** (`--opponents hard`): retrain heroes against hard bots instead of medium ones,
+starting from their saved settings, so they don't just learn to beat the medium bot's habits.
+Heroes retrained earlier in the round play their new settings as opponents for the later ones.
+
+Progress is printed as it goes, one line per setting with the time and games so far, e.g.
+`[  83s,  7800 games] [3/3] huang_gai.gambit_hand_over: -1 -> 4? ... KEPT`. To watch a run in
+the background, send it to a file and follow that:
+```powershell
+.\.venv\Scripts\python -m tools.train --passes 1 *> train.log
+Get-Content train.log -Wait        # (in another terminal)
+```
+
+A hero is trained on their own settings **and their own copies of the main general ones**
+(`HERO_GENERAL` in `bots/settings.py`: area attacks, healing, saving, Duels, conversions,
+Harvest), kept in their file: so heroes whose skills leave little to decide (passive ones like
+Ma Chao's or Lu Xun's) still get a play style of their own. General settings are trained the
+same way for everyone, the changed seat being a random one each game. The trained settings are
+the same whatever role the hero is dealt (the bot itself still plays its role). Each
+`bots/tuned/*.json` keeps the settings, every change tried (screen gain, confirm gain, z, kept or
+not) and the hold-out result. `--evaluate` seats hard and medium bots at the same tables, plays
+each deal twice with the levels swapped, and reports the win-rate gain overall and per hero.
+To give a new hero (or a reworked one) a trained bot: add settings for the decisions that
+matter in `bots/settings.py` and its `smart.py` logic, check them with `knob_check`, then
+`train --groups <hero>`.
+
+## Hero balance (bot games)
+`tools/balance.py` plays many bot-only games and records per-hero statistics, to spot heroes
+that are too strong or too weak. Use it from the browser or the command line.
+
+**In the browser:** with the server running, open `http://localhost:8000/?balance`.
+- **New run**: games, table size, first seed, bot level, turn cap, Battle cards, and which
+  heroes to deal (all by default). One run at a time; it plays in the background (one CPU core
+  is left for the game server) and the page shows its progress as it goes.
+- **Runs**: every run, including ones made from the command line; stop or delete them here.
+- **Results**: the winning sides, each role's win rate, and a sortable hero table: win rate,
+  **edge** as a bar with its 95% margin (green/red when the margin is clear of zero, grey when
+  it could be luck), win rate in each role, damage, kills and survival. Filter it by table
+  size, search for a hero, and click a hero for their skill uses per game.
+- **Compare with** another run adds a **Δ edge** column (this run minus that one), and the
+  old skill uses in each hero's details: run the same seeds before and after a change.
+
+The page and its API (`/api/balance/...`) only answer requests from the machine running the
+server, so nobody else can load it with games; set `SGS_BALANCE=1` to open it to everyone.
+
+**From the command line** (from `server/`):
+```powershell
+.\.venv\Scripts\python -m tools.balance --games 5000 --players 4-8
+```
+Every game deals random heroes (each hero gets about as many games as any other) and random
+roles, and medium bots play it out. Games run in parallel on every CPU core (a few thousand
+games take about a minute).
+
+| Option | What it does |
+|---|---|
+| `--games N` | how many games (default 1000) |
+| `--players 5` / `4-8` / `5,7` | table size: one count, a range, or a list (default `4-8`) |
+| `--seed N` | first seed; games use seed, seed+1, ... (default 0) |
+| `--heroes mao,biden,...` | only deal these heroes (at least one per player) |
+| `--level easy` / `hard` | play with easy or hard (trained) bots instead of medium ones |
+| `--battle` | add the Battle expansion's cards to the deck |
+| `--max-turns N` | a game longer than this counts as a draw (default 300) |
+| `--workers N` | processes to use (default: one per CPU core) |
+| `--out runs/name` | output folder (default `runs/<date-time>`) |
+
+Each run writes to its folder (`server/runs/` is git-ignored):
+- `games.jsonl`: one line per game: seed, table size, winning side, turns, and for every
+  player their hero, role, whether they won and survived, the turn they died, damage dealt
+  and taken, kills, healing done, cards used, turns played, final HP and how often each skill
+  went off. A game that crashes is kept with its traceback; replay it with
+  `--seed <seed> --games 1`.
+- `summary.txt` (also printed): the side win rates, the win rate of each role, and a table
+  of heroes sorted by **edge**.
+
+**Reading the summary.** Roles win at different rates (the Lord side about half the time,
+the Spy rarely), so a hero's raw win rate mostly shows which roles it happened to be dealt.
+**Edge** is how much more (or less) often the hero won than the average player in the same
+roles: the number to compare heroes by. The table also splits wins by role (with the number
+of games in brackets) and shows damage, damage taken and kills per game, and each of the
+hero's skills' uses per game.
+
+Things to keep in mind:
+- With about 800 games per hero (5000 games), a hero's edge is only good to roughly ±4
+  percentage points; small differences are noise. Run more games before acting on them.
+- Passive skills (distance, hand limit, can't-be-targeted...) never "go off", so they show
+  0.0 uses: that doesn't mean they're unused.
+- The numbers are for heroes **as the medium bot plays them**. A hero whose skills the bot uses
+  badly (or rarely: check the skill uses) will look weaker than it is; improve its play in
+  `bots/smart.py` before rebalancing it.
+- Same seeds + same code = the same games, so to test a balance change run the same
+  `--seed`/`--games` before and after it and compare the two summaries.
 
 ## Milestones
 1. [x] Engine core: zones, deck, phases, Strike/Dodge/Peach, roles, dying/death, win checks

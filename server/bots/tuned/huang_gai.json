@@ -1,0 +1,49 @@
+{
+ "group": "huang_gai",
+ "settings": {
+  "huang_gai.gambit_hp": 4,
+  "huang_gai.gambit_hand_over": 3
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "huang_gai.gambit_hp",
+   "from": 3,
+   "to": 4,
+   "screen": 0.04666666666666667,
+   "confirm": 0.04733333333333333,
+   "z": 3.5773735514966396,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "huang_gai.gambit_per_turn",
+   "from": 0,
+   "to": 1,
+   "screen": 0.01,
+   "confirm": -0.007333333333333333,
+   "z": -0.6969771776632832,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "huang_gai.gambit_hand_over",
+   "from": -1,
+   "to": 3,
+   "screen": 0.02,
+   "confirm": 0.024,
+   "z": 3.444876616228933,
+   "kept": true
+  }
+ ],
+ "games": 24300,
+ "seconds": 97,
+ "holdout": {
+  "games": 3000,
+  "before": 0.2986666666666667,
+  "after": 0.352,
+  "gain": 0.05333333333333334,
+  "z": 5.729923376042042
+ },
+ "trained": "2026-12-02 09:46:04"
+}

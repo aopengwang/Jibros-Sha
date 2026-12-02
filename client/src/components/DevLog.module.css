@@ -1,0 +1,51 @@
+/* The dev log (DevLog.tsx): each version, newest first. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ik-space-4);
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.entry {
+  padding: var(--ik-space-3) var(--ik-space-4);
+  border-radius: var(--ik-radius-md);
+  border: 1px solid var(--ik-gold-line);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.latest {
+  border-color: var(--ik-gold-line-strong);
+}
+
+.version {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ik-space-3);
+  margin: 0 0 var(--ik-space-2);
+  font: 700 var(--ik-text-lg) var(--ik-font-display);
+  color: var(--ik-gold);
+}
+
+.date {
+  font: 500 var(--ik-text-sm) var(--ik-font-body);
+  color: var(--ik-text-muted);
+}
+
+.items {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--ik-text-md);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ik-space-2);
+  margin-top: var(--ik-space-4);
+}

@@ -2,9 +2,9 @@
 .layer {
   position: absolute;
   inset: 0;
-  /* over the table and dock, your own seat rising out of it included (.dock-self, also 16:
-     this layer comes after it, so it draws on top); under the prompt (17), the hand (18),
-     dialogs and toasts */
+  /* over the table and dock: your hand (15) and your own seat rising out of it (.dock-self,
+     also 16: this layer comes after it, so it draws on top); under the prompt (17), dialogs
+     and toasts */
   z-index: 16;
   pointer-events: none;
   overflow: clip;

@@ -1,0 +1,60 @@
+{
+ "group": "da_qiao",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "da_qiao.captivate_max_value",
+   "from": 7,
+   "to": 4,
+   "screen": 0.005,
+   "confirm": 0.007333333333333333,
+   "z": 0.6100425044035128,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "da_qiao.deflect_max_value",
+   "from": 13,
+   "to": 8,
+   "screen": 0.005,
+   "confirm": -0.0011111111111111111,
+   "z": -0.2772078186411554,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 1.8333,
+   "screen": 0.005,
+   "confirm": -0.0022222222222222222,
+   "z": -0.2720254765755684,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0022222222222222222,
+   "z": -0.8163452517482357,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -0.3333,
+   "screen": 0.011666666666666667,
+   "confirm": -0.011111111111111112,
+   "z": -1.7168404071452177,
+   "kept": false
+  }
+ ],
+ "games": 15804,
+ "results": 42720,
+ "seconds": 106,
+ "trained": "2026-12-02 11:22:53"
+}

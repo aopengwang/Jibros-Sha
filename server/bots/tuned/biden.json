@@ -1,0 +1,64 @@
+{
+ "group": "biden",
+ "settings": {
+  "general.aoe_worth": -0.5
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "biden.nap_hand",
+   "from": -1,
+   "to": 4,
+   "screen": 0.058333333333333334,
+   "confirm": -0.0077777777777777776,
+   "z": -0.6963266707960735,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": -0.5,
+   "to": 0.0833,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0077777777777777776,
+   "z": -1.4007480964153238,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.005,
+   "confirm": -0.0022222222222222222,
+   "z": -1.4150007673115252,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.3333,
+   "screen": 0.006666666666666667,
+   "confirm": -0.0022222222222222222,
+   "z": -1.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": -1.0,
+   "screen": 0.008333333333333333,
+   "confirm": 0.0026666666666666666,
+   "z": 0.5442033311481267,
+   "kept": false
+  }
+ ],
+ "games": 13975,
+ "results": 40140,
+ "seconds": 86,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:03:11"
+}

@@ -1,0 +1,72 @@
+{
+ "group": "mr_liang",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "mr_liang.deepseek_max_value",
+   "from": 4,
+   "to": 5,
+   "screen": 0.06666666666666667,
+   "confirm": 0.007333333333333333,
+   "z": 1.1794775492609793,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "mr_liang.distill_max_value",
+   "from": 5,
+   "to": 6,
+   "screen": 0.02,
+   "confirm": -0.005,
+   "z": -0.36637609613392885,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 0.0833,
+   "screen": 0.008333333333333333,
+   "confirm": 0.0026666666666666666,
+   "z": 0.4998749635290748,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.006666666666666667,
+   "z": -2.4563299955380318,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.01,
+   "confirm": 0.005333333333333333,
+   "z": 1.3723926547709182,
+   "kept": false
+  }
+ ],
+ "games": 19393,
+ "results": 43500,
+ "seconds": 113,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 11:57:01"
+}

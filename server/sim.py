@@ -122,7 +122,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--players", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--level", choices=sorted(BOT_LEVELS), default="hard")
+    ap.add_argument("--level", choices=sorted(BOT_LEVELS), default="medium")
     args = ap.parse_args()
 
     game = new_game(args.players, args.seed, draft=True)

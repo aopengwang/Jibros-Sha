@@ -1,0 +1,72 @@
+{
+ "group": "marks",
+ "settings": {
+  "marks.share_neutral": 1,
+  "general.aoe_worth": 0.0833
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "marks.share_neutral",
+   "from": 0,
+   "to": 1,
+   "screen": 0.016666666666666666,
+   "confirm": 0.012,
+   "z": 1.7835608668379204,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.0833,
+   "to": -0.5,
+   "screen": 0.006666666666666667,
+   "confirm": 0.004,
+   "z": 0.9257759868434129,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.0,
+   "screen": 0.016666666666666666,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 1,
+   "screen": 0.005,
+   "confirm": 0.002,
+   "z": 0.8319649120601086,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.006666666666666667,
+   "confirm": -0.0022222222222222222,
+   "z": -0.47120073312391786,
+   "kept": false
+  }
+ ],
+ "games": 14527,
+ "results": 36200,
+ "seconds": 76,
+ "opponents": "hard",
+ "from": "saved settings",
+ "holdout": {
+  "games": 1000,
+  "before": 0.534,
+  "after": 0.543,
+  "gain": 0.009,
+  "z": 1.171918931312194
+ },
+ "trained": "2026-12-02 11:55:08"
+}

@@ -1,0 +1,62 @@
+{
+ "group": "dario",
+ "settings": {},
+ "history": [
+  {
+   "pass": 1,
+   "knob": "dario.safety_max_value",
+   "from": 6,
+   "to": 4,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.aoe_worth",
+   "from": 0.6,
+   "to": 0.0833,
+   "screen": 0.03333333333333333,
+   "confirm": -0.0022222222222222222,
+   "z": -0.3649724910829526,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.save_rel",
+   "from": 0.5,
+   "to": 0.3333,
+   "screen": 0.0016666666666666668,
+   "confirm": -0.0011111111111111111,
+   "z": -0.5771363168868595,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 2.3333,
+   "screen": 0.058333333333333334,
+   "confirm": 0.007333333333333333,
+   "z": 1.344225312583848,
+   "kept": false
+  }
+ ],
+ "games": 11125,
+ "results": 34200,
+ "seconds": 64,
+ "opponents": "hard",
+ "from": "saved settings",
+ "trained": "2026-12-02 12:08:25"
+}

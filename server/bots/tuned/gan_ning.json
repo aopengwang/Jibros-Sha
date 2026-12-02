@@ -1,0 +1,88 @@
+{
+ "group": "gan_ning",
+ "settings": {
+  "gan_ning.raid_max_value": 4
+ },
+ "history": [
+  {
+   "pass": 1,
+   "knob": "gan_ning.raid_max_value",
+   "from": 7,
+   "to": 4,
+   "screen": 0.016666666666666666,
+   "confirm": 0.06733333333333333,
+   "z": 5.556335543653008,
+   "kept": true
+  },
+  {
+   "pass": 1,
+   "knob": "gan_ning.raid_keep_tricks",
+   "from": 0,
+   "to": 1,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0013333333333333333,
+   "z": 0.9999999999999999,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "gan_ning.raid_after_strike",
+   "from": 0,
+   "to": 1,
+   "screen": 0.01,
+   "confirm": 0.002,
+   "z": 0.2193121062080466,
+   "kept": false
+  },
+  {
+   "pass": 1,
+   "knob": "gan_ning.raid_min_target",
+   "from": 0,
+   "to": 4,
+   "screen": 0.006666666666666667,
+   "confirm": -0.008666666666666666,
+   "z": -1.5657731899358407,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "gan_ning.raid_keep_tricks",
+   "from": 0,
+   "to": 1,
+   "screen": 0.0033333333333333335,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "gan_ning.raid_after_strike",
+   "from": 0,
+   "to": 1,
+   "screen": 0.01,
+   "confirm": -0.0026666666666666666,
+   "z": -0.30669333839381213,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "gan_ning.raid_min_target",
+   "from": 0,
+   "to": 4,
+   "screen": 0.006666666666666667,
+   "confirm": -0.002,
+   "z": -0.4119676279634012,
+   "kept": false
+  }
+ ],
+ "games": 39000,
+ "seconds": 175,
+ "holdout": {
+  "games": 3000,
+  "before": 0.323,
+  "after": 0.37933333333333336,
+  "gain": 0.05633333333333333,
+  "z": 6.444428079374465
+ },
+ "trained": "2026-12-02 09:44:27"
+}

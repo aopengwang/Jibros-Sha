@@ -1,4 +1,4 @@
-"""The "hard" bot: reads the table, infers allegiances, and plays its role.
+"""The "medium" bot: reads the table, infers allegiances, and plays its role.
 
 Fair play: it only uses what a human in its seat could know: its own hand and
 role, public state (HP, equipment, judgment areas, hand *counts*, revealed
@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import replace
-from typing import Any
+from typing import Any, Mapping
 
 from engine import (
     HAND,
@@ -46,6 +46,8 @@ from engine import (
 )
 from content.heroes import jacket_armors
 from engine.view import log_for, role_visible
+
+from .settings import resolve
 
 # ---------------------------------------------------------------- tuning tables
 
@@ -103,7 +105,9 @@ FRIEND, ENEMY = 0.3, -0.3  # relation thresholds
 
 
 class SmartBot:
-    def __init__(self, seed: int = 0):
+    def __init__(self, seed: int = 0, settings: Mapping[str, float] | None = None):
+        """`settings`: bot knobs to change (bots/settings.py); the rest keep their defaults."""
+        self.k = resolve(settings)
         self.rng = random.Random(seed)
         self.seat: int | None = None
         self.score: dict[int, float] = {}
@@ -369,7 +373,9 @@ class SmartBot:
             return by_name.get(name, [None])[0]
 
         # 1. Heal when it matters.
-        if (o := first("peach")) and p.is_wounded and (p.hp <= 2 or len(by_name["peach"]) > 1 or len(p.hand) > game.hand_limit(p)):
+        if (o := first("peach")) and p.is_wounded and (
+            p.hp <= self.k["general.peach_hp"] or len(by_name["peach"]) > 1 or len(p.hand) > game.hand_limit(p)
+        ):
             return Play(o.card_id)
 
         # 2. Equipment upgrades.
@@ -386,7 +392,7 @@ class SmartBot:
             return Play(o.card_id)
 
         # 4. Active skills and play-phase conversions.
-        if (play := self._skill_play(game, me, req)) is not None:
+        if (play := self._skill_play(game, me, req, by_name)) is not None:
             return play
 
         # 5. Clear a friend's judgment area, then disrupt enemies.
@@ -416,7 +422,7 @@ class SmartBot:
             def worth(s: int) -> bool:
                 if self._focus(game, me, s) and (my_strikes or game.players[s].hp <= 2):
                     return True  # trading blows with the Lord is good for a rebel
-                return self._hand_count(game, s) <= 2 * my_strikes + 1
+                return self._hand_count(game, s) <= self.k["general.duel_strike_ratio"] * my_strikes + 1
 
             es = [s for s in self._enemies(game, me, o.candidates) if worth(s)]
             if es:
@@ -442,14 +448,14 @@ class SmartBot:
         if by_name.get("strike"):
             play = self._strike_play(game, me, by_name["strike"])
             if play is not None:
-                if (w := first("wine")) and p.hp > 1:
+                if (w := first("wine")) and p.hp > self.k["general.wine_hp"]:
                     return Play(w.card_id)
                 return play
 
         # 9. Group cards that favour our side.
         if (o := first("peach_garden")) and self._garden_worth(game, me):
             return Play(o.card_id)
-        if (o := first("harvest")) and sum(self.rel(game, me, s) for s in self._alive(game)) > 0.5:
+        if (o := first("harvest")) and self._harvest_worth(game, me):
             return Play(o.card_id)
         if (o := first("lightning")) and p.hp >= 4 and sum(self.rel(game, me, s) for s in self._alive(game) if s != me) < -1:
             return Play(o.card_id)
@@ -494,14 +500,19 @@ class SmartBot:
             hit = 0.45 if self._hand_count(game, s) >= 3 else 0.75
             weight = 3.0 if game.players[s].hp <= 1 else 1.0
             total += (-r + self._focus(game, me, s)) * hit * weight
-        return total > 0.6
+        return total > self.k["general.aoe_worth"]
 
     def _garden_worth(self, game: Game, me: int) -> bool:
-        return sum(self.rel(game, me, p.seat) for p in game.alive_players() if p.is_wounded) > 0.5
+        return sum(self.rel(game, me, p.seat) for p in game.alive_players() if p.is_wounded) > self.k["general.garden_worth"]
+
+    def _harvest_worth(self, game: Game, me: int) -> bool:
+        return sum(self.rel(game, me, s) for s in self._alive(game)) > self.k["general.harvest_worth"]
 
     def _strike_play(self, game: Game, me: int, opts) -> Play | None:
         cands = list(opts[0].candidates)
         es = self._enemies(game, me, cands)
+        if game.has_skill(game.players[me], "bide_time"):  # Lü Meng: a Strike costs him his discard phase
+            es = [s for s in es if game.players[s].hp <= self.k["lu_meng.strike_max_hp"]]
         if not es:
             return None
 
@@ -539,19 +550,49 @@ class SmartBot:
         es = self._enemies(game, me, cands)
         if not es:
             return None
-        return max(es, key=lambda s: (len(game.players[s].equips) * 2 + self._hand_count(game, s), -self.rel(game, me, s)))
+        return max(es, key=lambda s: (self._loot(game, s), -self.rel(game, me, s)))
 
-    def _skill_play(self, game: Game, me: int, req: PlayRequest) -> Play | None:
+    def _loot(self, game: Game, seat: int) -> int:
+        """What there is to take or break at `seat`: 2 per piece of equipment, 1 per hand card."""
+        return len(game.players[seat].equips) * 2 + self._hand_count(game, seat)
+
+    def _skill_play(self, game: Game, me: int, req: PlayRequest, by_name: dict | None = None) -> Play | None:
         p = game.players[me]
         for opt in req.skills:
             play = self._active(game, me, opt)
             if play is not None and game.check_skill_use(p, opt.skill, list(play.cards), list(play.targets)) is None:
                 return play
         for conv in req.conversions:
+            if (
+                conv.skill == "pirates_raid" and self.k["gan_ning.raid_after_strike"]
+                and by_name and by_name.get("strike") and self._strike_play(game, me, by_name["strike"]) is not None
+            ):
+                continue  # (attack first; raid with what's left afterwards)
             play = self._convert_play(game, me, conv)
             if play is not None:
                 return replace(play, as_name=conv.as_name)
         return None
+
+    def _raid_cards(self, game: Game, me: int, cards) -> list[int]:
+        """Gan Ning: the black cards Pirate's Raid may spend, keeping the ones his settings
+        tell him to hold on to (usable Strikes, Snatches and Duels, his own equipment)."""
+        p = game.players[me]
+        k = self.k
+        strikes = [c for c in p.hand if c.name == "strike"]
+        usable_strikes = max(0, game.strike_limit(p) - p.strikes_used)
+        keep_strikes = k["gan_ning.raid_keep_strikes"] and len(strikes) <= usable_strikes
+        out = []
+        for cid in cards:
+            card = game.cards[cid]
+            worn = game.location[cid][0] == Zone.EQUIP
+            if worn and k["gan_ning.raid_keep_worn"]:
+                continue
+            if not worn and card.name == "strike" and keep_strikes:
+                continue
+            if not worn and card.name in ("snatch", "duel") and k["gan_ning.raid_keep_tricks"]:
+                continue
+            out.append(cid)
+        return out
 
     def _active(self, game: Game, me: int, opt) -> Play | None:
         """When and how to use each active skill (weigh_options is saved for last: _weigh)."""
@@ -583,8 +624,14 @@ class SmartBot:
             es = self._enemies(game, me, opt.candidates)
             return Play(skill=s, targets=(es[0],)) if es else None
         if s == "bitter_gambit":
+            k = self.k
             peaches = sum(1 for c in p.hand if c.name == "peach")
-            return Play(skill=s) if p.hp >= 3 or (p.hp == 2 and peaches) else None
+            if k["huang_gai.gambit_per_turn"] and p.turn_usage.get(s, 0) >= k["huang_gai.gambit_per_turn"]:
+                return None
+            if k["huang_gai.gambit_hand_over"] >= 0 and len(p.hand) - game.hand_limit(p) >= k["huang_gai.gambit_hand_over"]:
+                return None  # (more cards would only be discarded)
+            # (at 2 HP with a Peach: in practice the Peach is eaten first, step 1 of _play)
+            return Play(skill=s) if p.hp >= k["huang_gai.gambit_hp"] or (p.hp == 2 and peaches) else None
         if s == "false_letter":
             es = self._enemies(game, me, opt.candidates)
             return Play(skill=s, targets=(weakest(es),)) if es and len(p.hand) >= 2 else None
@@ -616,37 +663,66 @@ class SmartBot:
                 return None
             t = weakest(es)
             # (it's a coin flip either way: worth it when we'd survive a backfire and it could kill)
-            return Play(skill=s, targets=(t,)) if p.hp > 3 and game.players[t].hp <= 3 else None
+            ok = p.hp > self.k["kim.nuke_my_hp"] and game.players[t].hp <= self.k["kim.nuke_their_hp"]
+            return Play(skill=s, targets=(t,)) if ok else None
         if s == "great_famine":  # starve the table when it hurts more enemies than friends
             hungry = [t for t in self._alive(game) if t != me
                       and not game.has_in_judge(game.players[t], "supply_shortage")]
             score = sum(-self.rel(game, me, t) for t in hungry)
-            return Play(skill=s) if score >= 1.5 else None
+            return Play(skill=s) if score >= self.k["mao.famine_score"] else None
         if s == "whats_up_beijing":  # hide when hurt: nobody can reach us until our next turn
-            return Play(skill=s) if p.hp <= 2 else None
+            return Play(skill=s) if p.hp <= self.k["chairman.beijing_hp"] else None
         if s == "total_sanctions":  # a spare card to tie the hands of the enemy holding the most
             es = self._enemies(game, me, opt.candidates)
-            if not es or self._value(game, me, cheap(1)[0]) > 5:
+            if not es:
                 return None
-            return Play(skill=s, cards=cheap(1), targets=(max(es, key=lambda t: self._hand_count(game, t)),))
+            pay = self._sanction_card(game, me, opt.cards)
+            if self._value(game, me, pay) > self.k["donald.sanction_max_value"]:
+                return None
+            return Play(skill=s, cards=(pay,), targets=(max(es, key=lambda t: self._hand_count(game, t)),))
         if s == "baby_oil":  # a cheap card to make an enemy slip
-            es = self._enemies(game, me, opt.candidates)
-            if not es or self._value(game, me, cheap(1)[0]) > 4:
+            es = [t for t in self._enemies(game, me, opt.candidates) if self._hand_count(game, t) >= self.k["diddy.oil_min_hand"]]
+            if not es or self._value(game, me, cheap(1)[0]) > self.k["diddy.oil_max_value"]:
                 return None
             return Play(skill=s, cards=cheap(1), targets=(max(es, key=lambda t: self._hand_count(game, t)),))
         if s == "deepseek":  # trade a weak card for the best of three
-            return Play(skill=s, cards=cheap(1)) if self._value(game, me, cheap(1)[0]) <= 4 else None
+            ok = self._value(game, me, cheap(1)[0]) <= self.k["mr_liang.deepseek_max_value"]
+            return Play(skill=s, cards=cheap(1)) if ok else None
         if s == "gigafactory":  # a cheap Club into an empty horse slot
             if self._free_horse(game, me) is None:
                 return None
             card = cheap(1)[0]
-            return Play(skill=s, cards=(card,)) if self._value(game, me, card) <= 5 else None
-        if s == "the_island":  # strand the enemy holding the most cards
-            es = self._enemies(game, me, opt.candidates)
+            return Play(skill=s, cards=(card,)) if self._value(game, me, card) <= self.k["yilong_ma.gigafactory_max_value"] else None
+        if s == "the_island":
+            # hurt: invite a wounded friend (they rest, and we heal too)...
+            if p.is_wounded and p.hp <= self.k["jeffery.island_heal_hp"]:
+                hurt = [t for t in self._friends(game, me, opt.candidates) if game.players[t].is_wounded]
+                if hurt:
+                    return Play(skill=s, targets=(min(hurt, key=lambda t: game.players[t].hp),))
+            # ...or strand the enemy holding the most cards
+            es = self._enemies(game, me, opt.candidates) if self.k["jeffery.island"] else []
             return Play(skill=s, targets=(max(es, key=lambda t: self._hand_count(game, t)),)) if es else None
         if s == "leather_jacket":
             return self._jacket(game, me, opt)
         return None
+
+    def _sanction_card(self, game: Game, me: int, cards) -> int:
+        """Donald: the card to pay for Total Sanctions, which decides the ban: the cheapest, or
+        the cheapest of the preferred kind (Strike / trick / equipment) if there is one."""
+        cheapest = self._lowest(game, me, cards, 1)[0]
+        kind = int(self.k["donald.sanction_kind"])
+        if not kind:
+            return cheapest
+        want = {1: "strike", 2: "trick", 3: "equipment"}[kind]
+
+        def kind_of(cid: int) -> str:
+            card = game.cards[cid]
+            if card.name == "strike":
+                return "strike"
+            return str(game.card_def(card).type)
+
+        fits = [c for c in cards if kind_of(c) == want]
+        return self._lowest(game, me, fits, 1)[0] if fits else cheapest
 
     @staticmethod
     def _free_horse(game: Game, me: int) -> str | None:
@@ -660,14 +736,16 @@ class SmartBot:
     def _safety(self, game: Game, me: int, req: PlayRequest) -> Play | None:
         """Safety: cancel an enemy's card and use our own copy instead, aimed our way."""
         if not self._enemies(game, me, [req.about]):
-            return None  # a friend's (or a stranger's) play: leave it alone
+            # a friend's (or a stranger's) play: leave it alone (or, tuned, a stranger's too)
+            if not self.k["dario.safety_neutral"] or self.rel(game, me, req.about) >= FRIEND:
+                return None
         play = self._play(game, me, req)  # our usual judgement, over just these cards
         if play is not None and play.card_id is not None:
             return play
         # No use we'd pick on our own turn, but taking theirs away is still worth a copy we
         # can spend harmlessly: one needing no targets, or aimed at an enemy.
         for opt in req.options.values():
-            if self._value(game, me, opt.card_id) > 6:
+            if self._value(game, me, opt.card_id) > self.k["dario.safety_max_value"]:
                 continue  # (not a Peach or a Nullify-class card for that)
             if opt.target_count == 0:
                 return Play(opt.card_id)
@@ -700,7 +778,7 @@ class SmartBot:
         best = self._jacket_pick(game, me, jacket_armors(game))
         cur = game.equip_in(game.players[me], EquipSlot.ARMOR)
         if cur is None:
-            return Play(skill="leather_jacket", cards=(cheap[0],)) if cost <= 5 else None
+            return Play(skill="leather_jacket", cards=(cheap[0],)) if cost <= self.k["jensen_huang.jacket_max_value"] else None
         turn = (id(game), game.turn_number)
         if self._swapped == turn or cost > 3:
             return None
@@ -715,7 +793,7 @@ class SmartBot:
         if opt is None:
             return None
         hand = {c.id for c in game.players[me].hand}
-        junk = [c for c in opt.cards if c in hand and self._value(game, me, c) <= 3]
+        junk = [c for c in opt.cards if c in hand and self._value(game, me, c) <= self.k["sun_quan.weigh_max_value"]]
         return Play(skill="weigh_options", cards=tuple(junk)) if junk else None
 
     def _convert_play(self, game: Game, me: int, conv) -> Play | None:
@@ -727,8 +805,15 @@ class SmartBot:
             es = [s for s in self._enemies(game, me, conv.candidates) if game.players[s].chained or self._burns(game, s)]
             return Play(skill=conv.skill, cards=(conv.cards[0],), targets=(es[0],)) if es else None
         # one-card conversions: spend a card that's worth less than what it becomes
-        single = self._lowest(game, me, conv.cards, 1) if conv.count == 1 else []
-        if single and self._value(game, me, single[0]) >= 7:
+        raid = conv.skill == "pirates_raid"
+        pool = self._raid_cards(game, me, conv.cards) if raid else conv.cards
+        single = self._lowest(game, me, pool, 1) if conv.count == 1 else []
+        cap = (
+            self.k["gan_ning.raid_max_value"] if raid
+            else self.k["da_qiao.captivate_max_value"] if conv.skill == "captivate"
+            else self.k["general.convert_max_value"]
+        )
+        if single and self._value(game, me, single[0]) >= cap:
             single = []
         if conv.as_name == "strike" and not any(c.name == "strike" for c in p.hand):
             es = self._enemies(game, me, conv.candidates)
@@ -741,6 +826,9 @@ class SmartBot:
                 return Play(skill=conv.skill, cards=cards, targets=(es[0],)) if cards is not None else None
         if conv.as_name == "dismantle" and single:
             target = self._dismantle_target(game, me, conv.candidates)
+            if target is not None and raid and self._loot(game, target) < self.k["gan_ning.raid_min_target"]:
+                if self.rel(game, me, target) < FRIEND:  # (clearing a friend's Indulgence is always worth it)
+                    target = None
             return Play(skill=conv.skill, cards=tuple(single), targets=(target,)) if target is not None else None
         if conv.as_name == "peach" and single and p.hp < p.max_hp:  # a spare weapon heals us
             return Play(skill=conv.skill, cards=tuple(single))
@@ -804,7 +892,7 @@ class SmartBot:
                 return True
             if game.players[me].role == Role.SPY and dying == game.lord_seat and self._rebels_left(game, me) > 0:
                 return True
-            return self.rel(game, me, dying) >= 0.5
+            return self.rel(game, me, dying) >= self.k["general.save_rel"]
         if name == "strike":
             if reason == "borrowed_sword":
                 return self.rel(game, me, req.about) < FRIEND
@@ -872,7 +960,7 @@ class SmartBot:
             top.append(pick)
             left.remove(pick)
         left.sort(key=lambda i: -self._value(game, me, i))
-        keep = [i for i in left if self._value(game, me, i) >= 4]
+        keep = [i for i in left if self._value(game, me, i) >= self.k["zhuge_liang.keep_value"]]
         return (tuple(top + keep), tuple(i for i in left if i not in keep))
 
     def _distill(self, game: Game, me: int, req: ChooseCardRequest) -> bool:
@@ -886,14 +974,14 @@ class SmartBot:
         elif name == "peach_garden":
             worth = self._garden_worth(game, me)
         elif name == "harvest":
-            worth = sum(self.rel(game, me, s) for s in self._alive(game)) > 0.5
+            worth = self._harvest_worth(game, me)
         elif name == "lightning":
             worth = False
         else:  # aimed at someone: only with an enemy to aim it at
             worth = bool(self._enemies(game, me, others))
         p = game.players[me]
         cheapest = self._lowest(game, me, [c.id for c in (*p.hand, *p.equips)], 1)
-        return bool(worth) and bool(cheapest) and self._value(game, me, cheapest[0]) <= 5
+        return bool(worth) and bool(cheapest) and self._value(game, me, cheapest[0]) <= self.k["mr_liang.distill_max_value"]
 
     def _choose_card(self, game: Game, me: int, req: ChooseCardRequest) -> Any:
         if req.reason == "bend_fate":
@@ -933,6 +1021,7 @@ class SmartBot:
 
     def _confirm(self, game: Game, me: int, req: ConfirmRequest) -> bool:
         r = self.rel(game, me, req.about)
+        k = self.k
         if req.reason == "frost_blade":
             t = game.players[req.about] if req.about is not None else None
             if r >= FRIEND:
@@ -943,27 +1032,40 @@ class SmartBot:
         if req.reason == "stone_axe":
             t = game.players[req.about]
             return r <= ENEMY and (t.hp <= 2 or len(game.players[me].hand) >= 4)
-        if req.reason in ("tit_for_tat", "blood_for_blood", "headlong_charge", "baby_oil"):
+        if req.reason == "baby_oil":
+            return r < FRIEND and bool(self.k["diddy.oil_back"])
+        if req.reason in ("tit_for_tat", "blood_for_blood", "headlong_charge"):
             return r < FRIEND  # aimed at the other player: not at a friend
-        if req.reason == "fake_death":  # play dead when low (it only costs the play phase)
-            return game.players[me].hp <= 2
+        if req.reason == "fake_death":  # play dead when low (it costs the draw phase)
+            return game.players[me].hp <= self.k["jeffery.fake_death_hp"]
         if req.reason == "spacex":  # launch with Strikes to fire
-            return sum(1 for c in game.players[me].hand if c.name == "strike") >= 2
+            return sum(1 for c in game.players[me].hand if c.name == "strike") >= k["yilong_ma.launch_strikes"]
         if req.reason == "reckless_fury":
-            return any(c.name in ("strike", "duel") for c in game.players[me].hand)
+            p = game.players[me]
+            if sum(1 for c in p.hand if c.name in ("strike", "duel")) < k["xu_chu.fury_attacks"]:
+                return False
+            if k["xu_chu.fury_in_reach"] or k["xu_chu.fury_kill_hp"] < 9:
+                reach = [s for s in self._enemies(game, me, game.ruleset.card_defs["strike"].candidates(game, p))
+                         if game.players[s].hp <= k["xu_chu.fury_kill_hp"]]
+                return bool(reach)
+            return True
         if req.reason == "sleepy_joe":  # nap when hurt, or with nothing to attack with anyway
             p = game.players[me]
-            return p.hp <= 2 or not any(c.name in ("strike", "duel") for c in p.hand)
+            idle = not any(c.name in ("strike", "duel") for c in p.hand)
+            return p.hp <= k["biden.nap_hp"] or (idle and bool(k["biden.nap_idle"])) or len(p.hand) <= k["biden.nap_hand"]
         if req.reason == "presidential_pardon":  # pardon our own side only
-            return req.about == me or r >= FRIEND
+            return req.about == me or r >= k["biden.pardon_rel"]
         if req.reason == "long_march":  # march on unless the next milestone would cost too much HP
             p = game.players[me]
+            owned = [c.id for c in (*p.hand, *p.equips)]
+            if owned and self._value(game, me, self._lowest(game, me, owned, 1)[0]) > k["mao.march_max_cost"]:
+                return False  # (only precious cards left to pay with)
             li = p.tokens.get("li", 0) + 1
-            if li == 1:  # (maximum HP becomes 3: fine unless it's what's keeping us alive)
-                return p.hp > 1
+            if li == 1:  # (1 maximum HP lost: fine unless it's what's keeping us alive)
+                return p.hp > k["mao.march_first_hp"]
             if li == 4:
-                return p.hp > 2 or game.equip_in(p, EquipSlot.ARMOR) is not None
-            return p.hp > 1 or li == 5
+                return p.hp > k["mao.march_snow_hp"] or game.equip_in(p, EquipSlot.ARMOR) is not None
+            return p.hp > k["mao.march_hp"] or li == 5
         return True  # eight_trigrams, guard the throne, profit from loss, rippling steps...
 
     def _choose_player(self, game: Game, me: int, req: ChoosePlayerRequest) -> int | None:
@@ -988,10 +1090,18 @@ class SmartBot:
                 if not any(self._hand_count(game, t) == lo for t in friends):
                     return None
                 givers = [t for t in req.options if self.rel(game, me, t) <= ENEMY]
+                if not givers and self.k["marks.share_neutral"]:  # (tuned: anyone who isn't a friend)
+                    givers = [t for t in req.options if self.rel(game, me, t) < FRIEND]
                 return givers[0] if givers else None
             takers = [t for t in req.options if self.rel(game, me, t) >= FRIEND]
             return takers[0] if takers else None
         if req.reason == "deflect":  # pass the Strike to an enemy, the weaker the better
+            p = game.players[me]
+            if not self.k["da_qiao.deflect_with_dodge"] and any(c.name == "dodge" for c in p.hand):
+                return None  # (just Dodge it)
+            owned = [c.id for c in (*p.hand, *p.equips)]
+            if owned and self._value(game, me, self._lowest(game, me, owned, 1)[0]) > self.k["da_qiao.deflect_max_value"]:
+                return None  # (only precious cards to pay with)
             return min(es, key=lambda s: game.players[s].hp) if es else None
         if es:
             return es[0]
@@ -1009,7 +1119,11 @@ class SmartBot:
             return self._free_horse(game, me) or req.choices[0]
         if req.reason == "island":  # rest only when the HP is worth more than the turn
             p = game.players[me]
-            return "island_rest" if p.is_wounded and p.hp <= 2 and "island_rest" in req.choices else req.choices[0]
+            # (who invited us was announced to the table: their skill's log entry named us)
+            host = p.marks.get("_island_by")
+            friendly = self.k["general.island_rest_for_friend"] and host is not None and self.rel(game, me, host) >= FRIEND
+            rest = p.is_wounded and (p.hp <= self.k["general.island_rest_hp"] or friendly)
+            return "island_rest" if rest and "island_rest" in req.choices else req.choices[0]
         if req.reason == "leather_jacket":
             return self._jacket_pick(game, me, req.choices)
         if req.reason == "nuclear_threat":  # a blind guess at the judgment's suit
