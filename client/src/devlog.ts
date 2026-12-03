@@ -15,6 +15,22 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.3",
+    date: "2026-12-03",
+    en: [
+      "4-player games now deal a Lord, a Loyalist, a Rebel and a Spy (instead of two Rebels).",
+      "At 4 players the Lord no longer gets 1 extra HP (larger tables keep it).",
+      "Hard bots play the Rebel and Spy as a team while the Lord's side is ahead: a lone Rebel leaves the likely Spy alone, and the Spy helps and saves the Rebels and goes after the Loyalists instead of shielding a healthy Lord.",
+      "Hard bots retrained for Biden and Diddy.",
+    ],
+    zh: [
+      "4人局的身份改为主公、忠臣、反贼、内奸各一名（不再是两名反贼）。",
+      "4人局主公不再额外获得1点体力（人数更多的牌局不变）。",
+      "困难电脑在主公一方占优时会让反贼和内奸联手：孤身的反贼不再攻击疑似内奸的角色；内奸会帮助并救援反贼、攻击忠臣，不再保护体力充足的主公。",
+      "困难电脑重新训练了败登和迪迪。",
+    ],
+  },
+  {
     version: "1.2",
     date: "2026-12-03",
     en: [

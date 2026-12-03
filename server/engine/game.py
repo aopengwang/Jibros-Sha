@@ -52,7 +52,7 @@ from .ruleset import Ruleset
 
 L, Y, R, S = Role.LORD, Role.LOYALIST, Role.REBEL, Role.SPY
 ROLE_TABLE: dict[int, tuple[Role, ...]] = {
-    4: (L, Y, R, R),  # house rule: two Rebels and no Spy
+    4: (L, Y, R, S),
     5: (L, Y, R, R, S),
     6: (L, Y, R, R, R, S),
     7: (L, Y, Y, R, R, R, S),
@@ -214,7 +214,10 @@ class Game:
     # ------------------------------------------------------------------ heroes
 
     def _apply_lord_bonus(self) -> None:
-        """The Lord has 1 extra HP, at every table size (house rule)."""
+        """The Lord has 1 extra HP, except at 4 players (house rule: the Lord's side is strong
+        enough there with one Rebel against them)."""
+        if len(self.players) == 4:
+            return
         lord = self.players[self.lord_seat]
         lord.max_hp += 1
         lord.hp = lord.max_hp

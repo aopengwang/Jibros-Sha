@@ -1,7 +1,7 @@
 {
  "group": "diddy",
  "settings": {
-  "diddy.oil_max_value": 8
+  "diddy.oil_max_value": 2
  },
  "history": [
   {
@@ -43,19 +43,49 @@
    "confirm": -0.0077777777777777776,
    "z": -1.218872316994584,
    "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "diddy.oil_max_value",
+   "from": 8,
+   "to": 2,
+   "screen": 0.021666666666666667,
+   "confirm": 0.051666666666666666,
+   "z": 2.604817701912886,
+   "kept": true
+  },
+  {
+   "pass": 2,
+   "knob": "diddy.golden_strikes",
+   "from": 1,
+   "to": 2,
+   "screen": 0.005,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 1,
+   "screen": 0.0033333333333333335,
+   "confirm": -0.0022222222222222222,
+   "z": -0.8163452517482357,
+   "kept": false
   }
  ],
- "games": 18035,
- "results": 38960,
- "seconds": 108,
+ "games": 32191,
+ "results": 76040,
+ "seconds": 229,
  "opponents": "medium",
  "from": "defaults",
  "holdout": {
   "games": 1000,
   "before": 0.393,
-  "after": 0.383,
-  "gain": -0.01,
-  "z": -0.7291541535711342
+  "after": 0.406,
+  "gain": 0.013,
+  "z": 0.9308872170548335
  },
- "trained": "2026-12-02 23:11:29"
+ "trained": "2026-12-03 12:49:23"
 }

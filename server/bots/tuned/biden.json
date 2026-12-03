@@ -1,17 +1,18 @@
 {
  "group": "biden",
  "settings": {
-  "general.aoe_worth": 0.0833
+  "general.aoe_worth": 0.0833,
+  "general.save_rel": 0.1667
  },
  "history": [
   {
    "pass": 1,
    "knob": "biden.dementia_max_value",
    "from": 3,
-   "to": 2,
-   "screen": 0.015,
-   "confirm": -0.006666666666666667,
-   "z": -0.5938748423397513,
+   "to": 5,
+   "screen": 0.02,
+   "confirm": -0.027777777777777776,
+   "z": -1.88176592923956,
    "kept": false
   },
   {
@@ -20,18 +21,18 @@
    "from": 0.6,
    "to": 0.0833,
    "screen": 0.041666666666666664,
-   "confirm": 0.008666666666666666,
-   "z": 2.3383436229446977,
+   "confirm": 0.008,
+   "z": 2.123801213575403,
    "kept": true
   },
   {
    "pass": 1,
    "knob": "general.peach_hp",
    "from": 2,
-   "to": 1,
+   "to": 3,
    "screen": 0.0016666666666666668,
-   "confirm": -0.0022222222222222222,
-   "z": -0.6322445846048161,
+   "confirm": 0.002,
+   "z": 1.134001496368539,
    "kept": false
   },
   {
@@ -40,18 +41,18 @@
    "from": 0.5,
    "to": 0.1667,
    "screen": 0.0033333333333333335,
-   "confirm": 0.0033333333333333335,
-   "z": 1.387177664972187,
-   "kept": false
+   "confirm": 0.004,
+   "z": 1.7332074359499108,
+   "kept": true
   },
   {
    "pass": 1,
    "knob": "general.duel_strike_ratio",
    "from": 2,
-   "to": 1,
-   "screen": 0.0033333333333333335,
-   "confirm": 0.0033333333333333335,
-   "z": 1.2128685209319736,
+   "to": 4,
+   "screen": 0.005,
+   "confirm": 0.0,
+   "z": 0.0,
    "kept": false
   },
   {
@@ -59,23 +60,63 @@
    "knob": "general.harvest_worth",
    "from": 0.5,
    "to": 1.0,
-   "screen": 0.010416666666666666,
+   "screen": 0.013333333333333334,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "biden.dementia_max_value",
+   "from": 3,
+   "to": 5,
+   "screen": 0.03833333333333333,
+   "confirm": -0.043333333333333335,
+   "z": -3.127688464304033,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "general.peach_hp",
+   "from": 2,
+   "to": 3,
+   "screen": 0.0016666666666666668,
+   "confirm": 0.0,
+   "z": 0.0,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "general.duel_strike_ratio",
+   "from": 2,
+   "to": 4,
+   "screen": 0.005,
+   "confirm": 0.002,
+   "z": 0.9044791819074176,
+   "kept": false
+  },
+  {
+   "pass": 2,
+   "knob": "general.harvest_worth",
+   "from": 0.5,
+   "to": 1.0,
+   "screen": 0.013333333333333334,
    "confirm": -0.0011111111111111111,
-   "z": -0.3777844184664128,
+   "z": -0.4470147455143603,
    "kept": false
   }
  ],
- "games": 17705,
- "results": 41600,
- "seconds": 121,
+ "games": 31547,
+ "results": 72620,
+ "seconds": 190,
  "opponents": "medium",
  "from": "defaults",
  "holdout": {
   "games": 1000,
-  "before": 0.373,
-  "after": 0.371,
-  "gain": -0.002,
-  "z": -0.47122112038695063
+  "before": 0.365,
+  "after": 0.368,
+  "gain": 0.003,
+  "z": 0.5998079001031326
  },
- "trained": "2026-12-02 22:54:28"
+ "trained": "2026-12-03 12:45:34"
 }

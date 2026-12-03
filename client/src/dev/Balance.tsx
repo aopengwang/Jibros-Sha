@@ -5,6 +5,7 @@
 // developer tools; it only works on the machine running the server (localhost).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { heroInfo, heroName, loadContent, roleName, skillTitle, useContent } from "../content";
+import { HeroPoolPicker } from "../components/HeroPool";
 import { Button } from "../ui/Button";
 import s from "./Balance.module.css";
 import { type Report, reportHtml } from "./balanceReport";
@@ -203,13 +204,6 @@ export default function Balance() {
     if (compare === name) setCompare("");
     await refreshRuns();
   };
-  const togglePool = (id: string) =>
-    setPool((cur) => {
-      const next = new Set(cur ?? allHeroes.map((h) => h.id));
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next.size === allHeroes.length ? null : next;
-    });
 
   // ---- results table
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "edge", dir: -1 });
@@ -359,34 +353,18 @@ export default function Balance() {
                 <span>Battle expansion cards</span>
               </label>
             </div>
-            <details className={s.poolBox}>
-              <summary>
-                Hero pool: {pool ? `${pool.size} of ${allHeroes.length}` : `all ${allHeroes.length}`}
-                {pool && (
-                  <button type="button" className={s.link} onClick={(e) => (e.preventDefault(), setPool(null))}>
-                    reset
-                  </button>
-                )}
-              </summary>
-              <div className={s.pool}>
-                {allHeroes.map((h) => {
-                  const on = !pool || pool.has(h.id);
-                  return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      className={`${s.chip} ${on ? s.chipOn : ""}`}
-                      style={{ ["--k" as string]: `var(--ik-${h.kingdom})` }}
-                      aria-pressed={on}
-                      onClick={() => togglePool(h.id)}
-                    >
-                      {h.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </details>
-            <Button variant="primary" onClick={start} disabled={starting || anyRunning}>
+            <div className={s.poolBox}>
+              <HeroPoolPicker
+                disabled={pool ? allHeroes.filter((h) => !pool.has(h.id)).map((h) => h.id) : []}
+                editable
+                players={form.players === "4-8" ? 8 : Number(form.players)}
+                onChange={(disabled) => {
+                  const off = new Set(disabled);
+                  setPool(off.size ? new Set(allHeroes.filter((h) => !off.has(h.id)).map((h) => h.id)) : null);
+                }}
+              />
+            </div>
+            <Button variant="primary" onClick={start} disabled={starting || anyRunning || pool?.size === 0}>
               {anyRunning ? "A run is going" : starting ? "Starting…" : "Start run"}
             </Button>
             {startError && <p className={s.error}>{startError}</p>}

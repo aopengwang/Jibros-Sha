@@ -17,15 +17,39 @@ import sc from "./Screens.module.css";
  * that group, or to add / remove it as a whole; everyone else sees the choice.
  */
 export function HeroPool({ room }: { room: RoomInfo }) {
+  if (!room.disabled_heroes) return null;
+  return (
+    <HeroPoolPicker
+      disabled={room.disabled_heroes}
+      editable={room.you === room.host && room.status !== "playing"}
+      players={room.members.length}
+      onChange={(disabled) => send({ type: "heroes", disabled })}
+    />
+  );
+}
+
+/**
+ * The hero draft picker on its own (the lobby's, and the balance page's): `disabled` lists the
+ * heroes left out; `onChange` gets the new list. `players`: warn when fewer heroes are in.
+ */
+export function HeroPoolPicker({
+  disabled,
+  editable,
+  players = 0,
+  onChange,
+}: {
+  disabled: string[];
+  editable: boolean;
+  players?: number;
+  onChange: (disabled: string[]) => void;
+}) {
   useLang();
   const { heroes } = useContent();
   const [open, setOpen] = useState(false);
-  if (!heroes.length || !room.disabled_heroes) return null;
-  const off = new Set(room.disabled_heroes);
-  const editable = room.you === room.host && room.status !== "playing";
+  if (!heroes.length) return null;
+  const off = new Set(disabled);
   const on = heroes.filter((h) => !off.has(h.id)).length;
-  const players = room.members.length;
-  const send_ = (disabled: string[]) => send({ type: "heroes", disabled });
+  const send_ = onChange;
   const groups = [
     { key: "classic", list: heroes.filter((h) => !h.custom) },
     { key: "custom", list: heroes.filter((h) => h.custom) },

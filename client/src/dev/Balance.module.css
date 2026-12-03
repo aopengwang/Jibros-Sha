@@ -110,37 +110,6 @@
   margin-bottom: var(--ik-space-3);
 }
 
-.poolBox summary {
-  cursor: pointer;
-  color: var(--ik-text);
-  font-size: var(--ik-text-sm);
-}
-
-.pool {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: var(--ik-space-2);
-}
-
-.chip {
-  padding: 2px 8px;
-  border-radius: var(--ik-radius-pill);
-  border: 1px solid var(--ik-gold-line);
-  border-left: 3px solid var(--k);
-  background: transparent;
-  color: var(--ik-text-faint);
-  font: 500 var(--ik-text-sm) var(--ik-font-body);
-  cursor: pointer;
-  text-decoration: line-through;
-}
-
-.chipOn {
-  background: var(--ik-panel-raised);
-  color: var(--ik-text-strong);
-  text-decoration: none;
-}
-
 .link {
   margin-left: 8px;
   padding: 0;

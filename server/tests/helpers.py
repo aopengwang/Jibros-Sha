@@ -9,9 +9,9 @@ L, Y, R, S = Role.LORD, Role.LOYALIST, Role.REBEL, Role.SPY
 
 
 def level_lord(game: Game) -> Game:
-    """Drop the Lord's extra HP at tables of fewer than 5, so rule tests can count from the
-    printed HP (the bonus itself is tested in test_setup)."""
-    if len(game.players) < 5:
+    """Rule tests count from the printed HP. 4-player tables have no Lord bonus any more; at
+    other sizes below 5 (none today) drop it (the bonus itself is tested in test_setup)."""
+    if len(game.players) < 4:
         lord = game.players[game.lord_seat]
         lord.max_hp -= 1
         lord.hp = lord.max_hp
