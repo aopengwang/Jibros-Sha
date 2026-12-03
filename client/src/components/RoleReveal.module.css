@@ -1,0 +1,330 @@
+/* Your role card, flipped as the game starts (RoleReveal.tsx): the judgment's panel, flip and
+   seal (fx/Judgment.module.css), in the role's colours. --life is the whole length; keyframe
+   percentages line up with ROLE_FLIP.stamp (46%). */
+.reveal {
+  position: fixed;
+  z-index: 40; /* (over the hero pick) */
+  left: 50%;
+  top: 46%;
+  box-sizing: border-box;
+  min-width: 360px;
+  max-width: min(640px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px 20px;
+  border-radius: var(--ik-radius-lg, 12px);
+  border: 1px solid var(--ik-gold-line-strong, rgba(201, 163, 90, 0.55));
+  background: var(--ik-float, rgba(20, 10, 8, 0.92));
+  box-shadow: var(--ik-shadow-modal, 0 18px 40px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: panel var(--life) ease-out forwards;
+}
+
+@media (max-width: 420px) {
+  .reveal {
+    min-width: 0;
+    width: calc(100vw - 32px);
+  }
+}
+
+@keyframes panel {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+/* each role's colours: --ink (seal, ring, glow), --card-a / --card-b (the card's face) */
+.lord {
+  --ink: #e8b84a;
+  --glow: rgba(232, 184, 74, 0.6);
+  --deep: #3a2608;
+  --card-a: #b3271c;
+  --card-b: #5a0f0a;
+}
+
+.loyalist {
+  --ink: #f0cf5a;
+  --glow: rgba(240, 207, 90, 0.55);
+  --deep: #3a300a;
+  --card-a: #c79a1e;
+  --card-b: #5e4407;
+}
+
+.rebel {
+  --ink: #6fc28f;
+  --glow: rgba(111, 194, 143, 0.55);
+  --deep: #10301d;
+  --card-a: #2e7d4f;
+  --card-b: #0f3a22;
+}
+
+.spy {
+  --ink: #8fa8ec;
+  --glow: rgba(143, 168, 236, 0.55);
+  --deep: #141c3a;
+  --card-a: #3c4f9c;
+  --card-b: #161f4a;
+}
+
+.title {
+  text-align: center;
+  color: var(--ik-text-strong, #f6ecd8);
+  font: 700 var(--ik-text-xl, 22px) / 1.25 var(--ik-font-display);
+}
+
+.stage {
+  --w: 130px;
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
+}
+
+/* ---------------------------------------------------------------- the card */
+.card {
+  position: absolute;
+  inset: 0;
+  perspective: 600px;
+  animation: rise var(--life) cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+  10%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.back,
+.front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+/* face down: the role deck's back */
+.back {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ik-gold-line-strong, #c9a35a);
+  background: radial-gradient(circle at 50% 40%, #4a3a26, #1c140c 75%);
+  animation: back var(--life) ease-in-out forwards;
+}
+
+.backMark {
+  color: var(--ik-gold, #e2b866);
+  font: calc(var(--w) * 0.42) / 1 var(--ik-font-brush);
+  opacity: 0.85;
+}
+
+/* face up: the role's big character in its colours, its name underneath */
+.front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--ink);
+  background: radial-gradient(circle at 50% 38%, var(--card-a), var(--card-b) 80%);
+  transform: rotateY(180deg);
+  animation: front var(--life) ease-in-out forwards;
+}
+
+.front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 3px var(--ink), 0 0 22px var(--glow);
+  opacity: 0;
+  animation: tint var(--life) ease-out forwards;
+}
+
+.glyph {
+  color: #fff3d6;
+  font: calc(var(--w) * 0.56) / 1 var(--ik-font-brush);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 18px var(--glow);
+}
+
+.cardName {
+  color: #fff3d6;
+  font: 700 13px / 1.2 var(--ik-font-body);
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+
+@keyframes back {
+  0%,
+  14% {
+    transform: rotateY(0deg);
+  }
+  28%,
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes front {
+  0%,
+  14% {
+    transform: rotateY(180deg);
+  }
+  28%,
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes tint {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- the seal */
+.seal {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  padding: 6px 14px 7px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--deep) 88%, transparent);
+  box-shadow: 0 0 0 3px rgba(16, 8, 6, 0.85), 0 0 26px var(--glow);
+  white-space: nowrap;
+  transform: translate(-50%, 0) rotate(-6deg);
+  opacity: 0;
+  animation: stamp var(--life) cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes stamp {
+  0%,
+  36% {
+    opacity: 0;
+    scale: 2.6;
+  }
+  46% {
+    opacity: 1;
+    scale: 0.92;
+  }
+  52% {
+    scale: 1.05;
+  }
+  58%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.word {
+  color: var(--ink);
+  font: 700 24px / 1 var(--ik-font-display);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 12px var(--glow);
+}
+
+.word:lang(zh-CN) {
+  font: 28px / 1 var(--ik-font-brush);
+  letter-spacing: 0.1em;
+}
+
+/* what the role has to do to win, under the card once the seal is down */
+.goal {
+  max-width: 420px;
+  text-align: center;
+  color: var(--ik-text, #f4ead8);
+  font: 600 var(--ik-text-sm, 14px) / 1.4 var(--ik-font-body);
+  opacity: 0;
+  animation: goal var(--life) ease-out forwards;
+}
+
+@keyframes goal {
+  0%,
+  48% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  56%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- the ring */
+.ring {
+  position: absolute;
+  left: calc(50% - 60px);
+  top: calc(50% - 60px);
+  width: 120px;
+  height: 120px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring var(--life) ease-out forwards;
+}
+
+@keyframes ring {
+  0%,
+  45% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  48% {
+    opacity: 0.9;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* reduced motion: no flip or stamp, just the role face up, then gone */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .seal,
+  .ring,
+  .goal,
+  .front::after {
+    animation: none;
+    opacity: 1;
+  }
+  .ring {
+    opacity: 0;
+  }
+  .back {
+    animation: none;
+    transform: rotateY(-180deg);
+  }
+  .front {
+    animation: none;
+    transform: none;
+  }
+}

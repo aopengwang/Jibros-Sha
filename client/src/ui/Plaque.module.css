@@ -1,8 +1,8 @@
 /*
  * Hero card seat (the "paper portrait", in Ink & Lacquer style):
  *   a 5:7 card with the art across all of it, role seal top-right, a frosted name strip
- *   at the bottom and a status tag on its bottom edge; beside it a rail with the kingdom
- *   seal over the HP beads; under it, hand count etc., then the four equipment slots.
+ *   at the bottom and a status tag on its bottom edge; beside it a rail with the HP beads;
+ *   under it, kingdom seal, hand count etc., then the four equipment slots.
  *   The rail is a fixed 22px wide (PLAQUE_RAIL_W) and the rows under the card a fixed
  *   52px (PLAQUE_INFO_H), so a seat's size depends on its width alone.
  */
@@ -46,8 +46,8 @@
 }
 
 /* ---------------------------------------------------------------- the rail
- * Down the card's right edge (PLAQUE_RAIL_W in layout.ts): the kingdom as a little round
- * seal, the HP beads hanging under it like a scroll's cord, both at the bottom. */
+ * Down the card's right edge (PLAQUE_RAIL_W in layout.ts): the HP beads hanging like a
+ * scroll's cord, at the bottom. */
 .rail {
   flex: none;
   box-sizing: border-box;
@@ -63,11 +63,11 @@
 .kingdomDot {
   flex: none;
   position: relative;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ik-radius-sm);
   /* (the ring is an inset shadow, not a border, so the character's SVG spans the whole
-     circle and its centre is the circle's centre) */
+     seal and its centre is the seal's centre) */
   box-shadow: inset 0 0 0 1.5px rgba(239, 230, 210, 0.7), 0 1px 4px rgba(0, 0, 0, 0.45);
   /* the kingdom colour, deepened so the light character reads */
   background: color-mix(in srgb, var(--kingdom) 72%, #140a08);
@@ -84,7 +84,7 @@
 
 .kingdomDot text {
   fill: currentColor;
-  font: 700 11px "Noto Serif SC", var(--ik-font-display); /* (in the circle's own units: it scales with it) */
+  font: 700 12px "Noto Serif SC", var(--ik-font-display); /* (in the seal's own units: it scales with it) */
 }
 
 /* the kingdom seal top-left on the cards in the room's hero list and the hero pick,
@@ -103,7 +103,7 @@
 .tag {
   position: absolute;
   z-index: 4;
-  bottom: -11px; /* (just below the hero's name) */
+  bottom: -7px; /* (just below the hero's name) */
   left: calc((100% - 22px) / 2); /* centred under the card, not the rail */
   transform: translateX(-50%);
   max-width: calc(100% - 22px);
@@ -240,9 +240,11 @@
 
 /* the flags fly outward, past the card's edges, clear of the name */
 .towerL::after {
-  left: -6px;
-  transform-origin: 50% 100%;
-  transform: scaleX(-1);
+  left: -10px;
+  border-left: 0;
+  border-right: 1.5px solid #e8d9b4;
+  background-position: 100% 0;
+  transform-origin: 100% 100%;
   animation-name: flagWaveL;
 }
 
@@ -261,7 +263,7 @@
 
 @keyframes flagWaveL {
   50% {
-    transform: scaleX(-1) skewY(-8deg) scaleX(0.85);
+    transform: skewY(8deg) scaleX(0.85);
   }
 }
 
@@ -392,13 +394,20 @@
 }
 
 /* pending judgment cards hang down the left edge of the art */
+/* the left column: the chained marker, then the delayed tricks, from the top-left corner */
 .judge {
   position: absolute;
+  z-index: 1;
   left: 6px;
-  top: 30px;
+  top: 6px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
+}
+
+.judgeBelowSeal {
+  top: 30px; /* (under the kingdom seal, on cards that wear it top-left) */
 }
 
 .judgeCard {
@@ -423,14 +432,14 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 12px; /* (clear of the status tag on the card's bottom edge) */
+  gap: 4px;
+  padding-top: 10px; /* (clear of the status tag on the card's bottom edge) */
 }
 
 .stats {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 18px;
   white-space: nowrap;
   overflow: hidden;
@@ -567,10 +576,7 @@
 
 /* Iron Chain: a chain badge under the kingdom badge */
 .chain {
-  position: absolute;
-  left: 6px;
-  top: 30px;
-  z-index: 1;
+  position: relative;
   display: grid;
   place-items: center;
   width: 24px;
@@ -606,6 +612,13 @@
   color: var(--ik-gold);
   font: 14px / 1 var(--ik-font-brush);
   box-shadow: 0 0 8px rgba(217, 179, 108, 0.45);
+}
+
+/* a marker: a debuff someone put on them (left column), in the chain's vermilion */
+.marker {
+  border-color: var(--ik-vermilion-bright);
+  color: var(--ik-text-strong);
+  box-shadow: 0 0 8px rgba(227, 98, 75, 0.55);
 }
 
 .tokenCount {

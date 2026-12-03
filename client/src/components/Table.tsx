@@ -12,6 +12,7 @@ import { Modal } from "../ui/Modal";
 import { Plaque } from "../ui/Plaque";
 import { useSize, useWindowSize } from "../useSize";
 import { setTableMode, useUiScale } from "../uiScale";
+import { setMusicActive } from "../music";
 import { play } from "../sound";
 import { MuteButton, SettingsButton } from "./Settings";
 import { ActionBar, isEdict } from "./ActionBar";
@@ -23,6 +24,7 @@ import { useShortcuts } from "./shortcuts";
 import { TestPanel } from "./TestPanel";
 import { LangToggle } from "./LangToggle";
 import { GameOver, HeroPick, LogPanel, LogTicker } from "./Overlays";
+import { RoleReveal, useRoleFlip } from "./RoleReveal";
 
 // (a new key: the full log used to open by default on wide screens; now it starts closed,
 // with the recent events at the dock's right, so everyone starts with the open table)
@@ -156,9 +158,11 @@ export function Table({ net }: { net: NetState }) {
   useEffect(() => {
     document.documentElement.classList.add("on-table");
     setTableMode(true);
+    setMusicActive(true);
     return () => {
       document.documentElement.classList.remove("on-table");
       setTableMode(false);
+      setMusicActive(false);
     };
   }, []);
 
@@ -294,6 +298,7 @@ export function Table({ net }: { net: NetState }) {
   useCardsToDiscard(plays, discardCards);
   useSlidingPlays(plays.map((p) => p.key).join("|"));
   const resultKey = view.result ? log.length : null;
+  const roleFlip = useRoleFlip(me?.role ?? null, log, !!view.result);
 
   return (
     <div
@@ -568,10 +573,18 @@ export function Table({ net }: { net: NetState }) {
         sleepers={view.players.filter((p) => p.alive && (p.tokens?.asleep ?? 0) > 0).map((p) => p.seat)}
         heroOf={(seat) => heroName(view.players[seat]?.hero ?? "")}
       />
-      {req?.kind === "choose_hero" && (
-        <HeroPick req={req} isLordPick={lordSeat === view.you} lordHero={lordSeat != null ? view.players[lordSeat]?.hero : null} />
+      {/* (your role card flips first: the hero pick opens once it's done) */}
+      {req?.kind === "choose_hero" && !roleFlip.role && (
+        <HeroPick
+          req={req}
+          role={me.role}
+          isLordPick={lordSeat === view.you}
+          lordHero={lordSeat != null ? view.players[lordSeat]?.hero : null}
+          lordMaxHp={lordSeat != null ? view.players[lordSeat]?.max_hp : null}
+        />
       )}
       {req?.kind === "arrange" && <Arrange key={request!.id} req={req} />}
+      {roleFlip.role && <RoleReveal key={roleFlip.key} role={roleFlip.role} onDone={roleFlip.done} />}
       {view.result && hideResultFor !== resultKey && (
         <GameOver view={view} room={room} name={nameOf} onClose={() => setHideResultFor(resultKey)} />
       )}

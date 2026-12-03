@@ -172,6 +172,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   useLang();
   const choice = useScaleChoice();
   const scale = useUiScale();
+  const { active: musicActive } = useMusic();
   // The slider shows where you're dragging; the size applies when you let go, so the
   // dialog doesn't grow or shrink under the pointer mid-drag.
   const [drag, setDrag] = useState<number | null>(null);
@@ -220,7 +221,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 
       <SoundSettings />
 
-      <MusicSettings />
+      {musicActive && <MusicSettings />}
 
       <ThemeSettings />
 

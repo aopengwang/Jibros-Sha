@@ -15,6 +15,24 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.2",
+    date: "2026-12-03",
+    en: [
+      "Your role is now revealed with its own animation as the game starts: the role card flips over and a seal stamps on your goal.",
+      "Hero pick: the Lord's chosen hero is shown beside your options, and your role is shown while you choose.",
+      "Seats tidied up: debuffs others put on you (Slippery, Sanctioned, the Island) now sit down the card's left edge with the chain and delayed tricks; the kingdom seal moved under the card beside the hand count.",
+      "Background music now only plays at the game table (not on the home or lobby screens), is a little softer, and fades out while What's up Beijing! plays.",
+      "Do Nothing, Win's animation now shows a shorter title that fits beside the card.",
+    ],
+    zh: [
+      "游戏开始时，你的身份会以专属动画揭晓：身份牌翻开，印章盖上你的胜利条件。",
+      "选将：主公所选的武将会显示在你的可选武将旁，选将时也会显示你的身份。",
+      "座位整理：其他角色施加给你的效果（润滑、制裁、岛上）现在与铁索和延时锦囊一起排在武将牌左侧；势力印章移到牌下方，位于手牌数旁边。",
+      "背景音乐现在只在牌桌上播放（主页和大厅不再播放），音量稍低，并会在“我在北京”播放时淡出。",
+      "躺赢的动画标题变短，能显示在武将牌旁边。",
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-12-02",
     en: [

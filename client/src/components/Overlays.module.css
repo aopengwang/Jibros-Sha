@@ -4,7 +4,66 @@
   font-weight: 600;
 }
 
+.pickDesc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ik-space-2) var(--ik-space-4);
+}
+
+.pickRole {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ik-space-2);
+  flex-shrink: 0;
+}
+
+.pickRoleLabel {
+  font-size: var(--ik-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ik-text-muted);
+}
+
 /* ---------------------------------------------------------------- hero pick */
+.heroPickSplit {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--ik-space-5);
+}
+
+.lordPanel {
+  flex: 0 0 170px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ik-space-2);
+  padding-right: var(--ik-space-5);
+  border-right: 1px solid var(--ik-gold-line);
+}
+
+.optionsPanel {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ik-space-2);
+}
+
+.optionsPanel .heroGrid {
+  justify-content: start;
+}
+
+.pickLabel {
+  margin: 0;
+  font: 700 var(--ik-text-xs) var(--ik-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ik-gold);
+}
+
 /* cards side by side (up to 6 in a row), capped so the whole choice fits on screen */
 .heroGrid {
   display: grid;
@@ -24,7 +83,14 @@
   color: var(--ik-text);
   border: 0;
   background: none;
+}
+
+button.heroCard {
   cursor: pointer;
+}
+
+.heroPreview {
+  cursor: default;
 }
 
 .heroCard :global(.hero-face) {
@@ -32,11 +98,35 @@
     border-color var(--ik-dur-fast) var(--ik-ease-out);
 }
 
-.heroCard:hover :global(.hero-face),
-.heroCard:focus-visible :global(.hero-face) {
+button.heroCard:hover :global(.hero-face),
+button.heroCard:focus-visible :global(.hero-face) {
   transform: translateY(-4px);
   border-color: var(--ik-gold);
   box-shadow: var(--ik-glow-turn);
+}
+
+@media (max-width: 760px) {
+  .heroPickSplit {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lordPanel {
+    flex: none;
+    align-items: center;
+    padding-right: 0;
+    padding-bottom: var(--ik-space-4);
+    border-right: 0;
+    border-bottom: 1px solid var(--ik-gold-line);
+  }
+
+  .lordPanel .heroCard {
+    width: min(170px, 100%);
+  }
+
+  .optionsPanel .heroGrid {
+    justify-content: center;
+  }
 }
 
 .heroCard:focus-visible {

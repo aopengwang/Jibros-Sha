@@ -83,6 +83,11 @@ export function initSound(): void {
 
 // ---------------------------------------------------------------- building blocks
 
+let scheduledEnd = 0;
+function noteEnd(at: number) {
+  if (at > scheduledEnd) scheduledEnd = at;
+}
+
 /** A tone with an attack/decay envelope. `bend` glides the pitch to that frequency. */
 function tone(c: AudioContext, at: number, freq: number, dur: number, gain: number, type: OscillatorType = "sine", bend?: number) {
   const o = c.createOscillator();
@@ -95,7 +100,9 @@ function tone(c: AudioContext, at: number, freq: number, dur: number, gain: numb
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   o.connect(g).connect(master!);
   o.start(at);
-  o.stop(at + dur + 0.05);
+  const stopAt = at + dur + 0.05;
+  o.stop(stopAt);
+  noteEnd(stopAt);
 }
 
 let noiseBuf: AudioBuffer | null = null;
@@ -119,7 +126,9 @@ function noise(c: AudioContext, at: number, dur: number, gain: number, from: num
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   src.connect(f).connect(g).connect(master!);
   src.start(at);
-  src.stop(at + dur + 0.05);
+  const stopAt = at + dur + 0.05;
+  src.stop(stopAt);
+  noteEnd(stopAt);
 }
 
 /** A struck bell or gong: inharmonic partials that decay at different rates. */
@@ -270,26 +279,45 @@ const SOUNDS: Record<SoundName, (c: AudioContext, t: number) => void> = {
  * Play a sound now (or `delay` seconds from now). Silent when muted or not yet unlocked.
  * A file in client/public/sfx named after the sound (card.mp3, shuffle.mp3...) replaces the
  * built-in one; until the list of files has loaded, the built-in one plays.
+ * Resolves once the sound finishes playing.
  */
-export function play(name: SoundName, delay = 0): void {
-  if (prefs.muted || prefs.volume === 0) return;
+export function play(name: SoundName, delay = 0): Promise<void> {
+  if (prefs.muted || prefs.volume === 0) return Promise.resolve();
   const c = audio();
-  if (!c || c.state !== "running") return;
+  if (!c || c.state !== "running") return Promise.resolve();
   const file = sfxKnown?.[name];
   if (file) {
-    playFile(c, name, file, delay);
-    return;
+    return playFile(c, name, file, delay);
   }
   if (sfxKnown === null) void sfxManifest(); // (load the list for next time)
-  playBuiltin(c, name, delay);
+  return playBuiltin(c, name, delay);
 }
 
-function playBuiltin(c: AudioContext, name: SoundName, delay: number): void {
-  SOUNDS[name](c, c.currentTime + 0.01 + delay);
+function playBuiltin(c: AudioContext, name: SoundName, delay: number): Promise<void> {
+  const startAt = c.currentTime + 0.01 + delay;
+  scheduledEnd = startAt;
+  SOUNDS[name](c, startAt);
   // test hook: what played (browser tests check the right sounds fire)
   const w = window as unknown as { __sgsSounds?: string[] };
   (w.__sgsSounds ??= []).push(name);
   if (w.__sgsSounds.length > 100) w.__sgsSounds.shift();
+  const ms = Math.max(0, (scheduledEnd - c.currentTime) * 1000);
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function waitForSource(c: AudioContext, src: AudioBufferSourceNode, startAt: number, duration: number): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const maxWaitMs = Math.max(0, (startAt - c.currentTime + duration + 0.25) * 1000);
+    const timer = window.setTimeout(finish, maxWaitMs);
+    src.onended = finish;
+  });
 }
 
 // ---------------------------------------------------------------- dropped-in sound files
@@ -314,19 +342,21 @@ function sfxManifest(): Promise<Record<string, string>> {
 
 /** Play a dropped-in sound file (decoded once), falling back to the built-in sound. The
  *  file's leading silence is skipped, so the sound lands when it's scheduled. */
-function playFile(c: AudioContext, name: SoundName, url: string, delay: number): void {
+function playFile(c: AudioContext, name: SoundName, url: string, delay: number): Promise<void> {
   const w = window as unknown as { __sgsSounds?: string[] };
   const when = c.currentTime + 0.01 + delay; // (fixed now: decoding mustn't push it later)
-  void sfxBuffer(c, url).then((buf) => {
+  return sfxBuffer(c, url).then((buf) => {
     if (!buf) {
-      playBuiltin(c, name, Math.max(0, when - c.currentTime - 0.01));
-      return;
+      return playBuiltin(c, name, Math.max(0, when - c.currentTime - 0.01));
     }
     const src = c.createBufferSource();
     src.buffer = buf;
     src.connect(master!);
-    src.start(Math.max(when, c.currentTime), sfxAudible.get(url)?.start ?? 0);
+    const offset = sfxAudible.get(url)?.start ?? 0;
+    const startAt = Math.max(when, c.currentTime);
+    src.start(startAt, offset);
     (w.__sgsSounds ??= []).push(`sfx:${name}`);
+    return waitForSource(c, src, startAt, Math.max(0, buf.duration - offset));
   });
 }
 
@@ -363,19 +393,22 @@ function sfxBuffer(c: AudioContext, url: string): Promise<AudioBuffer | null> {
   return b;
 }
 
-/** Play skill `name`'s sound file if there is one, otherwise the built-in `fallback`. */
-/** `volume`: how loud this file plays, relative to the rest (1 = as recorded). */
-export function playSfx(name: string, fallback: SoundName, delay = 0, volume = 1): void {
-  if (prefs.muted || prefs.volume === 0) return;
+/**
+ * Play skill `name`'s sound file if there is one, otherwise the built-in `fallback`.
+ * `volume`: how loud this file plays, relative to the rest (1 = as recorded).
+ * Resolves once the sound finishes playing.
+ */
+export function playSfx(name: string, fallback: SoundName, delay = 0, volume = 1): Promise<void> {
+  if (prefs.muted || prefs.volume === 0) return Promise.resolve();
   const c = audio();
-  if (!c || c.state !== "running") return;
+  if (!c || c.state !== "running") return Promise.resolve();
   const w = window as unknown as { __sgsSounds?: string[] };
-  void sfxManifest().then(async (list) => {
+  const when = c.currentTime + 0.01 + delay;
+  return sfxManifest().then(async (list) => {
     const url = list[name];
     const buf = url ? await sfxBuffer(c, url) : null;
     if (!buf) {
-      play(fallback, delay);
-      return;
+      return play(fallback, Math.max(0, when - c.currentTime - 0.01));
     }
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -386,8 +419,10 @@ export function playSfx(name: string, fallback: SoundName, delay = 0, volume = 1
     } else {
       src.connect(master!);
     }
-    src.start(c.currentTime + 0.01 + delay);
+    const startAt = Math.max(when, c.currentTime);
+    src.start(startAt);
     (w.__sgsSounds ??= []).push(`sfx:${name}`);
+    return waitForSource(c, src, startAt, buf.duration);
   });
 }
 

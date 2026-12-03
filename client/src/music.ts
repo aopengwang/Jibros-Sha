@@ -11,10 +11,11 @@ export const OFF = "off";
 export const ALL = "all";
 
 type Prefs = { choice: string; volume: number }; // choice: OFF, ALL or a track id
-export type MusicState = Prefs & { tracks: Track[] };
+export type MusicState = Prefs & { tracks: Track[]; active: boolean };
 
 const KEY = "sgs.music";
 const DEFAULTS: Prefs = { choice: OFF, volume: 0.4 };
+const BGM_GAIN = 0.5; // keep background music softer than sound effects across the full slider range
 
 function loadPrefs(): Prefs {
   try {
@@ -29,12 +30,64 @@ function loadPrefs(): Prefs {
   return DEFAULTS;
 }
 
-let state: MusicState = { ...loadPrefs(), tracks: [] };
+let state: MusicState = { ...loadPrefs(), tracks: [], active: false };
 const listeners = new Set<() => void>();
 
 let el: HTMLAudioElement | null = null;
 let inTurn: string | null = null; // "play all": the track whose turn it is
 let failures = 0; // unplayable files in a row (so "play all" can't spin on them)
+let ducks = 0; // active temporary fade-outs (e.g. a skill sound effect playing over the music)
+let fadeId = 0;
+let fadeRaf: number | null = null;
+
+function cancelFade() {
+  fadeId++;
+  if (fadeRaf !== null && typeof cancelAnimationFrame !== "undefined") {
+    cancelAnimationFrame(fadeRaf);
+  }
+  fadeRaf = null;
+}
+
+function fadeTo(target: number, ms: number) {
+  cancelFade();
+  if (!el) return;
+  if (ms <= 0 || el.paused || typeof requestAnimationFrame === "undefined") {
+    el.volume = target;
+    return;
+  }
+  const a = el;
+  const id = fadeId;
+  const from = a.volume;
+  if (Math.abs(from - target) < 0.001) {
+    a.volume = target;
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now: number) => {
+    if (id !== fadeId || el !== a) return;
+    const p = Math.min(1, (now - t0) / ms);
+    a.volume = from + (target - from) * p;
+    if (p < 1) fadeRaf = requestAnimationFrame(step);
+    else fadeRaf = null;
+  };
+  fadeRaf = requestAnimationFrame(step);
+}
+
+const outputVolume = () => state.volume * BGM_GAIN;
+
+/** Temporarily fade the music out until `until` settles, then fade it back in. */
+export function duckMusic(until: Promise<unknown>, fadeOutMs = 200, fadeInMs = 450): void {
+  ducks++;
+  if (ducks === 1) fadeTo(0, fadeOutMs);
+  let settled = false;
+  const release = () => {
+    if (settled) return;
+    settled = true;
+    ducks = Math.max(0, ducks - 1);
+    if (ducks === 0) fadeTo(outputVolume(), fadeInMs);
+  };
+  void Promise.resolve(until).then(release, release);
+}
 
 /** The track to play after `id`, wrapping round. */
 export function nextTrack(tracks: Track[], id: string | null): Track | undefined {
@@ -70,8 +123,9 @@ function player(): HTMLAudioElement {
 /** Make what's playing match the choice. */
 function sync() {
   if (typeof document === "undefined") return;
-  const track = wanted();
+  const track = state.active ? wanted() : undefined;
   if (!track) {
+    cancelFade();
     if (el) {
       el.pause();
       el.removeAttribute("src");
@@ -87,7 +141,12 @@ function sync() {
     a.dataset.track = track.id;
   }
   a.loop = state.choice !== ALL || state.tracks.length === 1;
-  a.volume = state.volume;
+  if (ducks === 0) {
+    cancelFade();
+    a.volume = outputVolume();
+  } else if (fadeRaf === null) {
+    a.volume = 0;
+  }
   if (soundMuted()) a.pause();
   else if (changed || a.paused) void a.play()?.catch(() => {}); // refused until a first click
 }
@@ -110,6 +169,12 @@ export function setTrack(choice: string): void {
 
 export function setMusicVolume(volume: number): void {
   update({ volume: Math.min(1, Math.max(0, volume)) });
+}
+
+/** Allow background music only while a game table is on screen (not on Home or Lobby). */
+export function setMusicActive(active: boolean): void {
+  if (state.active === active) return;
+  update({ active });
 }
 
 /** Ask the server which tracks exist (at startup, and again whenever Settings opens). */

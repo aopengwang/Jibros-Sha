@@ -249,11 +249,13 @@
   position: absolute;
   left: 0;
   top: calc(var(--h) * -0.15);
-  white-space: pre; /* (one line, unless the title breaks itself: "三军\n大会师") */
+  width: max-content;
+  max-width: calc(var(--w) * 1.25);
+  white-space: pre-wrap; /* honors explicit \n and keeps long English titles close to the card */
   text-align: center;
   color: rgb(255, 240, 200);
-  font: 700 22px / 1 var(--ik-font-display);
-  letter-spacing: 0.06em;
+  font: 700 clamp(15px, calc(var(--w) * 0.17), 20px) / 1.15 var(--ik-font-display);
+  letter-spacing: 0.04em;
   text-shadow: 0 0 8px rgba(var(--gold), 1), 0 0 20px rgba(var(--gold), 0.8), 0 0 36px rgba(var(--violet), 0.9);
   opacity: 0;
   transform: translate(-50%, 0);
@@ -261,6 +263,8 @@
 }
 
 .title:lang(zh-CN) {
+  max-width: none;
+  white-space: pre;
   font: 44px / 1.05 var(--ik-font-brush);
   letter-spacing: 0.12em;
 }

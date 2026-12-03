@@ -19,6 +19,7 @@ import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
 import { createRoot } from "react-dom/client";
 import { getLang, t, tMaybe } from "../i18n";
+import { duckMusic } from "../music";
 import { play, playAll, playSfx, playStreak, type SoundName } from "../sound";
 import { setFlyingToPile } from "../pileFlights";
 import type { Card as CardData, LogEntry } from "../types";
@@ -367,7 +368,9 @@ export function Effects({
     // A killing blow sounds its own gong when it lands; a kill streak its own fanfare.
     playAll(soundsFor(log.slice(start), you).filter((n) => !(motion && deaths.length && n === "death")));
     // the Chairman's What's up Beijing!: client/public/sfx/whats_up_beijing.* if present
-    if (log.slice(start).some((e) => e.type === "skill" && e.skill === "whats_up_beijing")) playSfx("whats_up_beijing", "beijing", 0.1);
+    if (log.slice(start).some((e) => e.type === "skill" && e.skill === "whats_up_beijing")) {
+      duckMusic(playSfx("whats_up_beijing", "beijing", 0.1));
+    }
     // Cards shown to everyone (Fire Attack, What's up Beijing!) go up in the middle of the
     // table for a few seconds, motion or not: it's information, not decoration.
     for (let i = start; i < log.length; i++) {
@@ -474,7 +477,7 @@ export function Effects({
         continue;
       }
       if (d.type === "skill" && d.skill === "do_nothing_win") {
-        const show = () => aura(el, d.seat, "big", skillTitle("do_nothing_win"), getLang() === "zh");
+        const show = () => aura(el, d.seat, "big", t("fx.doNothingWinAura"), getLang() === "zh");
         stage.current!.add({ run: show, skip: () => play("auraBig") });
         continue;
       }

@@ -10,38 +10,79 @@ import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import s from "./Overlays.module.css";
 
-export function HeroPick({ req, isLordPick, lordHero }: { req: ChooseHeroReq; isLordPick: boolean; lordHero?: string | null }) {
+export function HeroPick({
+  req,
+  role,
+  isLordPick,
+  lordHero,
+  lordMaxHp,
+}: {
+  req: ChooseHeroReq;
+  role?: string | null;
+  isLordPick: boolean;
+  lordHero?: string | null;
+  lordMaxHp?: number | null;
+}) {
   useContent();
+  const hasLordHero = !isLordPick && !!lordHero && lordHero !== "blank" && !!heroInfo(lordHero);
   // Everyone but the Lord picks at the same time, knowing who the Lord chose.
   const note = isLordPick
     ? t("hero.lordNote")
-    : lordHero
-      ? t("hero.otherNoteLord", { hero: heroName(lordHero) })
+    : hasLordHero
+      ? t("hero.otherNoteLord", { hero: heroName(lordHero!) })
       : t("hero.otherNote");
+  const description = (
+    <span className={s.pickDesc}>
+      <span>{note}</span>
+      {role && (
+        <span className={`${s.pickRole} pick-role`}>
+          <span className={s.pickRoleLabel}>{t("hero.yourRole")}</span>
+          <RoleSeal role={role} onDark />
+        </span>
+      )}
+    </span>
+  );
+  const options = (
+    <div className={s.heroGrid}>
+      {req.options.map((id) => (
+        <HeroCard key={id} id={id} onClick={() => answer(id)} />
+      ))}
+    </div>
+  );
   return (
-    <Modal open wide dismissible={false} title={t("hero.choose")} description={note}>
+    <Modal open wide dismissible={false} title={t("hero.choose")} description={description}>
       {req.error && <div className={s.error}>{serverText(req.error)}</div>}
-      <div className={s.heroGrid}>
-        {req.options.map((id) => (
-          <HeroCard key={id} id={id} onClick={() => answer(id)} />
-        ))}
-      </div>
+      {hasLordHero ? (
+        <div className={s.heroPickSplit}>
+          <section className={`${s.lordPanel} lord-pick-panel`} aria-label={t("hero.lordPick")}>
+            <h3 className={s.pickLabel}>{t("hero.lordPick")}</h3>
+            <HeroCard id={lordHero!} role="lord" maxHp={lordMaxHp ?? undefined} />
+          </section>
+          <section className={s.optionsPanel} aria-label={t("hero.yourOptions")}>
+            <h3 className={s.pickLabel}>{t("hero.yourOptions")}</h3>
+            {options}
+          </section>
+        </div>
+      ) : (
+        options
+      )}
     </Modal>
   );
 }
 
-/** A hero to choose: portrait, name, kingdom, HP, skills (hero pick; also the gallery). */
-export function HeroCard({ id, onClick }: { id: string; onClick?: () => void }) {
+/** A hero to choose: portrait, name, kingdom, HP, skills (hero pick; also Lord's pick preview). */
+export function HeroCard({ id, onClick, role, maxHp }: { id: string; onClick?: () => void; role?: string; maxHp?: number }) {
   useContent();
   const h = heroInfo(id);
   if (!h) return null;
-  return (
-    <button type="button" className={`${s.heroCard} hero-card`} data-hero={id} onClick={onClick}>
+  const hp = maxHp ?? h.max_hp;
+  const body = (
+    <>
       {/* the same hero card as at the table; here the skills are listed underneath */}
-      <HeroFace hero={id} kingdom={h.kingdom} title={h.name} />
+      <HeroFace hero={id} kingdom={h.kingdom} role={role} title={h.name} />
       <span className={s.heroBody}>
         <span className={s.heroMeta}>
-          <Beads hp={h.max_hp} max={h.max_hp} />
+          <Beads hp={hp} max={hp} />
           <span>{tMaybe(`gender.${h.gender}`) ?? h.gender}</span>
         </span>
         {h.skills.map((sk) => (
@@ -58,7 +99,19 @@ export function HeroCard({ id, onClick }: { id: string; onClick?: () => void }) 
           </span>
         ))}
       </span>
-    </button>
+    </>
+  );
+  if (onClick) {
+    return (
+      <button type="button" className={`${s.heroCard} hero-card`} data-hero={id} onClick={onClick}>
+        {body}
+      </button>
+    );
+  }
+  return (
+    <div className={`${s.heroCard} ${s.heroPreview} lord-hero-card`} data-hero={id}>
+      {body}
+    </div>
   );
 }
 

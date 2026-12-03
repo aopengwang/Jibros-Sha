@@ -282,7 +282,7 @@ test("background music: pick a track, mute silences it, and the choice is rememb
   await music.getByRole("button", { name: "Second Song" }).click();
   await expect.poll(state).toMatchObject({ track: "Second_Song.wav", paused: false, loop: true });
   await music.locator(".music-volume").fill("0.2");
-  await expect.poll(state).toMatchObject({ volume: 0.2 });
+  await expect.poll(state).toMatchObject({ volume: 0.1 });
 
   // "Play all" moves on when a track ends
   await music.getByRole("button", { name: "Play all" }).click();
@@ -298,7 +298,7 @@ test("background music: pick a track, mute silences it, and the choice is rememb
   await page.reload();
   await page.locator(".table-screen").waitFor();
   await page.locator(".table-screen").click({ position: { x: 5, y: 5 } }); // (sound needs a click)
-  await expect.poll(state).toMatchObject({ paused: false, volume: 0.2 });
+  await expect.poll(state).toMatchObject({ paused: false, volume: 0.1 });
 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator(".bgm-settings").getByRole("button", { name: "Off", exact: true }).click();

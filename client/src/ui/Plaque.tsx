@@ -127,11 +127,17 @@ function EquipSlots({ equips, pick }: { equips: CardData[]; pick?: EquipPick }) 
   );
 }
 
-function JudgeCards({ cards }: { cards: CardData[] }) {
-  if (!cards.length) return null;
+/**
+ * The column down the card's left edge: markers first (chained), then the delayed tricks
+ * waiting in the judgment area (Indulgence, Supply Shortage...), stacked one under another.
+ * From the top-left corner, or under the kingdom seal when the card wears one.
+ */
+function JudgeCards({ cards, lead, belowSeal }: { cards: CardData[]; lead?: ReactNode; belowSeal: boolean }) {
+  if (!cards.length && !lead) return null;
   const zh = getLang() === "zh";
   return (
-    <div className={s.judge}>
+    <div className={`${s.judge} ${belowSeal ? s.judgeBelowSeal : ""} left-markers`}>
+      {lead}
       {cards.map((c) => (
         <Tip key={c.id} content={<CardTip name={c.name} />}>
           <span className={`${s.judgeCard} judge-card`} role="img" aria-label={cardTitle(c.name)} lang={zh ? "zh-CN" : undefined}>
@@ -153,25 +159,61 @@ const TOKEN_CHAR: Record<string, string> = {
 /** Tokens that stack: their count shows on the chip. */
 const COUNTED = new Set(["aura", "li"]);
 
-/** Tokens and markers on a player (aura tokens, a Tariff...): seal chips, rules on hover. */
+/**
+ * Two kinds of chips (the server keeps both in a player's `tokens`):
+ * - tokens: a hero's own counters and states (Aura, Li, asleep, Golden Baby Oil...), in a
+ *   column down the card's right edge, gold;
+ * - markers: debuffs other players put on them (Slippery, Sanctioned, the Island), down the
+ *   left edge with the chain and the delayed tricks, vermilion.
+ */
+const MARKERS = new Set(["slippery", "sanction_strike", "sanction_trick", "sanction_equipment", "island", "island_away"]);
+export const isMarker = (k: string) => MARKERS.has(k);
+
+function TokenChip({ k, n, marker }: { k: string; n: number; marker: boolean }) {
+  const title = tMaybe(`token.${k}`) ?? k;
+  const label = n > 1 ? `${title} ×${n}` : title;
+  return (
+    <Tip content={<TipBody title={label} text={tMaybe(`token.${k}Hint`) ?? ""} />}>
+      <span
+        className={`${s.token} ${marker ? s.marker : ""} token ${marker ? "marker" : ""}`}
+        data-token={k}
+        data-count={n}
+        role="img"
+        aria-label={label}
+        lang="zh-CN"
+      >
+        {TOKEN_CHAR[k] ?? title.slice(0, 1)}
+        {COUNTED.has(k) && <span className={s.tokenCount}>{n}</span>}
+      </span>
+    </Tip>
+  );
+}
+
+const present = (tokens?: Record<string, number>) => Object.entries(tokens ?? {}).filter(([, n]) => n > 0);
+
+/** A hero's own tokens (Aura, Li...): seal chips down the right edge, rules on hover. */
 function Tokens({ tokens }: { tokens?: Record<string, number> }) {
-  const list = Object.entries(tokens ?? {}).filter(([, n]) => n > 0);
+  const list = present(tokens).filter(([k]) => !isMarker(k));
   if (!list.length) return null;
   return (
     <span className={s.tokens}>
-      {list.map(([k, n]) => {
-        const title = tMaybe(`token.${k}`) ?? k;
-        const label = n > 1 ? `${title} ×${n}` : title;
-        return (
-          <Tip key={k} content={<TipBody title={label} text={tMaybe(`token.${k}Hint`) ?? ""} />}>
-            <span className={`${s.token} token`} data-token={k} data-count={n} role="img" aria-label={label} lang="zh-CN">
-              {TOKEN_CHAR[k] ?? title.slice(0, 1)}
-              {COUNTED.has(k) && <span className={s.tokenCount}>{n}</span>}
-            </span>
-          </Tip>
-        );
-      })}
+      {list.map(([k, n]) => (
+        <TokenChip key={k} k={k} n={n} marker={false} />
+      ))}
     </span>
+  );
+}
+
+/** Markers others put on the player (Slippery, Sanctioned...): for the left column. */
+function Markers({ tokens }: { tokens?: Record<string, number> }) {
+  return (
+    <>
+      {present(tokens)
+        .filter(([k]) => isMarker(k))
+        .map(([k, n]) => (
+          <TokenChip key={k} k={k} n={n} marker />
+        ))}
+    </>
   );
 }
 
@@ -221,19 +263,19 @@ const KINGDOM_CHAR: Record<string, string> = {
 const ROLE_CHAR: Record<string, string> = { lord: "主", loyalist: "忠", rebel: "反", spy: "内" };
 
 /**
- * A kingdom as a small round seal with its character (the name on hover). Seats wear it on
- * their rail; the cards in the room's hero list and the hero pick wear it top-left.
+ * A kingdom as a small rounded-square seal with its character (the name on hover). Seats
+ * wear it below the card beside the hand count; the hero list and hero pick wear it top-left.
  */
 function KingdomSeal({ kingdom, className }: { kingdom: string; className?: string }) {
   const name = kingdomName(kingdom);
   return (
     <Tip content={<span>{name}</span>}>
       <span className={`${s.kingdomDot} ${className ?? ""} kingdom-dot`} role="img" aria-label={name} lang="zh-CN">
-        {/* SVG text centred on the circle's middle (em box, both ways), so the character
-            sits the same in every circle wherever it lands on the pixel grid; the viewBox
-            scales it with the circle */}
+        {/* SVG text centred on the seal's middle (em box, both ways), so the character
+            sits the same in every seal wherever it lands on the pixel grid; the viewBox
+            scales it with the seal */}
         <svg viewBox="0 0 20 20" aria-hidden="true">
-          <text x="10" y="9" textAnchor="middle" dominantBaseline="central">
+          <text x="10" y="9.5" textAnchor="middle" dominantBaseline="central">
             {KINGDOM_CHAR[kingdom] ?? name.slice(0, 1)}
           </text>
         </svg>
@@ -243,13 +285,11 @@ function KingdomSeal({ kingdom, className }: { kingdom: string; className?: stri
 }
 
 /**
- * The rail down the right edge of a hero card: the kingdom as a small round seal, and under
- * it the HP beads hanging like a scroll's cord.
+ * The rail down the right edge of a hero card: the HP beads hanging like a scroll's cord.
  */
-function Rail({ kingdom, hp, max, dying, large }: { kingdom: string; hp: number; max: number; dying: boolean; large: boolean }) {
+function Rail({ hp, max, dying, large }: { hp: number; max: number; dying: boolean; large: boolean }) {
   return (
     <span className={`${s.rail} seat-rail`}>
-      {kingdom && <KingdomSeal kingdom={kingdom} />}
       <Beads hp={hp} max={max} size={large ? "lg" : "md"} dying={dying} vertical />
     </span>
   );
@@ -285,10 +325,13 @@ export function HeroFace({
   subtitle,
   badges,
   judge,
+  markers,
   children,
   className,
   chip = true,
 }: {
+  /** markers at the top of the left column, above the judgment cards (chained) */
+  markers?: ReactNode;
   hero: string;
   /** an alternate portrait a skill switched to (see Portrait) */
   portrait?: string | null;
@@ -312,7 +355,7 @@ export function HeroFace({
           <RoleSeal role={role} abbr />
         </span>
       )}
-      {judge && <JudgeCards cards={judge} />}
+      {(judge || markers) && <JudgeCards cards={judge ?? []} lead={markers} belowSeal={!!kingdom && chip} />}
       <span className={s.nameplate}>
         <span className={s.nameRow}>
           <span className={s.name}>{title}</span>
@@ -327,7 +370,7 @@ export function HeroFace({
 
 /**
  * A player's seat: the 5:7 hero card with a status tag on its bottom edge, the rail beside
- * it (kingdom seal over the HP beads), then hand count and the four equipment slots.
+ * it (HP beads), then kingdom seal, hand count, distance, and the four equipment slots.
  * Skills appear on hover (SkillsTip). The rail and the rows under the card have fixed
  * sizes (PLAQUE_RAIL_W, PLAQUE_INFO_H): nothing a player gains makes a seat grow, and
  * seats never shift.
@@ -406,17 +449,24 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
           {offline && <span className={`${s.badge} ${s.badgeWarn}`}>{t("badge.offline")}</span>}
         </>
       }
+      markers={
+        p.alive && (p.chained || present(p.tokens).some(([k]) => isMarker(k))) ? (
+          <>
+            {p.chained && (
+              <Tip content={<TipBody title={t("seat.chained")} text={t("seat.chainedHint")} />}>
+                <span className={`${s.chain} chained`} role="img" aria-label={t("seat.chained")}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="1.5" y="5" width="7" height="5" rx="2.5" transform="rotate(-35 5 7.5)" />
+                    <rect x="7.5" y="6" width="7" height="5" rx="2.5" transform="rotate(-35 11 8.5)" />
+                  </svg>
+                </span>
+              </Tip>
+            )}
+            <Markers tokens={p.tokens} />
+          </>
+        ) : undefined
+      }
     >
-      {p.chained && p.alive && (
-        <Tip content={<TipBody title={t("seat.chained")} text={t("seat.chainedHint")} />}>
-          <span className={`${s.chain} chained`} role="img" aria-label={t("seat.chained")}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <rect x="1.5" y="5" width="7" height="5" rx="2.5" transform="rotate(-35 5 7.5)" />
-              <rect x="7.5" y="6" width="7" height="5" rx="2.5" transform="rotate(-35 11 8.5)" />
-            </svg>
-          </span>
-        </Tip>
-      )}
       {p.alive && <Tokens tokens={p.tokens} />}
       {!p.alive &&
         (p.role && ROLE_CHAR[p.role] ? (
@@ -454,7 +504,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
             {wall}
           </span>
         )}
-        <Rail kingdom={p.kingdom} hp={p.hp} max={p.max_hp} dying={dying} large={self} />
+        <Rail hp={p.hp} max={p.max_hp} dying={dying} large={self} />
         {status && (
           <span className={`${s.tag} ${s[`tag_${status.key}`] ?? ""} seat-tag`} data-status={status.key}>
             {status.text}
@@ -463,6 +513,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
       </span>
       <div className={s.info}>
         <div className={s.stats}>
+          {p.kingdom && <KingdomSeal kingdom={p.kingdom} />}
           <span className={s.stat} title={t("seat.handCount")} aria-label={`${t("seat.handCount")}: ${p.hand_count}`}>
             <svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true">
               <rect x="0.75" y="0.75" width="9.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
