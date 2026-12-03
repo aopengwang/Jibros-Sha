@@ -43,14 +43,16 @@ def test_dementia_discards_a_card_and_uses_the_top_of_the_deck_on_the_spot():
     assert_cards_conserved(g)
 
 
-def test_dementia_throws_away_a_dodge_or_a_card_he_chooses_not_to_use():
-    g = heroes("biden", None, None, None)
-    (paid,) = give(g, 0, "strike")
-    dodge = stack_top(g, lambda c: c.name == "dodge")
-    asked = []
-    _dementia(g, 0, paid, lambda r: asked.append(r.kind) or r.default())
-    assert "play" not in asked and g.location[dodge][0] == Zone.DISCARD_PILE
-    assert g.players[0].hand == []
+def test_dementia_keeps_a_dodge_or_nullify_and_throws_away_a_card_he_chooses_not_to_use():
+    for name in ("dodge", "nullify"):
+        g = heroes("biden", None, None, None)
+        (paid,) = give(g, 0, "strike")
+        kept = stack_top(g, lambda c, name=name: c.name == name)
+        asked = []
+        _dementia(g, 0, paid, lambda r: asked.append(r.kind) or r.default())
+        assert "play" not in asked and g.location[kept] == (Zone.HAND, 0)
+        assert [c.id for c in g.players[0].hand] == [kept]
+        assert_cards_conserved(g)
     g = heroes("biden", None, None, None)
     (paid,) = give(g, 0, "strike")
     top = stack_top(g, lambda c: c.name == "strike")
@@ -206,8 +208,8 @@ def test_milestones_two_three_four_and_five():
     m = g.players[0]
     m.tokens["li"] = 2
     give(g, 0, "dodge")
-    _march(g)  # 3: Jinsha River: 2 places at once, and draw 1
-    assert len(m.hand) == 1 and g.order == [3, 1, 0, 2] and g.pass_to == 1
+    _march(g)  # 3: Jinsha River: 2 places at once (no card drawn)
+    assert len(m.hand) == 0 and g.order == [3, 1, 0, 2] and g.pass_to == 1
     swaps = [e for e in g.log if e["type"] == "swap_places"]
     assert [(e["seat"], e["target"]) for e in swaps] == [(0, 3), (0, 2)]
     drive(g.trigger(Event.TURN_END, m), pass_all)
@@ -217,13 +219,13 @@ def test_milestones_two_three_four_and_five():
     m = g.players[0]
     m.tokens["li"] = 3
     give(g, 0, "dodge", "dodge")
-    _march(g)  # 4: Snow Mountains, no armor: lose 1 HP
+    _march(g)  # 4: Snow Mountains: lose 1 HP
     assert m.hp == 3  # (4 HP: lost 1)
     equip(g, 0, "eight_trigrams")
     m.tokens["li"] = 3
     g.players[0].turn_usage.clear()
     _march(g, answer=script(confirm=True, discard=lambda r: [m.hand[0].id]))  # (paying with a hand card)
-    assert m.hp == 3  # (wearing armor)
+    assert m.hp == 2  # (armor doesn't help any more)
 
     g = heroes("mao", None, None, None)
     m = g.players[0]

@@ -25,8 +25,8 @@ test("test room: switch to Zhou Yu, get a card, and False Letter lets you pick t
 
   await page.getByRole("button", { name: "Test", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Test room" });
-  await panel.locator('select[name="test-hero"]').selectOption("zhou_yu");
   await panel.getByRole("button", { name: "Switch hero" }).click();
+  await page.locator('.hero-chooser button[data-hero="zhou_yu"]').click();
   await expect(page.locator(".dock-self")).toContainText("Zhou Yu");
   await expect(page.locator(".log-panel")).toContainText("[Test] Tester becomes Zhou Yu");
 
@@ -165,8 +165,8 @@ test("test room: Jensen's Leather Jacket asks which armor, and the seat shows th
 
   await page.getByRole("button", { name: "Test", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Test room" });
-  await panel.locator('select[name="test-hero"]').selectOption("jensen_huang");
   await panel.getByRole("button", { name: "Switch hero" }).click();
+  await page.locator('.hero-chooser button[data-hero="jensen_huang"]').click();
   await expect(page.locator(".dock-self")).toContainText("Jensen Huang");
   await panel.locator('select[name="test-card"]').selectOption("dismantle");
   await panel.locator('select[name="test-suit"]').selectOption("spade");
@@ -211,8 +211,8 @@ test("test room: the Chairman's aura tokens show on the seat and Do Nothing, Win
 
   await page.getByRole("button", { name: "Test", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Test room" });
-  await panel.locator('select[name="test-hero"]').selectOption("chairman");
   await panel.getByRole("button", { name: "Switch hero" }).click();
+  await page.locator('.hero-chooser button[data-hero="chairman"]').click();
   await expect(page.locator(".dock-self")).toContainText("The Chairman");
   await panel.locator('input[name="test-tokens"]').fill("2");
   await panel.getByRole("button", { name: "Set tokens" }).click();

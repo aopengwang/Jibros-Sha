@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { cardTitle, heroName, kingdomName, SUIT_SYMBOL, useContent } from "../content";
+import { cardTitle, heroName, SUIT_SYMBOL, useContent } from "../content";
 import { t, tMaybe, useLang } from "../i18n";
 import { send } from "../net";
 import type { GameView, RoomInfo } from "../types";
 import { Button } from "../ui/Button";
+import { HeroChooser } from "./HeroPool";
 import s from "./TestPanel.module.css";
 
 const SUITS = ["spade", "heart", "club", "diamond"] as const;
-const KINGDOMS = ["wei", "shu", "wu", "qun", "red", "blue", "purple"];
 const TYPES = ["basic", "trick", "equipment"] as const;
 
 /**
@@ -21,7 +21,7 @@ export function TestPanel({ room, view, name }: { room: RoomInfo; view: GameView
   const [open, setOpen] = useState(false);
   const [seat, setSeat] = useState(view.you);
   const target = view.players[seat] ?? view.players[view.you];
-  const [hero, setHero] = useState(target.hero);
+  const [choosing, setChoosing] = useState(false);
   const [card, setCard] = useState("strike");
   const [suit, setSuit] = useState("any");
   const [hp, setHp] = useState(target.hp);
@@ -30,22 +30,15 @@ export function TestPanel({ room, view, name }: { room: RoomInfo; view: GameView
   const hasAura = target.skills.some((sk) => sk.id === "do_nothing_win");
 
   // Show the chosen player's current hero, HP and tokens whenever they (or the player) change.
-  useEffect(() => setHero(target.hero), [target.hero, seat]);
   useEffect(() => setHp(target.hp), [target.hp, seat]);
   useEffect(() => setTokens(aura), [aura, seat]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || choosing) return; // (Escape in the hero picker closes just the picker)
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [open]);
+  }, [open, choosing]);
 
-  const heroes = useMemo(() => {
-    const kingdoms = [...new Set([...KINGDOMS, ...content.heroes.map((h) => h.kingdom)])];
-    return kingdoms
-      .map((k) => ({ k, list: content.heroes.filter((h) => h.kingdom === k).sort((a, b) => a.name.localeCompare(b.name)) }))
-      .filter((g) => g.list.length);
-  }, [content.heroes]);
   const cards = useMemo(
     () =>
       TYPES.map((type) => ({
@@ -87,24 +80,25 @@ export function TestPanel({ room, view, name }: { room: RoomInfo; view: GameView
           </label>
 
           <div className={s.row}>
-            <label className={s.field}>
+            <div className={s.field}>
               <span>{t("test.hero")}</span>
-              <select value={hero} onChange={(e) => setHero(e.target.value)} name="test-hero">
-                {heroes.map((g) => (
-                  <optgroup key={g.k} label={kingdomName(g.k)}>
-                    {g.list.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name} ({h.max_hp})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            <Button shape="small" variant="primary" onClick={() => test({ action: "hero", seat, hero })}>
+              <span className="test-hero-now">{heroName(target.hero)}</span>
+            </div>
+            <Button shape="small" variant="primary" className="test-hero-open" onClick={() => setChoosing(true)}>
               {t("test.become")}
             </Button>
           </div>
+          {/* the same hero cards as the lobby's pool: click one to become that hero */}
+          <HeroChooser
+            open={choosing}
+            title={`${t("test.become")} · ${name(seat)}`}
+            current={target.hero}
+            onClose={() => setChoosing(false)}
+            onPick={(hero) => {
+              test({ action: "hero", seat, hero });
+              setChoosing(false);
+            }}
+          />
 
           <div className={s.row}>
             <label className={s.field}>

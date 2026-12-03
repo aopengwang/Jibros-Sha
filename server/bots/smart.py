@@ -1097,7 +1097,7 @@ class SmartBot:
             if li == 1:  # (1 maximum HP lost: fine unless it's what's keeping us alive)
                 return p.hp > k["mao.march_first_hp"]
             if li == 4:
-                return p.hp > k["mao.march_snow_hp"] or game.equip_in(p, EquipSlot.ARMOR) is not None
+                return p.hp > k["mao.march_snow_hp"]  # (1 HP lost, armor or not)
             return p.hp > k["mao.march_hp"] or li == 5
         return True  # eight_trigrams, guard the throne, profit from loss, rippling steps...
 

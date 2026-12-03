@@ -59,15 +59,7 @@ export function HeroPoolPicker({
     const enabled = !off.has(h.id);
     const cls = `${s.hero} ${enabled ? "" : `${s.off} is-off`} pool-hero`;
     const hpText = t("heroes.hp", { n: h.max_hp });
-    // health under the name: one jade bead per HP
-    const hp = (
-      <span className={`${s.hp} pool-hp`} role="img" aria-label={hpText} data-hp={h.max_hp}>
-        {Array.from({ length: h.max_hp }, (_, i) => (
-          <span key={i} className={s.bead} />
-        ))}
-      </span>
-    );
-    const face = <HeroFace hero={h.id} kingdom={h.kingdom} title={h.name} subtitle={hp} />;
+    const face = <HeroTile h={h} />;
     return (
       <li key={h.id}>
         <Tip content={<SkillsTip skills={h.skills} />} side="top">
@@ -115,6 +107,77 @@ export function HeroPoolPicker({
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** A small hero card with HP beads under the name (the lobby's pool, the test room's picker). */
+function HeroTile({ h }: { h: HeroInfo }) {
+  const hpText = t("heroes.hp", { n: h.max_hp });
+  // health under the name: one jade bead per HP
+  const hp = (
+    <span className={`${s.hp} pool-hp`} role="img" aria-label={hpText} data-hp={h.max_hp}>
+      {Array.from({ length: h.max_hp }, (_, i) => (
+        <span key={i} className={s.bead} />
+      ))}
+    </span>
+  );
+  return <HeroFace hero={h.id} kingdom={h.kingdom} title={h.name} subtitle={hp} />;
+}
+
+/**
+ * Pick one hero, laid out like the lobby's pool (classic and custom groups of small cards,
+ * skills on hover): the test room's "become this hero". `current` is marked.
+ */
+export function HeroChooser({
+  open,
+  title,
+  current,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  title: ReactNode;
+  current?: string;
+  onPick: (id: string) => void;
+  onClose: () => void;
+}) {
+  useLang();
+  const { heroes } = useContent();
+  const groups = [
+    { key: "classic", list: heroes.filter((h) => !h.custom) },
+    { key: "custom", list: heroes.filter((h) => h.custom) },
+  ].filter((g) => g.list.length);
+  return (
+    <Modal open={open} onClose={onClose} wide title={title}>
+      <div className={`${s.pool} hero-chooser`}>
+        {groups.map((g) => {
+          const name = t(g.key === "custom" ? "heroes.custom" : "heroes.classic");
+          return (
+            <div key={g.key} className={`${s.group} hero-group`} data-group={g.key} role="group" aria-label={name}>
+              <h3 className={s.groupTitle}>{name}</h3>
+              <ul className={s.grid}>
+                {g.list.map((h) => (
+                  <li key={h.id}>
+                    <Tip content={<SkillsTip skills={h.skills} />} side="top">
+                      <button
+                        type="button"
+                        className={`${s.hero} ${h.id === current ? s.current : ""} pool-hero`}
+                        data-hero={h.id}
+                        aria-label={`${h.name}, ${t("heroes.hp", { n: h.max_hp })}`}
+                        aria-pressed={h.id === current}
+                        onClick={() => onPick(h.id)}
+                      >
+                        <HeroTile h={h} />
+                      </button>
+                    </Tip>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </Modal>
   );
 }
 

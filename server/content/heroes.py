@@ -1774,12 +1774,14 @@ class SupplyChain(Skill):
 
 class Dementia(ActiveSkill):
     """Once per turn, in your play phase: discard a card from your hand, then reveal the top
-    card of the deck and use it straight away (you choose its targets). If it's a Dodge, or a
-    card you can't use right now (or you choose not to), it is discarded."""
+    card of the deck and use it straight away (you choose its targets). A Dodge or a Nullify
+    goes into your hand instead. Any other card you can't use right now (or choose not to) is
+    discarded."""
 
     name = "dementia"
     harmful = False
     min_cards = max_cards = 1
+    KEEP = ("dodge", "nullify")  # (cards for others' turns: saved for later)
 
     def activate(self, game, owner, cards, targets) -> Gen:
         yield from game.discard(owner.seat, list(cards), reason=self.name)
@@ -1790,7 +1792,9 @@ class Dementia(ActiveSkill):
         # face up, for everyone: what he "remembered" he was holding
         game._log("draw", seat=owner.seat, count=1, reason=self.name, cards=[card.to_dict()], shown=True)
         yield from game.move_cards([cid], Zone.HAND, owner.seat, reason=self.name)
-        opts = {} if card.name == "dodge" else game.play_options(owner, only=lambda c: c.id == cid)
+        if card.name in self.KEEP:
+            return  # it stays in his hand
+        opts = game.play_options(owner, only=lambda c: c.id == cid)
         answer = None
         if opts and owner.alive:
             answer = yield from game.ask(
@@ -1871,8 +1875,8 @@ class LongMarch(Skill):
     number of Li tokens:
     • 1, Xiang River: lose 1 maximum HP.
     • 2, Chishui River: discard your whole hand this turn.
-    • 3, Jinsha River: this march moves you 1 more place, and you draw 1 card.
-    • 4, Snow Mountains: lose 1 HP unless you wear armor.
+    • 3, Jinsha River: this march moves you 1 more place.
+    • 4, Snow Mountains: lose 1 HP.
     • 5, Grand Reunion: recover to full, then gain 1 (empty) maximum HP; discard your whole hand
       and draw 5 cards."""
 
@@ -1942,11 +1946,9 @@ class LongMarch(Skill):
             yield from game.change_max_hp(owner.seat, -1)
         elif li == 2:  # the Chishui River
             owner.turn_usage["_march_purge"] = True
-        elif li == 3:  # the Jinsha River (he has moved 2 places already)
-            yield from game.draw(owner.seat, 1, reason=self.name)
-        elif li == 4:  # the Snow Mountains
-            if game.equip_in(owner, EquipSlot.ARMOR) is None:
-                yield from game.lose_hp(owner.seat, 1, reason=self.name)
+        # (3, the Jinsha River: the extra place was the whole of it, moved above)
+        elif li == 4:  # the Snow Mountains: armor or not
+            yield from game.lose_hp(owner.seat, 1, reason=self.name)
         elif li == 5:  # the Grand Reunion
             game.set_portrait(owner.seat, "25000li")  # his second hero card: heroes/mao@25000li.png
             # healed to full first; then 1 more maximum HP, still to be filled

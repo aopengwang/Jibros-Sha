@@ -15,6 +15,20 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.4",
+    date: "2026-12-03",
+    en: [
+      "Mao's Long March: the Jinsha River (3rd Li) now only moves him 1 more place (no card drawn), and the Snow Mountains (4th Li) cost 1 HP whether or not he wears armor.",
+      "Biden's Dementia: a Dodge or Nullify turned up now goes into his hand instead of being thrown away.",
+      "Test room: switch heroes by clicking their cards, laid out like the lobby's hero list.",
+    ],
+    zh: [
+      "毛的长征：巧渡金沙江（第3枚“里”）现在只额外移动一位（不再摸牌）；雪山草地（第4枚“里”）无论有无防具都失去1点体力。",
+      "败登的老年痴呆：亮出的闪或无懈可击现在收入手牌，不再弃置。",
+      "测试房间：点击武将牌即可更换武将，布局与大厅的武将列表相同。",
+    ],
+  },
+  {
     version: "1.3",
     date: "2026-12-03",
     en: [

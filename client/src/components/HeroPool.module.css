@@ -93,6 +93,12 @@ button.hero:focus-visible {
   outline-offset: 2px;
 }
 
+/* the hero a player has now (the test room's picker): a gold ring */
+.current {
+  outline: 3px solid var(--ik-gold);
+  outline-offset: 2px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
