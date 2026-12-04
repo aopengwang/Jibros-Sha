@@ -15,6 +15,18 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.5",
+    date: "2026-12-04",
+    en: [
+      "Biden's Dementia has no limit: use it as many times as you like in your play phase.",
+      "On phones, the host can now add bots from the lobby.",
+    ],
+    zh: [
+      "败登的老年痴呆不再限次：出牌阶段可以使用任意次。",
+      "手机上，房主现在也可以在大厅添加电脑玩家。",
+    ],
+  },
+  {
     version: "1.4",
     date: "2026-12-03",
     en: [

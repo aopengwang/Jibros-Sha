@@ -116,6 +116,7 @@ class SmartBot:
         self.game_id: int | None = None
         self._swapped: tuple[int, int] | None = None  # (game, turn) we last changed armor in
         self._raiding: tuple[int, int] | None = None  # (game, turn) we started robbing hands in (Night Raid / Tax)
+        self._dementia_uses: tuple[tuple[int, int] | None, int] = (None, 0)  # ((game, turn), Dementias this turn)
 
     # ================================================================ entry
 
@@ -718,13 +719,21 @@ class SmartBot:
         if s == "leather_jacket":
             return self._jacket(game, me, opt)
         if s == "dementia":  # a spare card for a blind draw used on the spot
+            # (no limit on the skill: a bot stops after 4 a turn, so a turn can't drag on)
+            turn = (id(game), game.turn_number)
+            used = self._dementia_uses[1] if self._dementia_uses[0] == turn else 0
+            if used >= 4:
+                return None
             pool = list(opt.cards)
             if self.k["biden.dementia_keep_dodge"] and sum(1 for c in p.hand if c.name == "dodge") == 1:
                 pool = [c for c in pool if game.cards[c].name != "dodge"]
             if not pool:
                 return None
             pay = self._lowest(game, me, pool, 1)[0]
-            return Play(skill=s, cards=(pay,)) if self._value(game, me, pay) <= self.k["biden.dementia_max_value"] else None
+            if self._value(game, me, pay) > self.k["biden.dementia_max_value"]:
+                return None
+            self._dementia_uses = (turn, used + 1)
+            return Play(skill=s, cards=(pay,))
         return None
 
     def _dementia(self, game: Game, me: int, req: PlayRequest) -> Play | None:

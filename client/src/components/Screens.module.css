@@ -584,8 +584,9 @@
   .codeSeal {
     grid-template-columns: repeat(5, 30px);
   }
-  /* keep Start in reach: the seat count says how many are open */
-  .open {
+  /* keep Start in reach: the seat count says how many are open (only the host's
+     "Add bot" seat stays) */
+  .open:not(.addBot) {
     display: none;
   }
 }

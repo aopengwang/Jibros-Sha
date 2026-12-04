@@ -1773,13 +1773,14 @@ class SupplyChain(Skill):
 
 
 class Dementia(ActiveSkill):
-    """Once per turn, in your play phase: discard a card from your hand, then reveal the top
-    card of the deck and use it straight away (you choose its targets). A Dodge or a Nullify
+    """In your play phase, any number of times: discard a card from your hand, then reveal the
+    top card of the deck and use it straight away (you choose its targets). A Dodge or a Nullify
     goes into your hand instead. Any other card you can't use right now (or choose not to) is
     discarded."""
 
     name = "dementia"
     harmful = False
+    per_turn = None  # (no limit)
     min_cards = max_cards = 1
     KEEP = ("dodge", "nullify")  # (cards for others' turns: saved for later)
 
