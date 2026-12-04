@@ -107,7 +107,7 @@ KNOBS: list[Knob] = [
          "The Island: at this HP or lower, invite a wounded friend instead (they rest: both heal)."),
     # ---- Mao
     _int("mao.march_first_hp", 1, 0, 4, "Long March to the 1st token (lose 1 max HP) only above this HP."),
-    _int("mao.march_snow_hp", 2, 0, 4, "Long March to the 4th token (lose 1 HP without armor) only above this HP."),
+    _int("mao.march_snow_gear", 6, 0, 16, "Long March to the 4th token (all equipment discarded, recover 1 HP) only with equipment worth at most this in all."),
     _int("mao.march_hp", 1, 0, 4, "Long March to the other tokens only above this HP (the 5th: always)."),
     _int("mao.march_max_cost", 13, 3, 13, "Long March: only pay a card worth at most this (13: anything)."),
     Knob("mao.famine_score", 1.5, -1.0, 4.0, 0.25,

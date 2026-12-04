@@ -15,6 +15,18 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.6",
+    date: "2026-12-04",
+    en: [
+      "Kim's Nuclear Threat has no limit: use it as many times as you like in your play phase, even after it has gone off.",
+      "Mao's Long March: the Snow Mountains (4th Li) now discard all his equipment, then he recovers 1 HP.",
+    ],
+    zh: [
+      "金三胖的核威慑不再限次：出牌阶段可以使用任意次，引爆后也可以继续使用。",
+      "毛的长征：雪山草地（第4枚“里”）改为弃置装备区内所有牌，然后回复1点体力。",
+    ],
+  },
+  {
     version: "1.5",
     date: "2026-12-04",
     en: [

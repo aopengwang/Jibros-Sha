@@ -218,14 +218,14 @@ def test_milestones_two_three_four_and_five():
     g = heroes("mao", None, None, None)
     m = g.players[0]
     m.tokens["li"] = 3
+    m.hp = 2
     give(g, 0, "dodge", "dodge")
-    _march(g)  # 4: Snow Mountains: lose 1 HP
-    assert m.hp == 3  # (4 HP: lost 1)
-    equip(g, 0, "eight_trigrams")
-    m.tokens["li"] = 3
-    g.players[0].turn_usage.clear()
-    _march(g, answer=script(confirm=True, discard=lambda r: [m.hand[0].id]))  # (paying with a hand card)
-    assert m.hp == 2  # (armor doesn't help any more)
+    armor = equip(g, 0, "eight_trigrams")
+    horse = equip(g, 0, "plus_horse")
+    _march(g, answer=script(confirm=True, discard=lambda r: [m.hand[0].id]))  # 4: Snow Mountains (paying with a hand card)
+    assert m.equips == [] and g.location[armor][0] == g.location[horse][0] == Zone.DISCARD_PILE
+    assert m.hp == 3  # (all the gear gone, then 1 HP back)
+    assert_cards_conserved(g)
 
     g = heroes("mao", None, None, None)
     m = g.players[0]
@@ -247,11 +247,14 @@ def test_the_middle_milestones_work_over_a_whole_turn():
     for li, check in (
         (1, lambda g, m: m.hand == []),  # reaching 2: no hand left once the turn is over
         (2, lambda g, m: g.order == [3, 1, 0, 2]),  # reaching 3: moved twice
-        (3, lambda g, m: m.hp == m.max_hp - 1),  # reaching 4: no armor, 1 HP lost
+        (3, lambda g, m: m.equips == [] and m.hp == m.max_hp),  # reaching 4: gear gone, 1 HP back (to full)
     ):
         g = heroes("mao", None, None, None)
         m = g.players[0]
         m.tokens["li"] = li
+        if li == 3:
+            m.hp -= 1  # (hurt, and wearing armor: the Snow Mountains take it and heal him)
+            equip(g, 0, "eight_trigrams")
         give(g, 0, "dodge", "peach", "strike", "dodge")
         drive(g.take_turn(0), _yes)
         assert m.tokens["li"] == li + 1 and check(g, m), li

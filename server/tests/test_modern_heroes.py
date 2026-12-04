@@ -321,7 +321,7 @@ def test_nuclear_threat_hits_whoever_guessed_wrong_when_the_other_guessed_right(
     dmg = next(e for e in g.log if e["type"] == "damage")
     assert dmg["source"] == 0 and dmg["target"] == 1 and dmg["amount"] == 3
     assert [e["suit"] for e in g.log if e["type"] == "named_suit"] == ["spade", "heart"]
-    assert "nuclear_threat" not in active(g, 0)  # once per turn after a hit
+    assert "nuclear_threat" in active(g, 0)  # no limit: usable again straight away
 
     g = heroes("kim", None, None, None)
     g.players[0].max_hp = g.players[0].hp = 4  # (at his usual 3 HP the backfire would end the game)
@@ -332,26 +332,23 @@ def test_nuclear_threat_hits_whoever_guessed_wrong_when_the_other_guessed_right(
     assert_cards_conserved(g)
 
 
-def test_nuclear_threat_can_never_be_used_again_once_it_has_gone_off():
+def test_nuclear_threat_is_never_used_up_once_it_has_gone_off():
     g = heroes("kim", None, None, None)
     _nuke(g, Suit.SPADE, Suit.HEART, Suit.SPADE)
-    g.players[0].turn_usage.clear()  # (a later turn)
-    assert "nuclear_threat" not in active(g, 0)
-    assert "nuclear_threat" in view_for(g, 1)["players"][0]["spent"]  # shown as used up
+    assert "nuclear_threat" in active(g, 0)
+    assert "nuclear_threat" not in view_for(g, 1)["players"][0]["spent"]
 
 
 @pytest.mark.parametrize("kim, them, judged", [
     (Suit.SPADE, Suit.SPADE, Suit.SPADE),  # both right
     (Suit.SPADE, Suit.HEART, Suit.CLUB),  # both wrong
 ])
-def test_nuclear_threat_stand_off_does_nothing_and_waits_for_next_turn(kim, them, judged):
+def test_nuclear_threat_stand_off_does_nothing(kim, them, judged):
     g = heroes("kim", None, None, None)
     hp = [p.hp for p in g.players]
     _nuke(g, kim, them, judged)
     assert [p.hp for p in g.players] == hp and not [e for e in g.log if e["type"] == "damage"]
-    assert "nuclear_threat" not in active(g, 0)  # once per turn, even after a stand-off
-    g.players[0].turn_usage.clear()  # (his next turn)
-    assert "nuclear_threat" in active(g, 0)  # it never went off: usable again
+    assert "nuclear_threat" in active(g, 0)  # (no limit: try again)
 
 
 def _kim_blown_up(choose_player, cards=True):

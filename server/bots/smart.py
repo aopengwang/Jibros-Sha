@@ -117,6 +117,7 @@ class SmartBot:
         self._swapped: tuple[int, int] | None = None  # (game, turn) we last changed armor in
         self._raiding: tuple[int, int] | None = None  # (game, turn) we started robbing hands in (Night Raid / Tax)
         self._dementia_uses: tuple[tuple[int, int] | None, int] = (None, 0)  # ((game, turn), Dementias this turn)
+        self._nukes: tuple[tuple[int, int] | None, int] = (None, 0)  # ((game, turn), Nuclear Threats this turn)
 
     # ================================================================ entry
 
@@ -668,7 +669,13 @@ class SmartBot:
             t = weakest(es)
             # (it's a coin flip either way: worth it when we'd survive a backfire and it could kill)
             ok = p.hp > self.k["kim.nuke_my_hp"] and game.players[t].hp <= self.k["kim.nuke_their_hp"]
-            return Play(skill=s, targets=(t,)) if ok else None
+            # (no limit on the skill: a bot stops after 2 a turn)
+            turn = (id(game), game.turn_number)
+            used = self._nukes[1] if self._nukes[0] == turn else 0
+            if not ok or used >= 2:
+                return None
+            self._nukes = (turn, used + 1)
+            return Play(skill=s, targets=(t,))
         if s == "great_famine":  # starve the table when it hurts more enemies than friends
             hungry = [t for t in self._alive(game) if t != me
                       and not game.has_in_judge(game.players[t], "supply_shortage")]
@@ -1105,8 +1112,8 @@ class SmartBot:
             li = p.tokens.get("li", 0) + 1
             if li == 1:  # (1 maximum HP lost: fine unless it's what's keeping us alive)
                 return p.hp > k["mao.march_first_hp"]
-            if li == 4:
-                return p.hp > k["mao.march_snow_hp"]  # (1 HP lost, armor or not)
+            if li == 4:  # (all the gear goes, 1 HP comes back)
+                return sum(self._value(game, me, c.id) for c in p.equips) <= k["mao.march_snow_gear"]
             return p.hp > k["mao.march_hp"] or li == 5
         return True  # eight_trigrams, guard the throne, profit from loss, rippling steps...
 

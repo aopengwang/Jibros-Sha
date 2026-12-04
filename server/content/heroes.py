@@ -728,17 +728,14 @@ class FalseLetter(ActiveSkill):
 
 
 class NuclearThreat(ActiveSkill):
-    """Once per turn, in your play phase, while it hasn't gone off yet this game: choose
-    another player. You and they each secretly name a suit, then you judge. If exactly one of
-    you named the judgment card's suit, it goes off: the other takes 3 damage from them, and
-    Nuclear Threat can't be used again. If you both named it, or neither did, nothing
-    happens."""
+    """In your play phase, any number of times: choose another player. You and they each
+    secretly name a suit, then you judge. If exactly one of you named the judgment card's
+    suit, it goes off: the other takes 3 damage from them. If you both named it, or neither
+    did, nothing happens."""
 
     name = "nuclear_threat"
+    per_turn = None  # (no limit, and it's never used up)
     min_targets = max_targets = 1
-    EXPLODED = name  # (owner.marks: it went off, for good; clients show the skill as spent)
-    def can_activate(self, game, owner):
-        return not owner.marks.get(self.EXPLODED)
 
     def target_options(self, game, owner):
         return _others(game, owner)
@@ -756,9 +753,8 @@ class NuclearThreat(ActiveSkill):
         kim_right, their_right = picks[owner.seat] == suit, picks[t] == suit
         if kim_right != their_right:
             winner, loser = (owner.seat, t) if kim_right else (t, owner.seat)
-            owner.marks[self.EXPLODED] = True
             yield from game.damage(winner, loser, 3)
-        # (a stand-off: nothing happens, and the threat waits for Kim's next turn)
+        # (a stand-off: nothing happens)
 
 
 class HereditaryRule(Skill):
@@ -1877,7 +1873,7 @@ class LongMarch(Skill):
     • 1, Xiang River: lose 1 maximum HP.
     • 2, Chishui River: discard your whole hand this turn.
     • 3, Jinsha River: this march moves you 1 more place.
-    • 4, Snow Mountains: lose 1 HP.
+    • 4, Snow Mountains: discard all your equipment, then recover 1 HP.
     • 5, Grand Reunion: recover to full, then gain 1 (empty) maximum HP; discard your whole hand
       and draw 5 cards."""
 
@@ -1948,8 +1944,11 @@ class LongMarch(Skill):
         elif li == 2:  # the Chishui River
             owner.turn_usage["_march_purge"] = True
         # (3, the Jinsha River: the extra place was the whole of it, moved above)
-        elif li == 4:  # the Snow Mountains: armor or not
-            yield from game.lose_hp(owner.seat, 1, reason=self.name)
+        elif li == 4:  # the Snow Mountains: all the gear is left behind, and he recovers 1
+            if owner.equips:
+                yield from game.discard(owner.seat, [c.id for c in owner.equips], reason=self.name)
+            if owner.alive:
+                yield from game.recover(owner.seat, 1, source=owner.seat)
         elif li == 5:  # the Grand Reunion
             game.set_portrait(owner.seat, "25000li")  # his second hero card: heroes/mao@25000li.png
             # healed to full first; then 1 more maximum HP, still to be filled
