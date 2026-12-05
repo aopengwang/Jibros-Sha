@@ -94,19 +94,22 @@ def test_whats_up_beijing_needs_a_card_free_turn_and_the_lord():
 # ================================================================= Marks
 
 
-def test_communism_draws_when_others_gain_cards_while_short_of_hp():
-    g = heroes(None, "marks", None, None)  # 3 HP
-    drive(g.draw(0, 2), pass_all)
-    assert len(g.players[1].hand) == 1  # once per gain, however many cards it was
-    drive(g.draw(2, 1), pass_all)
-    drive(g.draw(3, 1), pass_all)
-    assert len(g.players[1].hand) == 3
-    drive(g.draw(2, 1), pass_all)
-    assert len(g.players[1].hand) == 3  # not below HP any more
-    g.players[1].hp = 4
-    g.players[1].max_hp = 4
-    drive(g.draw(0, 1), pass_all)
-    assert len(g.players[1].hand) == 4
+def test_communism_draws_when_others_gain_cards_outside_their_draw_phase_up_to_his_hp():
+    g = heroes(None, "marks", None, None)
+    m = g.players[1]
+    m.hp = m.max_hp = 5
+    drive(g.draw(0, 2, reason="ex_nihilo"), pass_all)
+    assert len(m.hand) == 1  # once per gain, however many cards it was
+    drive(g.draw(2, 1, reason="probabilistic_model"), pass_all)
+    drive(g.draw(0, 2), pass_all)  # (the draw phase's ordinary draw)
+    drive(g.phase_draw(g.players[3]), pass_all)
+    assert len(m.hand) == 2
+    drive(g.draw(2, 3), pass_all)  # (a draw phase with a skill's extra card, e.g. Dashing)
+    drive(g.draw(3, 1, reason="ex_nihilo"), pass_all)
+    drive(g.draw(2, 1, reason="ex_nihilo"), pass_all)
+    assert len(m.hand) == 5
+    drive(g.draw(3, 1, reason="ex_nihilo"), pass_all)
+    assert len(m.hand) == 5  # not below his HP any more
     assert [e for e in g.log if e["type"] == "skill" and e["skill"] == "communism"]
     assert_cards_conserved(g)
 
@@ -115,7 +118,7 @@ def test_communism_counts_any_gain_but_not_the_deal_or_his_own():
     g = heroes(None, "marks", None, None)
     drive(g.draw(0, 4, reason="deal"), pass_all)
     assert g.players[1].hand == []  # the opening deal
-    drive(g.draw(1, 1), pass_all)
+    drive(g.draw(1, 1, reason="ex_nihilo"), pass_all)
     assert len(g.players[1].hand) == 1  # his own draw sets nothing off
     horse = equip(g, 2, "plus_horse")
     drive(g.move_cards([horse], Zone.HAND, 2, reason="test"), pass_all)

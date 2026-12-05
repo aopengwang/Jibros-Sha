@@ -28,6 +28,7 @@ from engine import (
     ViewAs,
     Zone,
 )
+from engine.game import DRAW_PER_TURN
 from engine.model import Gen
 
 W, S, U, Q = Kingdom.WEI, Kingdom.SHU, Kingdom.WU, Kingdom.QUN
@@ -1080,8 +1081,9 @@ class WhatsUpBeijing(ActiveSkill, Skill):
 
 
 class Communism(Skill):
-    """Locked. Whenever another player gains cards in any way (after the opening deal), if you
-    have fewer hand cards than your HP, draw 1 card."""
+    """Locked. Whenever another player gains cards other than by their draw phase's ordinary
+    draw (a trick such as Something from Nothing, a skill that grants cards, taking a card
+    from someone...), if you have fewer hand cards than your HP, draw 1 card."""
 
     name = "communism"
     locked = True
@@ -1090,9 +1092,12 @@ class Communism(Skill):
     def can_trigger(self, game, owner, event, moved):
         return (
             moved.to == Zone.HAND and moved.owner != owner.seat and moved.reason != "deal"
+            # (the draw phase's own 2 cards don't count; a skill's extra cards in it do: drawn
+            # on their own (Probabilistic Model) or added to that draw (Dashing, 25,000 li))
+            and (moved.reason != "draw" or len(moved.card_ids) > DRAW_PER_TURN)
             # (taking back a card of their own, e.g. their equipment, isn't gaining one)
             and any(seat != moved.owner for _, seat in moved.sources)
-            and len(owner.hand) < owner.hp
+            and len(owner.hand) < owner.hp  # (up to his HP in hand)
         )
 
     def on_trigger(self, game, owner, event, moved) -> Gen:

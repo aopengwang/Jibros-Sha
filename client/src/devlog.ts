@@ -22,12 +22,14 @@ export const DEVLOG: DevLogEntry[] = [
       "Sam Altman's RAM Overflow: RAM sticks spill out of the top of his card each time he gains one.",
       "Bigger whale for Mr. Liang's Distillation and a bigger pixel buddy for Dario; Donald's sanction seal is easier to read.",
       "Fake Death now floats on your own turn too, and Diddy's golden glow stays on during his turn.",
+      "Marks' Communism: no longer set off by the 2 cards everyone draws in their draw phase; anything else counts (a trick, a skill's cards, taking cards), while he has fewer cards than his HP.",
     ],
     zh: [
       "杰弗里的小岛：离岛角色的卡牌底部出现整片海滩，有棕榈树、小屋、遮阳伞和螃蟹。",
       "奥特曼的内存溢出：每获得一根内存条，就有内存条从他的卡牌顶部溢出。",
       "梁武锋蒸馏的鲸鱼与达里奥的像素小伙伴变大了；川建国的制裁印章更清晰易读。",
       "诈死在自己的回合也会漂浮；滴滴的金光在他的回合也不会消失。",
+      "马克思的共产主义：其他角色摸牌阶段正常摸的两张牌不再触发；其他获得牌的方式（锦囊、技能给予、获得他人的牌等）均可触发，仍需手牌数小于体力值。",
     ],
   },
   {
