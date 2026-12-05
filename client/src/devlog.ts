@@ -15,6 +15,12 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.8",
+    date: "2026-12-05",
+    en: ["Mr. Liang's whale and Sam Altman's Probabilistic Model spin now use their real pictures."],
+    zh: ["梁武锋的鲸鱼与奥特曼的概率模型旋转动画现在使用正式图片。"],
+  },
+  {
     version: "1.7",
     date: "2026-12-05",
     en: [
