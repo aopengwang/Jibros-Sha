@@ -191,3 +191,51 @@ def test_discard_down_to_hp():
     drive(g.phase_discard(g.players[0]), agent)
     assert seen == [2]
     assert len(g.players[0].hand) == 4
+
+
+def test_an_end_turn_clicked_by_mistake_can_go_back_to_the_play_phase():
+    from engine import Phase
+    from engine.driver import drive
+
+    from .helpers import give
+    from .test_heroes import heroes
+
+    g = heroes(None, None, None, None)
+    p = g.players[0]
+    give(g, 0, "dodge", "dodge", "dodge", "dodge", "dodge", "dodge", "dodge")
+    asked = []
+
+    def answer(req):
+        asked.append((req.kind, getattr(req, "can_undo", None)))
+        if req.kind == "discard":
+            return "back" if len(asked) == 2 else req.default()
+        return None if req.kind == "play" else req.default()
+
+    g.current = 0
+    g.phase = Phase.PLAY
+    g._passed_at = None
+    drive(g.phase_play(p), answer)
+    g.phase = Phase.DISCARD
+    g._log("phase", seat=0, phase="discard")
+    drive(g.phase_discard(p), answer)
+    # end turn, "back", the play phase again, then the discard for real (still undoable)
+    assert asked == [("play", None), ("discard", True), ("play", None), ("discard", True)]
+    assert len(p.hand) == g.hand_limit(p)
+
+
+def test_no_going_back_once_something_has_happened_since():
+    from engine import Phase
+    from engine.driver import drive
+
+    from .helpers import give
+    from .test_heroes import heroes
+
+    g = heroes(None, None, None, None)
+    p = g.players[0]
+    give(g, 0, "dodge", "dodge", "dodge", "dodge", "dodge", "dodge", "dodge")
+    g.current, g.phase = 0, Phase.DISCARD
+    g._passed_at = len(g.log)
+    g._log("skill", seat=0, skill="bide_time")  # (a skill went off as the play phase ended)
+    undo = []
+    drive(g.phase_discard(p), lambda r: (undo.append(r.can_undo), r.default())[1])
+    assert undo == [False]

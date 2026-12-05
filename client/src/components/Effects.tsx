@@ -14,6 +14,14 @@ import { longMarch } from "../fx/longMarch";
 import { nap, napSound } from "../fx/nap";
 import napStyles from "../fx/Nap.module.css";
 import { huh, huhSound } from "../fx/huh";
+import { WHALE_SVG, whale, whaleSound } from "../fx/whale";
+import { artUrl } from "../art";
+import { probSpin, probSpinSound } from "../fx/probSpin";
+import { distill, distillSound } from "../fx/distill";
+import { safetyJail, safetySound, tokenRain, tokenResetSound } from "../fx/claude";
+import { gpuFlySound, gpuToDeck, honeypot, honeypotSound, jacket, jacketSound } from "../fx/jensen";
+import { nukeResult, nukeResultSound } from "../fx/nukeResult";
+import { nukeStrike, nukeStrikeSound } from "../fx/nukeStrike";
 import { seatSwap } from "../fx/seats";
 import { EMBLEMS, emblem } from "../fx/emblem";
 import { missile } from "../fx/missile";
@@ -48,7 +56,7 @@ type Fx =
   | { id: number; kind: "flight"; card: LogEntry["card"]; from: Pt; to: Pt; scale?: number; opacity?: number; slot: string; ghost: boolean }
   | { id: number; kind: "line"; from: Pt; to: Pt }
   | { id: number; kind: "number"; at: Pt; text: string; heal: boolean }
-  | { id: number; kind: "skill"; at: Pt; char: string; title: string; delay: number; gear: boolean }
+  | { id: number; kind: "skill"; at: Pt; char: string; img?: string; title: string; delay: number; gear: boolean }
   | { id: number; kind: "banner"; text: string }
   // a card changing hands: face up if you may see it, else face down
   // (toPile: flying onto the discard pile, which shows the card only once it has landed)
@@ -116,7 +124,11 @@ export function launchedHit(log: LogEntry[], i: number): boolean {
 }
 
 // Skills whose own animation replaces the usual seal (SpaceX's rocket, the Chairman's aura).
-const OWN_EFFECT = new Set(["spacex", "aura_farmer", "do_nothing_win", "communism", "sharing", ...Object.keys(EMBLEMS)]);
+/** Skills whose seal shows a picture instead of a character (DeepSeek: the whale, art/fx/whale.png or ours). */
+const SEAL_IMG: Record<string, () => string> = {
+  deepseek: () => artUrl("fx", "whale") ?? `data:image/svg+xml,${encodeURIComponent(WHALE_SVG.trim())}`,
+};
+const OWN_EFFECT = new Set(["probabilistic_model", "distillation", "spacex", "aura_farmer", "do_nothing_win", "communism", "sharing", ...Object.keys(EMBLEMS)]);
 // Marks' skills: the hammer and sickle flashes on his card.
 const MARKS = new Set(["communism", "sharing"]);
 const MAX_LIVE = 40; // fast bot games: drop effects rather than pile them up (a deal to 8 is 32 cards)
@@ -362,6 +374,15 @@ export function Effects({
       // Biden: nods off (zzz) / wakes up (Sleepy Joe)
       if (e.type === "token" && e.token === "asleep" && e.delta !== 0) mao.push(i);
       if (e.type === "skill" && e.skill === "dementia") mao.push(i); // Biden, confused: "?"
+      if (e.type === "skill" && e.skill === "deepseek") mao.push(i); // Mr. Liang: the whale dives into the deck
+      // Mr. Liang's Distillation: the whale fetches the trick from their card
+      if (e.type === "skill" && e.skill === "distillation" && typeof e.of === "number") mao.push(i);
+      // Jensen: the jacket goes on his card / the spy takes three GPUs
+      if (e.type === "skill" && (e.skill === "leather_jacket" || e.skill === "honeypot")) mao.push(i);
+      // Dario: the pixel buddy jails the target's card (Safety) / smiles under falling tokens
+      if (e.type === "skill" && (e.skill === "safety" || e.skill === "token_reset")) mao.push(i);
+      if (e.type === "skill" && e.skill === "probabilistic_model") mao.push(i); // Sam: his picture spins on the deck
+      if (e.type === "nuke_result") mao.push(i); // Kim's Nuclear Threat: both suits, the card, who won
       if (e.type === "swap_places" && Array.isArray(e.order)) mao.push(i); // the seating plan
     }
     // Sounds play even with reduced motion (that setting is about movement, not audio).
@@ -450,6 +471,61 @@ export function Effects({
         stage.current!.add({ run: () => huh(el, d.seat), skip: huhSound });
         continue;
       }
+      if (d.type === "skill" && d.skill === "deepseek") {
+        stage.current!.add({ run: () => whale(el), skip: whaleSound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "safety") {
+        const on = Array.isArray(d.targets) && d.targets.length ? d.targets[0] : d.seat;
+        stage.current!.add({ run: () => safetyJail(el, d.seat, on), skip: safetySound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "token_reset") {
+        stage.current!.add({ run: () => tokenRain(el, d.seat), skip: tokenResetSound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "leather_jacket") {
+        stage.current!.add({ run: () => jacket(el, d.seat), skip: jacketSound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "honeypot") {
+        stage.current!.add({ run: () => honeypot(el, d.seat), skip: honeypotSound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "distillation") {
+        stage.current!.add({ run: () => distill(el, d.seat, d.of, d.trick), skip: distillSound });
+        continue;
+      }
+      if (d.type === "skill" && d.skill === "probabilistic_model") {
+        stage.current!.add({ run: () => probSpin(el), skip: probSpinSound });
+        continue;
+      }
+      if (d.type === "nuke_result") {
+        const winner = typeof d.winner === "number" ? d.winner : null;
+        const show = {
+          kim: d.seat,
+          target: d.target,
+          suits: d.suits ?? {},
+          card: d.card,
+          winner,
+          name: (seat: number) => (seat === you ? t("name.you") : nameOf ? nameOf(seat) : String(seat)),
+          words: {
+            title: t("nuke.title"),
+            named: t("nuke.named"),
+            judged: t("nuke.judged"),
+            wins: t("nuke.wins", { name: "{name}" }),
+            standOff: t("nuke.standOff"),
+          },
+          zh: getLang() === "zh",
+        };
+        stage.current!.add({ run: () => nukeResult(el, show), skip: () => nukeResultSound(winner) });
+        // it went off: the warhead flies from the middle of the board to the loser's card
+        if (winner != null) {
+          const loser = winner === d.seat ? d.target : d.seat;
+          stage.current!.add({ run: () => nukeStrike(el, loser), skip: nukeStrikeSound });
+        }
+        continue;
+      }
       if (d.type === "famine") {
         const show = { targets: Array.isArray(d.targets) ? d.targets : [], title: t("fx.famine"), zh: getLang() === "zh" };
         stage.current!.add({ run: () => famine(el, show), skip: () => play("boom") });
@@ -514,6 +590,8 @@ export function Effects({
         show.cardEl = face ? (face.cloneNode(true) as Element) : null;
         show.cardSize = box?.width ? { w: box.width / zoom, h: box.height / zoom } : null;
         stage.current!.add({ run: () => judgment(el, show), skip: () => play(show.hit ? "judgeHit" : "judgeMiss") });
+        // Supply Chain came up black: a GPU flies off Jensen's card into the deck
+        if (d.reason === "supply_chain" && d.hit) stage.current!.add({ run: () => gpuToDeck(el, d.seat), skip: gpuFlySound });
         continue;
       }
       const release = holdDeath(d.seat); // before this paints: the victim falls on impact
@@ -545,6 +623,7 @@ export function Effects({
         kind: "skill",
         at,
         char: sealChar(gear ? "card" : "skill", id, "last"),
+        img: SEAL_IMG[id]?.(),
         title: gear ? cardTitle(id) : skillTitle(id),
         delay: n * SKILL_STAGGER,
         gear,
@@ -610,6 +689,8 @@ export function Effects({
       if (e.type === "skill" && e.skill === "aura_farmer") void aura(el, e.seat, "small");
       // (these have their own effects instead of a seal)
       if (e.type === "skill" && typeof e.skill === "string" && !OWN_EFFECT.has(e.skill)) cast(e.seat, e.skill);
+      // (Distillation: the whale fetches the trick, and its name is stamped on his card too)
+      if (e.type === "skill" && e.skill === "distillation") cast(e.seat, e.skill);
       if ((e.type === "use" || e.type === "respond") && typeof e.via === "string" && !OWN_EFFECT.has(e.via)) cast(e.seat, e.via);
       const marks = e.type === "skill" ? e.skill : e.type === "use" || e.type === "respond" ? e.via : null;
       if (typeof marks === "string" && MARKS.has(marks)) void hammer(el, e.seat);
@@ -840,7 +921,7 @@ export function Effects({
           return (
             <span key={f.id} className={`${s.cast} ${f.gear ? s.gear : ""} skill-cast`} style={style} data-title={f.title}>
               <span className={s.castSeal} lang="zh-CN">
-                {f.char}
+                {f.img ? <img className={s.castImg} src={f.img} alt="" /> : f.char}
               </span>
               <span className={s.castName} lang={getLang() === "zh" ? "zh-CN" : undefined}>
                 {f.title}

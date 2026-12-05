@@ -82,6 +82,8 @@ def parse_answer(req: Request, raw: Any) -> Any:
             return raw
         return _int(raw)
     if kind == "discard":
+        if raw == "back" and getattr(req, "can_undo", False):
+            return "back"
         return list(_ints(raw))
     if kind == "confirm":
         if not isinstance(raw, bool):

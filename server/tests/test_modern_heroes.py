@@ -321,6 +321,11 @@ def test_nuclear_threat_hits_whoever_guessed_wrong_when_the_other_guessed_right(
     dmg = next(e for e in g.log if e["type"] == "damage")
     assert dmg["source"] == 0 and dmg["target"] == 1 and dmg["amount"] == 3
     assert [e["suit"] for e in g.log if e["type"] == "named_suit"] == ["spade", "heart"]
+    # the result for the table's panel: both suits, the card, the winner (before the damage)
+    res = next(e for e in g.log if e["type"] == "nuke_result")
+    assert res["seat"] == 0 and res["target"] == 1 and res["winner"] == 0
+    assert res["suits"] == {"0": "spade", "1": "heart"} and res["card"]["suit"] == "spade"
+    assert g.log.index(res) < g.log.index(dmg)
     assert "nuclear_threat" in active(g, 0)  # no limit: usable again straight away
 
     g = heroes("kim", None, None, None)
@@ -641,6 +646,9 @@ def test_distillation_copies_another_players_trick_for_any_card():
     assert a in hand_ids(g, 1)  # (one card paid: the Nullify is kept)
     copy = [e for e in g.log if e["type"] == "use"][1]
     assert copy["seat"] == 1 and copy["card"]["name"] == "ex_nihilo" and copy["via"] == "distillation"
+    # (the table's whale: it fetches the trick from the player who used it)
+    fetch = next(e for e in g.log if e["type"] == "skill" and e["skill"] == "distillation")
+    assert fetch["seat"] == 1 and fetch["of"] == 0 and fetch["trick"] == "ex_nihilo"
     (x,) = give(g, 0, "ex_nihilo")  # once per turn
     asked = []
     drive(g.use_card(0, x, []), script(choose_card=lambda r: asked.append(r)))

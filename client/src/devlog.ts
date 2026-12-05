@@ -15,6 +15,24 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.7",
+    date: "2026-12-05",
+    en: [
+      "4-player games are back to 1 Lord, 1 Loyalist and 2 Rebels (the Lord still gets no extra HP at 4 players).",
+      "Ended your turn by mistake? If you have to discard, a \"Back to play\" button takes you back to your play phase (as long as nothing else has happened yet).",
+      "Kim's Nuclear Threat: a red-alert showdown to pick your suit, a result panel with both suits and the judgment, and on a hit a nuke flies across the board and goes off in a mushroom cloud.",
+      "New animations: Mr. Liang's whale (DeepSeek, Distillation), Sam Altman's RAM tokens and Probabilistic Model spin, Jensen Huang's jacket, spy and GPUs, Dario's little pixel buddy, and Diddy stays golden while his Golden Baby Oil lasts.",
+      "Long skill descriptions now scroll inside their pop-up.",
+    ],
+    zh: [
+      "四人局恢复为1主公、1忠臣、2反贼（四人局主公仍不额外加体力）。",
+      "误点结束回合？若需要弃牌，可以点“返回出牌”回到出牌阶段（只要期间没有发生其他事情）。",
+      "金三胖的核威慑：红色警报对决界面选择花色，结果面板展示双方花色与判定牌；若命中，核弹飞越牌桌并升起蘑菇云。",
+      "新动画：梁武锋的鲸鱼（深度求索、蒸馏），奥特曼的内存条标记与概率模型旋转，黄仁勋的皮衣、间谍与显卡，达里奥的像素小伙伴，以及滴滴在黄金婴儿油生效期间保持金光闪闪。",
+      "较长的技能描述现在可以在弹窗内滚动。",
+    ],
+  },
+  {
     version: "1.6",
     date: "2026-12-04",
     en: [

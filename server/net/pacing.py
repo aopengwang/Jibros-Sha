@@ -14,7 +14,6 @@ MAX_PAUSE = 8.0  # seconds: a busy moment never stalls the table longer than thi
 
 # Skills that strike an emblem on a card (client/src/fx/emblem.ts EMBLEMS).
 EMBLEM_SKILLS = frozenset({
-    "safety", "token_reset", "probabilistic_model", "leather_jacket", "honeypot", "supply_chain",
     "the_island", "fake_death", "gigafactory", "tax",
 })
 EMBLEM_MS = 1300
@@ -24,6 +23,16 @@ LAUNCH_MS = 3000  # launch.ts
 AURA_BIG_MS = 1700  # aura.ts
 HAMMER_MS = 1100  # hammer.ts (Marks)
 HUH_MS = 1300  # huh.ts: Biden's Dementia, question marks over his card
+WHALE_MS = 1500  # whale.ts: Mr. Liang's DeepSeek, a whale diving into the draw pile
+DISTILL_MS = 1700  # distill.ts: Mr. Liang's Distillation, the whale fetches the trick
+JACKET_MS = 1300  # jensen.ts: Leather Jacket, the jacket put on his card
+HONEYPOT_MS = 2000  # jensen.ts: Honeypot, the spy takes three GPUs
+GPU_FLY_MS = 1000  # jensen.ts: Supply Chain came up black, a GPU flies into the deck
+SAFETY_MS = 1800  # claude.ts: Dario's Safety, the pixel buddy jails the target's card
+RESET_MS = 1600  # claude.ts: Token Reset, the buddy smiles under a rain of tokens
+SPIN_MS = 900  # probSpin.ts: Sam's Probabilistic Model, his picture spinning on the draw pile
+NUKE_RESULT_MS = 2000  # nukeResult.ts: Kim's Nuclear Threat, both suits, the card, who won
+NUKE_STRIKE_MS = 1500  # nukeStrike.ts: it went off, the warhead's flight and the mushroom cloud
 NAP_MS = 1400  # nap.ts: Biden falls asleep (zzz) / wakes up
 FAMINE_MS = 2600
 SWAP_MS = 1800  # seats.ts: the seating circle, two players changing places  # famine.ts (Mao's Great Famine: drought cracks the table)
@@ -40,6 +49,10 @@ def moment_ms(e: dict[str, Any]) -> int:
         return KILL_MS
     if t == "famine":
         return FAMINE_MS
+    if t == "nuke_result":  # (then, if someone won, the strike on the loser)
+        return NUKE_RESULT_MS + (NUKE_STRIKE_MS if e.get("winner") is not None else 0)
+    if t == "judge_result" and e.get("reason") == "supply_chain" and e.get("hit"):
+        return GPU_FLY_MS
     if t == "swap_places":
         return SWAP_MS
     if t == "milestone":
@@ -61,6 +74,20 @@ def moment_ms(e: dict[str, Any]) -> int:
             return HAMMER_MS
         if s == "dementia":
             return HUH_MS
+        if s == "deepseek":
+            return WHALE_MS
+        if s == "safety":
+            return SAFETY_MS
+        if s == "token_reset":
+            return RESET_MS
+        if s == "leather_jacket":
+            return JACKET_MS
+        if s == "honeypot":
+            return HONEYPOT_MS
+        if s == "distillation":
+            return DISTILL_MS
+        if s == "probabilistic_model":
+            return SPIN_MS
     return 0
 
 

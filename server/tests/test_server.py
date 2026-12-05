@@ -729,6 +729,11 @@ def test_art_manifest_lists_dropped_in_images(tmp_path):
         (art / "heroes" / "donald@dodged_a_bullet.png").write_bytes(b"\x89PNG2")
         alt = client.get("/api/art").json()["heroes"]["donald@dodged_a_bullet"]
         assert client.get(alt).content == b"\x89PNG2"
+        # an animation's image (fx/whale.png: Mr. Liang's DeepSeek)
+        (art / "fx").mkdir()
+        (art / "fx" / "whale.png").write_bytes(b"\x89PNG3")
+        fx = client.get("/api/art").json()["fx"]["whale"]
+        assert fx.startswith("/art/fx/whale.png?v=") and client.get(fx).content == b"\x89PNG3"
 
 
 def test_music_manifest_lists_dropped_in_tracks(tmp_path):

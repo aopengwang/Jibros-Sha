@@ -47,9 +47,10 @@ SFX_DIR = Path(os.environ.get("SGS_SFX_DIR") or Path(__file__).resolve().parents
 
 
 def art_manifest(art_dir: Path) -> dict[str, dict[str, str]]:
-    """{"cards": {id: url}, "heroes": {id: url}} for every image present. The url carries
-    the file's modification time, so a replaced image isn't served stale from cache."""
-    out: dict[str, dict[str, str]] = {"cards": {}, "heroes": {}}
+    """{"cards": {id: url}, "heroes": {id: url}, "fx": {name: url}} for every image present
+    (fx: images an animation uses in place of its built-in drawing, e.g. fx/whale.png). The url
+    carries the file's modification time, so a replaced image isn't served stale from cache."""
+    out: dict[str, dict[str, str]] = {"cards": {}, "heroes": {}, "fx": {}}
     for kind in out:
         folder = art_dir / kind
         if not folder.is_dir():

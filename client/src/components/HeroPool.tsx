@@ -132,17 +132,21 @@ export function HeroChooser({
   open,
   title,
   current,
+  ids,
   onPick,
   onClose,
 }: {
   open: boolean;
   title: ReactNode;
   current?: string;
+  /** only these heroes (the animation lab: heroes with animations of their own) */
+  ids?: string[];
   onPick: (id: string) => void;
   onClose: () => void;
 }) {
   useLang();
-  const { heroes } = useContent();
+  const all = useContent().heroes;
+  const heroes = ids ? all.filter((h) => ids.includes(h.id)) : all;
   const groups = [
     { key: "classic", list: heroes.filter((h) => !h.custom) },
     { key: "custom", list: heroes.filter((h) => h.custom) },

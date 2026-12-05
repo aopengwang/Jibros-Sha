@@ -253,6 +253,7 @@ test("launched Strikes fire a missile at the target; ordinary ones don't", async
   expect(heard.indexOf("boom")).toBeGreaterThan(heard.indexOf("missile"));
 
   // an ordinary Strike: no missile
+  await page.getByRole("button", { name: "Game board" }).click();
   await page.getByLabel("Effect").selectOption("strike");
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(page.locator(".fx-layer > *").first()).toBeAttached();

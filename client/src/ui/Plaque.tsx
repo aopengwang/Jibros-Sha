@@ -157,7 +157,21 @@ const TOKEN_CHAR: Record<string, string> = {
   asleep: "睡", li: "里",
 };
 /** Tokens that stack: their count shows on the chip. */
-const COUNTED = new Set(["aura", "li"]);
+const COUNTED = new Set(["aura", "li", "ram"]);
+
+/** Tokens drawn as a little picture instead of a seal character. */
+const TOKEN_ICON: Record<string, ReactNode> = {
+  // Sam Altman's RAM Overflow: a RAM stick (green board, black chips, gold pins, the notch)
+  ram: (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M2 7h20v9h-9.2v-1.6h-1.6V16H2z" fill="#2f8a4a" stroke="#0e2a18" strokeWidth="1" strokeLinejoin="round" />
+      <rect x="4" y="9" width="3.4" height="4" rx="0.5" fill="#15171a" />
+      <rect x="8.6" y="9" width="3.4" height="4" rx="0.5" fill="#15171a" />
+      <rect x="13.8" y="9" width="3.4" height="4" rx="0.5" fill="#15171a" />
+      <path d="M3.6 16v2.4M5.6 16v2.4M7.6 16v2.4M9.6 16v2.4M14.4 16v2.4M16.4 16v2.4M18.4 16v2.4M20.4 16v2.4" stroke="#e8c45a" strokeWidth="1.2" />
+    </svg>
+  ),
+};
 
 /**
  * Two kinds of chips (the server keeps both in a player's `tokens`):
@@ -182,7 +196,7 @@ function TokenChip({ k, n, marker }: { k: string; n: number; marker: boolean }) 
         aria-label={label}
         lang="zh-CN"
       >
-        {TOKEN_CHAR[k] ?? title.slice(0, 1)}
+        {TOKEN_ICON[k] ?? TOKEN_CHAR[k] ?? title.slice(0, 1)}
         {COUNTED.has(k) && <span className={s.tokenCount}>{n}</span>}
       </span>
     </Tip>
@@ -415,6 +429,8 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
   const ghost = p.alive && (p.tokens?.playing_dead ?? 0) > 0;
   // Sleepy Joe: asleep, the hero card lies face down (dark, the art barely showing)
   const asleep = p.alive && (p.tokens?.asleep ?? 0) > 0;
+  // Golden Baby Oil: Diddy stays shiny (a gold glow, light sweeping over the card) while it lasts
+  const golden = p.alive && (p.tokens?.golden_oil ?? 0) > 0;
   // what's happening to this seat, as a tag on the card's bottom edge (most urgent first)
   const status: { key: string; text: string } | null = !p.alive
     ? null
@@ -437,7 +453,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
       role={p.role}
       judge={p.judge}
       className={
-        [beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : "", asleep ? `${s.faceDown} face-down` : ""]
+        [beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : "", asleep ? `${s.faceDown} face-down` : "", golden ? `${s.golden} golden` : ""]
           .join(" ")
           .trim() || undefined
       }
@@ -467,6 +483,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
         ) : undefined
       }
     >
+      {golden && <span className={`${s.goldSheen} golden-sheen`} aria-hidden="true" />}
       {p.alive && <Tokens tokens={p.tokens} />}
       {!p.alive &&
         (p.role && ROLE_CHAR[p.role] ? (

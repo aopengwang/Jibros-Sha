@@ -176,6 +176,12 @@ export function describe(e: LogEntry, name: (seat: number | null | undefined) =>
       return line(t("log.redirect", { name: name(e.seat), card: cardText(e.card), target: name(e.target) }), "skill");
     case "arrange":
       return line(t("log.arrange", { name: name(e.seat), top: e.top, bottom: e.bottom }));
+    case "nuke_result":
+      return line(
+        e.winner == null
+          ? t("log.nukeStandOff", { card: cardText(e.card) })
+          : t("log.nukeWins", { name: name(e.winner), card: cardText(e.card) }),
+      );
     case "named_suit":
       return line(t("log.namedSuit", { name: name(e.seat), suit: tMaybe(`opt.${e.suit}`) ?? e.suit }));
     case "reshuffle":

@@ -546,6 +546,74 @@
   animation: ghostDrift 3.2s ease-in-out infinite;
 }
 
+/* Golden Baby Oil: Diddy stays shiny while it lasts (a warm gold glow, the art gilded, and a
+   band of light sweeping across the card now and then) */
+.golden {
+  box-shadow: 0 0 0 2px rgba(255, 214, 90, 0.9), 0 0 18px rgba(255, 196, 40, 0.75);
+  animation: goldGlow 2.4s ease-in-out infinite;
+}
+.golden > :first-child {
+  filter: sepia(0.35) saturate(1.5) brightness(1.08);
+}
+.goldSheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 30%, rgba(255, 230, 140, 0.18), transparent 70%);
+  mix-blend-mode: screen;
+}
+.goldSheen::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -70%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 246, 200, 0.85), transparent);
+  transform: rotate(18deg);
+  animation: goldSweep 2.6s ease-in-out infinite;
+}
+.goldSheen::after {
+  content: "✦";
+  position: absolute;
+  left: 22%;
+  top: 30%;
+  color: #fff6c8;
+  font-size: 14px;
+  text-shadow: 0 0 6px #ffd23a;
+  animation: goldTwinkle 2.6s ease-in-out infinite;
+}
+@keyframes goldGlow {
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 230, 130, 1), 0 0 30px rgba(255, 200, 50, 0.95);
+  }
+}
+@keyframes goldSweep {
+  0%,
+  45% {
+    left: -70%;
+  }
+  85%,
+  100% {
+    left: 130%;
+  }
+}
+@keyframes goldTwinkle {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(1.2) rotate(45deg);
+  }
+}
+
 /* Sleepy Joe: face down until the next turn (the card's back: dark lacquer over the art) */
 .faceDown > :first-child {
   /* (just the art: the Zs, name and seals on top stay bright) */
@@ -823,7 +891,10 @@ button.slot {
   .island,
   .sea,
   .palm,
-  .ghost {
+  .ghost,
+  .golden,
+  .goldSheen::before,
+  .goldSheen::after {
     animation: none;
   }
 }

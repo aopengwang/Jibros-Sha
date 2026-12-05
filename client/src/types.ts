@@ -181,6 +181,8 @@ export interface DiscardReq extends Base {
   reason: string;
   about?: number | null; // a skill may use it to pick cards for another use (False Letter: whom they go to)
   context?: Record<string, unknown>;
+  /** just after ending the play phase (nothing happened since): may answer "back" to return to it */
+  can_undo?: boolean;
 }
 
 export interface ChooseCardReq extends Base {

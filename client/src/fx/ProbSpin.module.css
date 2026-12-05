@@ -1,0 +1,77 @@
+/* Sam Altman's Probabilistic Model (probSpin.ts): his picture on top of the draw pile. The root
+   sits on the pile's centre; --life is the whole length (~2 s at the table's speed): it pops in,
+   holds still for the first quarter (~0.5 s), spins fast and slows to a stop, then fades. */
+.spin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  opacity: 0;
+  filter: drop-shadow(0 0 10px rgba(170, 120, 255, 0.75)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+  animation: spin var(--life) linear forwards;
+}
+
+.body svg,
+.pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* a dropped-in image (art/fx/probabilistic_model.png): fits the box, keeping its shape */
+.pic {
+  object-fit: contain;
+}
+
+@keyframes spin {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.4);
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  8% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  /* (holds still until 25%, then spins: fast first, easing out to a stop) */
+  25% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+    animation-timing-function: cubic-bezier(0.1, 0.75, 0.25, 1);
+  }
+  90% {
+    opacity: 1;
+    transform: rotate(1800deg) scale(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(1800deg) scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    animation-name: still;
+  }
+}
+@keyframes still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}

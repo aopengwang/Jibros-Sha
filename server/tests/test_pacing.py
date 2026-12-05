@@ -11,7 +11,7 @@ CLIENT_FX = Path(__file__).resolve().parents[2] / "client" / "src" / "fx"
 
 def test_big_moments_pause_for_their_animation_at_table_speed():
     assert pause_for([{"type": "draw", "seat": 0, "count": 2}]) == 0  # (small things don't wait)
-    assert pause_for([{"type": "skill", "seat": 0, "skill": "safety"}]) == pytest.approx(1.3 / TABLE_FX_SPEED)
+    assert pause_for([{"type": "skill", "seat": 0, "skill": "the_island"}]) == pytest.approx(1.3 / TABLE_FX_SPEED)
     two = [{"type": "death", "seat": 2}, {"type": "skill", "seat": 1, "skill": "tax"}]
     assert pause_for(two) == pytest.approx((2.0 + 1.3) / TABLE_FX_SPEED)  # they play one after another
     # a judgment is announced like a one-card reveal: 2.5s to read, not sped up
@@ -32,7 +32,7 @@ def test_cards_shown_to_everyone_pause_two_seconds_plus_half_a_second_each():
     keep = {"type": "keep", "seat": 0, "reason": "rippling_steps", "cards": [{}, {}, {}]}
     assert pause_for([keep]) == pytest.approx(3.5)  # the judgment cards a run won, together
     # on top of the animations, never capped with them, and switched off with them
-    both = [{"type": "skill", "skill": "safety"}, {"type": "reveal", "cards": [{}]}]
+    both = [{"type": "skill", "skill": "the_island"}, {"type": "reveal", "cards": [{}]}]
     assert pause_for(both) == pytest.approx(1.3 / TABLE_FX_SPEED + 2.5)
     assert pause_for(both, scale=0) == 0
 
@@ -67,7 +67,7 @@ def test_pauses_are_capped_and_can_be_switched_off():
     deaths = [{"type": "death", "seat": s} for s in range(6)]
     assert pause_for(deaths) == MAX_PAUSE
     assert pause_for(deaths, scale=0) == 0
-    assert pause_for([{"type": "skill", "skill": "safety"}], scale=0.5) == pytest.approx(1.3 / TABLE_FX_SPEED / 2)
+    assert pause_for([{"type": "skill", "skill": "the_island"}], scale=0.5) == pytest.approx(1.3 / TABLE_FX_SPEED / 2)
 
 
 def test_the_room_waits_for_each_new_batch_of_moments(monkeypatch):

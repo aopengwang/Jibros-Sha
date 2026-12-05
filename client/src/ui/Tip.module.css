@@ -21,6 +21,21 @@
   animation: rise var(--ik-dur-fast) var(--ik-ease-out);
 }
 
+/* no taller than the room on screen (Radix gives it, in screen pixels: the tip is zoomed by
+   --ui-scale); past that, it scrolls */
+.scroll {
+  max-height: calc(
+    min(var(--radix-tooltip-content-available-height, 100vh), 80vh) / var(--ui-scale, 1) - 2 * var(--ik-space-3) - 4px
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* the scrollbar sits out in the tip's right padding, clear of the text */
+  margin-right: calc(-1 * var(--ik-space-3) + 3px);
+  padding-right: calc(var(--ik-space-3) - 3px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ik-paper-edge) transparent;
+}
+
 .arrow {
   fill: var(--ik-paper-shade);
 }

@@ -36,7 +36,9 @@ export function Tip({ content, children, side = "top" }: { content: ReactNode; c
   // A long-pressed tip stays up until the next touch anywhere.
   useEffect(() => {
     if (!held) return;
-    const close = () => {
+    const close = (e: Event) => {
+      // (touching or scrolling the tip itself: a long one scrolls, it doesn't close)
+      if (e.target instanceof Element && e.target.closest("[data-tip-scroll]")) return;
       setHeld(false);
       setOpen(false);
     };
@@ -103,7 +105,10 @@ export function Tip({ content, children, side = "top" }: { content: ReactNode; c
       </T.Trigger>
       <T.Portal>
         <T.Content side={side} sideOffset={6} collisionPadding={10} className={s.tip}>
-          {content}
+          {/* a long tip (a hero with long skills, in English) scrolls inside */}
+          <div className={s.scroll} data-tip-scroll="">
+            {content}
+          </div>
           <T.Arrow className={s.arrow} width={12} height={6} />
         </T.Content>
       </T.Portal>

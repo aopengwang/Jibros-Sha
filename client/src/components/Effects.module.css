@@ -509,6 +509,12 @@
   transform: rotate(-6deg);
 }
 
+.castImg {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
 .castName {
   padding: 2px 10px;
   border-radius: 4px;

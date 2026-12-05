@@ -52,7 +52,7 @@ from .ruleset import Ruleset
 
 L, Y, R, S = Role.LORD, Role.LOYALIST, Role.REBEL, Role.SPY
 ROLE_TABLE: dict[int, tuple[Role, ...]] = {
-    4: (L, Y, R, S),
+    4: (L, Y, R, R),  # house rule: two Rebels and no Spy
     5: (L, Y, R, R, S),
     6: (L, Y, R, R, R, S),
     7: (L, Y, Y, R, R, R, S),
@@ -1197,6 +1197,7 @@ class Game:
         self.current = seat
         self.turn_number += 1
         self.turn_over = False
+        self._passed_at: int | None = None
         p.strikes_used = 0
         for q in self.players:
             q.turn_usage.clear()  # "once per turn" means per anyone's turn
@@ -1263,6 +1264,7 @@ class Game:
                 ),
             )
             if answer is None:
+                self._passed_at = len(self.log)  # (for "back to play" from the discard phase)
                 return
             if answer is REFRESH:
                 continue
@@ -1289,11 +1291,29 @@ class Game:
                 yield from skill.activate(self, p, cards, targets)  # type: ignore[union-attr]
 
     def phase_discard(self, p: Player) -> Gen:
-        excess = len(p.hand) - self.hand_limit(p)
-        if excess <= 0:
+        while p.alive and not self.turn_over:
+            excess = len(p.hand) - self.hand_limit(p)
+            if excess <= 0:
+                return
+            # Ended the play phase by mistake? If nothing has happened since (only the phase
+            # changing: no skill went off, nothing moved), they may go back to it.
+            passed = getattr(self, "_passed_at", None)
+            undo = passed is not None and all(e.get("type") == "phase" for e in self.log[passed:])
+            ids = yield from self.ask(
+                DiscardRequest(seat=p.seat, count=excess, options=[c.id for c in p.hand], can_undo=undo)
+            )
+            if ids == "back" and undo:
+                self._passed_at = None
+                self.phase = Phase.PLAY
+                self._log("phase", seat=p.seat, phase=str(Phase.PLAY), back=True)
+                yield from self.phase_play(p)
+                if not p.alive or self.turn_over:
+                    return
+                self.phase = Phase.DISCARD
+                self._log("phase", seat=p.seat, phase=str(Phase.DISCARD))
+                continue
+            yield from self.discard(p.seat, list(ids), reason="discard_phase")
             return
-        ids = yield from self.ask(DiscardRequest(seat=p.seat, count=excess, options=[c.id for c in p.hand]))
-        yield from self.discard(p.seat, list(ids), reason="discard_phase")
 
     def phase_end(self, p: Player) -> Gen:
         yield from ()

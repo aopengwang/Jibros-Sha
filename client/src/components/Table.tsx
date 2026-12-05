@@ -25,6 +25,7 @@ import { TestPanel } from "./TestPanel";
 import { LangToggle } from "./LangToggle";
 import { GameOver, HeroPick, LogPanel, LogTicker } from "./Overlays";
 import { RoleReveal, useRoleFlip } from "./RoleReveal";
+import { NukeShowdown } from "./NukeShowdown";
 
 // (a new key: the full log used to open by default on wide screens; now it starts closed,
 // with the recent events at the dock's right, so everyone starts with the open table)
@@ -201,6 +202,7 @@ export function Table({ net }: { net: NetState }) {
   if (!room || !view) return null;
 
   const req = request?.req ?? null;
+  const nuke = req?.kind === "choose_option" && req.reason === "nuclear_threat";
   const sel = request && selState.id === request.id ? selState.sel : EMPTY;
   const setSel = (s: Selection) => setSelState({ id: request?.id ?? null, sel: s });
   const nameOf = (seat: number) => memberName(room.members[seat], seat);
@@ -442,8 +444,12 @@ export function Table({ net }: { net: NetState }) {
           className={`prompt-layer ${isEdict(req) ? "at-center" : ""}`}
           style={promptMax ? ({ "--prompt-max": `${promptMax}px` } as CSSProperties) : undefined}
         >
-          <ActionBar request={request} view={acting} sel={sel} setSel={setSel} name={actName} waitingText={waitingText} />
+          {nuke ? null : (
+            <ActionBar request={request} view={acting} sel={sel} setSel={setSel} name={actName} waitingText={waitingText} />
+          )}
         </div>
+        {/* Kim's Nuclear Threat: the stand-off takes over the screen (both players at once) */}
+        {nuke && request && <NukeShowdown key={request.id} request={request} view={acting} name={actName} />}
       </div>
 
       <footer className={`dock ${showLog ? "" : "with-ticker"}`}>

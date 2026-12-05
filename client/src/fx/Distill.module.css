@@ -1,0 +1,125 @@
+/* Mr. Liang's Distillation (distill.ts): the whale fetches a trick from another player's card.
+   The whale's path is a Web Animation; the splashes here start at --at and last --len. */
+.distill {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.whale {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 48px;
+  margin: -24px 0 0 -36px;
+  opacity: 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.body,
+.body svg,
+.pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pic {
+  object-fit: contain;
+}
+
+/* the trick card held in its mouth (the whale faces right: the mouth is its right end) */
+.card {
+  position: absolute;
+  left: 78%;
+  top: 34%;
+  width: 30px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1.5px solid #c9a35a;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fffaf0, #efe3cc);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 10px rgba(120, 170, 255, 0.8);
+  transform: rotate(14deg);
+  opacity: 0;
+}
+.cardName {
+  color: #3a2a12;
+  font: 700 8px / 1.1 var(--ik-font-body, sans-serif);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.splash {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 20px;
+  margin: -10px 0 0 -32px;
+  border: 3px solid rgba(160, 200, 255, 0.95);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.2);
+  animation: ring var(--len) ease-out var(--at) forwards;
+}
+.ring2 {
+  border-width: 2px;
+  animation-delay: calc(var(--at) + var(--len) * 0.2);
+}
+
+.drop {
+  position: absolute;
+  left: -4px;
+  top: -6px;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #fff, #9cc4ff 55%, #4d78e6);
+  opacity: 0;
+  animation: drop calc(var(--len) * 0.8) cubic-bezier(0.3, 0.7, 0.5, 1) var(--at) forwards;
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes drop {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.6);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.3), calc(var(--dy) * 0.2 + 24px)) scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .distill {
+    display: none;
+  }
+}

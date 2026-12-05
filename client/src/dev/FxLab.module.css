@@ -105,3 +105,17 @@
   border-radius: 3px;
   font: 11px / 1.4 var(--ik-font-body);
 }
+
+/* Heroes: the picked hero, a button opening the lobby's hero cards */
+.panel .heroPick {
+  text-align: left;
+  border-color: var(--ik-gold);
+  color: var(--ik-gold);
+  font-weight: 700;
+}
+
+.heroPick small {
+  margin-left: 6px;
+  color: var(--ik-text-muted);
+  font-weight: 400;
+}

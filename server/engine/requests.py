@@ -335,6 +335,9 @@ class ChooseOptionRequest(Request):
         return self.choices[0]
 
 
+BACK = "back"  # (DiscardRequest: back to the play phase)
+
+
 @dataclass(kw_only=True)
 class DiscardRequest(Request):
     kind: ClassVar[str] = "discard"
@@ -345,8 +348,13 @@ class DiscardRequest(Request):
     # (False Letter: which card to hand over). `about`/`context` let the client word it.
     about: int | None = None
     context: dict[str, Any] = field(default_factory=dict)
+    # The discard phase straight after you ended your play phase, with nothing happening in
+    # between: answer "back" to return to your play phase (an End Turn clicked by mistake).
+    can_undo: bool = False
 
     def validate(self, answer: Any) -> str | None:
+        if answer == BACK and self.can_undo:
+            return None
         if not isinstance(answer, (list, tuple)):
             return "expected a list of card ids"
         if len(answer) != self.count:

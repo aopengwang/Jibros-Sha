@@ -1,8 +1,9 @@
-// Animation lab (developer tool): /?fx[=effect]&lang=zh (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, goldenOil, tariff, sleep, dementia, famine, seats, longMarch, reunion, emblems, island, fakeDeath, turn). Replays table effects on a real
+// Animation lab (developer tool): /?fx[=effect]&lang=zh, sorted into Game board, Skills and Heroes (a hero picked like the lobby's) (effects: kill, streak, double, fate, strike, heal, skill, skillCard, judge, judgeMiss, judgeKill, reveal, transfer, draw, reshuffle, launch, missile, aura, auraBig, hammer, babyOil, goldenOil, tariff, sleep, dementia, whale, distill, safety, tokenReset, jacket, honeypot, supplyChain, probSpin, ramToken, nuke, nukeStandOff, famine, seats, longMarch, reunion, emblems, island, fakeDeath, turn). Replays table effects on a real
 // captured table, with the seats and speed you choose, so an animation can be tuned in
 // seconds instead of playing games until the moment comes up. Press P to replay.
 import { useEffect, useRef, useState } from "react";
 import { heroInfo, useContent } from "../content";
+import { HeroChooser } from "../components/HeroPool";
 import { Table } from "../components/Table";
 import { TABLE_FX_SPEED, setFxSpeed } from "../fx/stage";
 import { EMBLEMS } from "../fx/emblem";
@@ -386,6 +387,102 @@ const EFFECTS: Record<string, Effect> = {
     uses: ["killer"],
     steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "dementia" }] }],
   },
+  nuke: {
+    label: "Kim's Nuclear Threat, settled: both suits, the judgment card, who wins",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [
+      {
+        entries: [
+          {
+            type: "nuke_result",
+            seat: killer,
+            target: victim,
+            suits: { [String(killer)]: "spade", [String(victim)]: "heart" },
+            card: { id: nextCardId++, name: "strike", suit: "spade", rank: 7 },
+            winner: killer,
+          },
+        ],
+      },
+    ],
+  },
+  nukeStandOff: {
+    label: "Kim's Nuclear Threat, a stand-off: neither suit comes up",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [
+      {
+        entries: [
+          {
+            type: "nuke_result",
+            seat: killer,
+            target: victim,
+            suits: { [String(killer)]: "spade", [String(victim)]: "heart" },
+            card: { id: nextCardId++, name: "peach", suit: "diamond", rank: 3 },
+            winner: null,
+          },
+        ],
+      },
+    ],
+  },
+  whale: {
+    label: "Mr. Liang's DeepSeek: a whale breaches and dives into the draw pile",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "deepseek" }] }],
+  },
+  safety: {
+    label: "Dario's Safety: the little pixel buddy hops over and puts the target's card behind bars",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [{ entries: [{ type: "skill", seat: killer, skill: "safety", targets: [victim] }] }],
+  },
+  tokenReset: {
+    label: "Dario's Token Reset: the pixel buddy smiles as tokens rain on it",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "token_reset" }] }],
+  },
+  jacket: {
+    label: "Jensen Huang's Leather Jacket: a black leather jacket goes on his card",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "leather_jacket" }] }],
+  },
+  honeypot: {
+    label: "Jensen Huang's Honeypot: a spy appears and takes three of his GPUs",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "honeypot" }] }],
+  },
+  supplyChain: {
+    label: "Jensen Huang's Supply Chain: the judgment is black, a GPU flies into the deck",
+    uses: ["killer"],
+    steps: ({ killer }) => [
+      { entries: [{ type: "skill", seat: killer, skill: "supply_chain" }, judged(killer, "supply_chain", "club", 7, true)] },
+    ],
+  },
+  distill: {
+    label: "Mr. Liang's Distillation: the whale dives into their card and brings the trick back",
+    uses: ["killer", "victim"],
+    steps: ({ killer, victim }) => [
+      { entries: [{ type: "skill", seat: killer, skill: "distillation", of: victim, trick: "duel" }] },
+    ],
+  },
+  probSpin: {
+    label: "Sam Altman's Probabilistic Model: his picture spins on the draw pile",
+    uses: ["killer"],
+    steps: ({ killer }) => [{ entries: [{ type: "skill", seat: killer, skill: "probabilistic_model" }] }],
+  },
+  ramToken: {
+    label: "Sam Altman's RAM Overflow: RAM sticks on his card, one per extra card he may keep",
+    uses: ["killer"],
+    steps: ({ killer }) =>
+      [1, 2, 3].map((n) => ({
+        entries: [
+          { type: "skill", seat: killer, skill: "ram_overflow" },
+          { type: "token", seat: killer, token: "ram", count: n, delta: 1 },
+        ],
+        view: (v: GameView) => ({
+          ...v,
+          players: v.players.map((p) => (p.seat === killer ? { ...p, tokens: { ...p.tokens, ram: n } } : p)),
+        }),
+        after: 900,
+      })),
+  },
   famine: {
     label: "Mao's Great Famine: drought cracks the board, each target's card parches",
     uses: ["killer", "victim"],
@@ -478,6 +575,52 @@ const EFFECTS: Record<string, Effect> = {
   },
 };
 
+/*
+ * The lab's categories: the game board (cards, damage, judgments, the deck: any game), skills
+ * in general (any hero's), and each hero's own animations, picked by hero like the lobby.
+ */
+type Category = "board" | "skills" | "heroes";
+const CATEGORIES: [Category, string][] = [
+  ["board", "Game board"],
+  ["skills", "Skills"],
+  ["heroes", "Heroes"],
+];
+const SKILL_FX = new Set(["skill", "skillCard", "emblems"]);
+/** Whose animation it is (it plays on that hero's card: the lab gives them the source seat). */
+const HERO_FX: Record<string, string> = {
+  launch: "yilong_ma",
+  missile: "yilong_ma",
+  aura: "chairman",
+  auraBig: "chairman",
+  hammer: "marks",
+  babyOil: "diddy",
+  goldenOil: "diddy",
+  tariff: "donald",
+  sleep: "biden",
+  dementia: "biden",
+  nuke: "kim",
+  nukeStandOff: "kim",
+  whale: "mr_liang",
+  distill: "mr_liang",
+  jacket: "jensen_huang",
+  safety: "dario",
+  tokenReset: "dario",
+  honeypot: "jensen_huang",
+  supplyChain: "jensen_huang",
+  probSpin: "sam_altman",
+  ramToken: "sam_altman",
+  famine: "mao",
+  seats: "mao",
+  longMarch: "mao",
+  reunion: "mao",
+  island: "jeffery",
+  fakeDeath: "jeffery",
+};
+/** Hero animations played on the "victim / target" seat (the hero is that one, not the source). */
+const ON_TARGET = new Set(["launch", "aura", "auraBig", "fakeDeath"]);
+const categoryOf = (id: string): Category => (id in HERO_FX ? "heroes" : SKILL_FX.has(id) ? "skills" : "board");
+const LAB_HEROES = [...new Set(Object.values(HERO_FX))];
+
 const ROLE_LABEL: Record<Role, string> = { killer: "Killer / source", victim: "Victim / target", second: "Second victim" };
 /** Speeds relative to a real game: 1× plays exactly as players see it (TABLE_FX_SPEED). */
 const SPEEDS = [1.25, 1, 0.75] as const;
@@ -496,6 +639,20 @@ export default function FxLab({ initial }: { initial: string }) {
   const [net, setNet] = useState(base);
   const [run, setRun] = useState(0); // remounts the table: every replay starts from the same moment
   const [effect, setEffect] = useState(initial in EFFECTS ? initial : "kill");
+  const [category, setCategory] = useState<Category>(() => categoryOf(initial in EFFECTS ? initial : "kill"));
+  const [hero, setHero] = useState(() => HERO_FX[initial] ?? LAB_HEROES[0]);
+  const [choosing, setChoosing] = useState(false);
+  const inCategory = (c: Category, h = hero) =>
+    Object.keys(EFFECTS).filter((id) => categoryOf(id) === c && (c !== "heroes" || HERO_FX[id] === h));
+  const pickCategory = (c: Category) => {
+    setCategory(c);
+    setEffect(inCategory(c)[0]);
+  };
+  const pickHero = (h: string) => {
+    setHero(h);
+    setEffect(inCategory("heroes", h)[0]);
+    setChoosing(false);
+  };
   const [seats, setSeats] = useState<Seats>(() => {
     const others = view.players.filter((p) => p.alive && p.seat !== view.you).map((p) => p.seat);
     return { you: view.you, killer: others[0], victim: others[1], second: others[3] ?? others[2] };
@@ -513,7 +670,18 @@ export default function FxLab({ initial }: { initial: string }) {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     const prelude = EFFECTS[effect].prelude?.(seats, view, kills) ?? [];
-    setNet({ ...base, log: [...base.log, ...prelude] });
+    // a hero's own animation plays on that hero: the seat it's about becomes them
+    const own = HERO_FX[effect];
+    const heroSeat = ON_TARGET.has(effect) ? seats.victim : seats.killer;
+    const start = own
+      ? {
+          ...view,
+          players: view.players.map((p) =>
+            p.seat === heroSeat ? { ...p, hero: own, kingdom: heroInfo(own)?.kingdom ?? p.kingdom, portrait: null } : p,
+          ),
+        }
+      : view;
+    setNet({ ...base, view: start, log: [...base.log, ...prelude] });
     setRun((r) => r + 1);
     let at = 150; // the fresh table mounts and measures first
     for (const st of EFFECTS[effect].steps(seats, view)) {
@@ -555,12 +723,30 @@ export default function FxLab({ initial }: { initial: string }) {
         </div>
         {open && (
           <div className={s.body}>
+            <div className={s.field}>
+              <span>Category</span>
+              <div className={s.speeds} role="group" aria-label="Category">
+                {CATEGORIES.map(([c, label]) => (
+                  <button key={c} type="button" aria-pressed={category === c} onClick={() => pickCategory(c)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {category === "heroes" && (
+              <div className={s.field}>
+                <span>Hero</span>
+                <button type="button" className={`${s.heroPick} fx-hero-pick`} onClick={() => setChoosing(true)}>
+                  {heroInfo(hero)?.name ?? hero} <small>change…</small>
+                </button>
+              </div>
+            )}
             <label className={s.field}>
               <span>Effect</span>
               <select value={effect} onChange={(e) => setEffect(e.target.value)} aria-label="Effect">
-                {Object.entries(EFFECTS).map(([id, fx]) => (
+                {inCategory(category).map((id) => (
                   <option key={id} value={id}>
-                    {fx.label}
+                    {EFFECTS[id].label}
                   </option>
                 ))}
               </select>
@@ -609,6 +795,15 @@ export default function FxLab({ initial }: { initial: string }) {
           </div>
         )}
       </section>
+      {/* the same hero cards as the lobby: only heroes with animations of their own */}
+      <HeroChooser
+        open={choosing}
+        title="Animations of…"
+        current={hero}
+        ids={LAB_HEROES}
+        onPick={pickHero}
+        onClose={() => setChoosing(false)}
+      />
     </>
   );
 }

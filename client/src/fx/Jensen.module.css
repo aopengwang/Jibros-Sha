@@ -1,0 +1,153 @@
+/* Jensen Huang's skills (jensen.ts). --life: the whole length of each. */
+
+/* ---------------------------------------------------------------- Leather Jacket */
+/* the root is his hero card's box, centred on it */
+.jacket {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 10px;
+  overflow: visible;
+}
+.jacketBody {
+  position: absolute;
+  inset: -6% -10%;
+  opacity: 0;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+  animation: jacketOn var(--life) cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+/* a glint running down the leather once it's on */
+.glint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.glint::before {
+  content: "";
+  position: absolute;
+  left: -20%;
+  top: -60%;
+  width: 140%;
+  height: 35%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: rotate(-12deg);
+  opacity: 0;
+  animation: glint var(--life) ease-in-out forwards;
+}
+@keyframes jacketOn {
+  0% {
+    opacity: 0;
+    transform: translateY(-70%) scale(1.5) rotate(-8deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(0) scale(0.96) rotate(0deg);
+  }
+  55% {
+    transform: translateY(0) scale(1.02);
+  }
+  62%,
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes glint {
+  0%,
+  55% {
+    opacity: 0;
+    top: -60%;
+  }
+  60% {
+    opacity: 1;
+  }
+  85%,
+  100% {
+    opacity: 0;
+    top: 120%;
+  }
+}
+
+/* ---------------------------------------------------------------- Honeypot */
+.honeypot,
+.supply {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.spy {
+  position: absolute;
+  aspect-ratio: 60 / 100;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px rgba(255, 60, 90, 0.45));
+  animation: spy var(--life) ease-out forwards;
+}
+@keyframes spy {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateX(14px) scale(0.85);
+  }
+  14%,
+  84% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateX(26px) scale(0.9);
+  }
+}
+
+/* a GPU (honeypot and supply chain): moved from code */
+.gpu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 24px;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(118, 185, 0, 0.7));
+}
+.supply .gpu {
+  width: 58px;
+  height: 30px;
+}
+
+/* ---------------------------------------------------------------- Supply Chain */
+.deckFlash {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+  opacity: 0;
+  box-shadow: 0 0 0 3px #76b900, 0 0 26px rgba(118, 185, 0, 0.9);
+  animation: deckFlash var(--life) ease-out forwards;
+}
+@keyframes deckFlash {
+  0%,
+  76% {
+    opacity: 0;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jacket,
+  .honeypot,
+  .supply {
+    display: none;
+  }
+}

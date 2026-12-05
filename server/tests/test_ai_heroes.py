@@ -36,6 +36,21 @@ def test_ram_overflow_counts_every_weapon_on_the_table_up_to_three():
     assert g.hand_limit(me) == 6
 
 
+
+def test_ram_overflow_shows_a_ram_token_per_extra_card():
+    g = heroes("sam_altman", None, None, None)
+    me = g.players[0]
+    axe = next(c.id for c in g.draw_pile if c.name == "stone_axe")
+    bow = next(c.id for c in g.draw_pile if c.name == "kirin_bow")
+    drive(g.move_cards([axe], Zone.EQUIP, 1, reason="equip"), lambda r: None)
+    assert me.tokens.get("ram") == 1
+    drive(g.move_cards([bow], Zone.EQUIP, 2, reason="equip"), lambda r: None)
+    assert me.tokens.get("ram") == 2 == g.hand_limit(me) - me.hp
+    drive(g.move_cards([axe], Zone.DISCARD_PILE, reason="discard"), lambda r: None)
+    assert me.tokens.get("ram") == 1
+    drive(g.move_cards([bow], Zone.DISCARD_PILE, reason="discard"), lambda r: None)
+    assert "ram" not in me.tokens
+
 def _stack(g, *preds):
     """Put cards matching `preds` on top of the deck, the first one on top."""
     ids = []

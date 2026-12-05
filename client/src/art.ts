@@ -5,10 +5,10 @@ import { useSyncExternalStore } from "react";
  * client/public/art). Only listed images are requested; everything else uses the built-in
  * ink illustrations, so there are no 404s and a dropped-in image appears on refresh.
  */
-export type ArtKind = "cards" | "heroes";
+export type ArtKind = "cards" | "heroes" | "fx";
 type Manifest = Record<ArtKind, Record<string, string>>;
 
-let manifest: Manifest = { cards: {}, heroes: {} };
+let manifest: Manifest = { cards: {}, heroes: {}, fx: {} };
 const listeners = new Set<() => void>();
 
 export async function loadArt(): Promise<void> {
@@ -16,7 +16,7 @@ export async function loadArt(): Promise<void> {
     const r = await fetch("/api/art");
     if (!r.ok) return;
     const m = (await r.json()) as Partial<Manifest>;
-    manifest = { cards: m.cards ?? {}, heroes: m.heroes ?? {} };
+    manifest = { cards: m.cards ?? {}, heroes: m.heroes ?? {}, fx: m.fx ?? {} };
     listeners.forEach((l) => l());
   } catch {
     // no server (unit tests, offline): built-in art only

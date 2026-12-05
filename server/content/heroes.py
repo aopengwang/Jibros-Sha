@@ -751,8 +751,13 @@ class NuclearThreat(ActiveSkill):
         j = yield from game.judge(owner.seat, self.name, lambda c: str(c.suit) == picks[owner.seat])
         suit = str(j.card.suit)
         kim_right, their_right = picks[owner.seat] == suit, picks[t] == suit
-        if kim_right != their_right:
-            winner, loser = (owner.seat, t) if kim_right else (t, owner.seat)
+        winner = None if kim_right == their_right else owner.seat if kim_right else t
+        # the result of the stand-off, for the table's panel: both suits, the card, who won
+        game._log("nuke_result", seat=owner.seat, target=t, card=j.card.to_dict(),
+                  suits={str(owner.seat): picks[owner.seat], str(t): picks[t]}, winner=winner)
+        yield from game.hold()  # (the panel plays out before the blast)
+        if winner is not None:
+            loser = t if winner == owner.seat else owner.seat
             yield from game.damage(winner, loser, 3)
         # (a stand-off: nothing happens)
 
@@ -1467,6 +1472,8 @@ class Distillation(Skill):
                 break
             targets.append(pick)
         game.note_skill_used(owner, self)
+        # (the table: his whale dives into their card and brings the trick back to him)
+        game._log("skill", seat=owner.seat, skill=self.name, of=use.source, trick=name)
         card = game.make_virtual(name, paid, use.card.nature)
         game._virtual_via[card.id] = self.name
         yield from game.use_card(owner.seat, card, targets, subcards=paid)
@@ -1481,10 +1488,22 @@ class RamOverflow(Skill):
 
     name = "ram_overflow"
     locked = True
+    # (shown as RAM sticks on his card: the "ram" token, one per +1, kept in step as weapons
+    # come and go)
+    events = (Event.CARDS_MOVED,)
 
     def hand_limit_bonus(self, game, owner):
         weapons = sum(1 for p in game.alive_players() if game.equip_in(p, EquipSlot.WEAPON) is not None)
         return min(3, weapons)
+
+    def can_trigger(self, game, owner, event, moved):
+        touches_gear = moved.to == Zone.EQUIP or any(z == Zone.EQUIP for z, _ in moved.sources)
+        return touches_gear and owner.tokens.get("ram", 0) != self.hand_limit_bonus(game, owner)
+
+    def on_trigger(self, game, owner, event, moved) -> Gen:
+        game.set_token(owner.seat, "ram", self.hand_limit_bonus(game, owner))
+        return
+        yield
 
 
 class ProbabilisticModel(Skill):

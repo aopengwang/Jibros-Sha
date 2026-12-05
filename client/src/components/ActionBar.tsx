@@ -341,6 +341,12 @@ export function ActionBar({ request, view, sel, setSel, name, waitingText }: Pro
             {(r.kind === "discard" && tMaybe(`pickBtn.${r.reason}`)) || t("act.confirm")}
           </Button>
         )}
+        {/* ended the play phase by mistake: back to it (only before anything else happens) */}
+        {r.kind === "discard" && r.can_undo && (
+          <Button className="back-to-play" onClick={() => answer("back")} shortcut={KEY.back}>
+            {t("act.backToPlay")}
+          </Button>
+        )}
         {r.kind === "choose_player" && r.optional && (
           <Button onClick={() => answer(null)} shortcut={KEY.back}>
             {tMaybe(`skip.${r.reason}`) ?? t("act.none")}
