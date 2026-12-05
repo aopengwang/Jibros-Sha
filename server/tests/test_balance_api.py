@@ -46,3 +46,13 @@ def test_bad_requests_are_refused(tmp_path):
     # only the machine running the server may use it
     with TestClient(app, client=("203.0.113.5", 5000)) as outsider:
         assert outsider.get("/api/balance/runs").status_code == 403
+
+
+def test_sgs_balance_0_turns_the_runs_off_even_for_localhost(tmp_path, monkeypatch):
+    # (the Docker image sets it: behind a proxy, "localhost" could be a forged header)
+    monkeypatch.setenv("SGS_BALANCE", "0")
+    app = create_app(runs_dir=tmp_path)
+    with TestClient(app) as client:
+        assert client.get("/api/balance/runs").status_code == 403
+        assert client.post("/api/balance/runs", json={"name": "t1", "games": 5}).status_code == 403
+        assert not any(tmp_path.iterdir())  # nothing written

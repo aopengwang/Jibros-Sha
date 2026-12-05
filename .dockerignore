@@ -11,3 +11,5 @@ client/test-results
 client/playwright-report
 client/e2e
 client/tsconfig.tsbuildinfo
+server/runs
+server/test-results

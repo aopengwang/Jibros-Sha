@@ -7,7 +7,9 @@ games.jsonl (one record per game) and, once finished, summary.txt. Runs made fro
 line show up on the page too.
 
 These games are heavy work for the machine, so the endpoints only answer requests from the
-machine itself (localhost), unless SGS_BALANCE=1 opens them to everyone.
+machine itself (localhost), unless SGS_BALANCE=1 opens them to everyone. SGS_BALANCE=0
+turns them off altogether: the Docker image does that, because behind a proxy that forwards
+client addresses (Render) "localhost" can't be told apart from a forged header.
 """
 from __future__ import annotations
 
@@ -202,6 +204,8 @@ def router(runs: BalanceRuns) -> APIRouter:
     r = APIRouter(prefix="/api/balance")
 
     def local_only(request: Request) -> None:
+        if os.environ.get("SGS_BALANCE") == "0":
+            raise HTTPException(403, "balance runs are turned off on this server")
         host = request.client.host if request.client else ""
         if host not in LOCAL and os.environ.get("SGS_BALANCE") != "1":
             raise HTTPException(403, "balance runs are only available on the machine running the server")

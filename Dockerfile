@@ -26,8 +26,14 @@ COPY client/public/art /app/client/public/art
 COPY client/public/music /app/client/public/music
 COPY client/public/sfx /app/client/public/sfx
 
-# Render tells the app which port to use in $PORT; 8000 otherwise.
-ENV PORT=8000 PYTHONUNBUFFERED=1
+# Run as an ordinary user, not root: the app only reads its own files.
+RUN useradd --create-home --uid 10001 app
+USER app
+
+# Render tells the app which port to use in $PORT; 8000 otherwise. SGS_BALANCE=0: no balance
+# runs (the /?balance developer page) on a hosted server. They're heavy work, and behind a
+# proxy the localhost-only check can be fooled by a forged header.
+ENV PORT=8000 PYTHONUNBUFFERED=1 SGS_BALANCE=0
 EXPOSE 8000
 # --proxy-headers: behind Render's HTTPS proxy, trust its forwarded scheme and client IP.
 CMD ["sh", "-c", "exec uvicorn net.app:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
