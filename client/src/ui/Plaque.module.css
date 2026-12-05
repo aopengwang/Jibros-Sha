@@ -488,42 +488,100 @@
   color: var(--ik-text-strong);
 }
 
-/* Away on the Island: an island on the card's bottom edge, the sea gently shimmering */
+/* ---------------------------------------------------------------- The Island (away)
+ * A little beach straddling the card's bottom edge (like What's up Beijing!'s wall): sea and
+ * sand across the whole width, a palm at each end, a hut, a parasol and a crab. */
 .island {
-  /* in the bottom-right corner, clear of the (left-aligned) names */
   position: absolute;
   z-index: 3;
-  right: 2px;
-  width: 50%;
-  bottom: 3px;
-  height: 40px;
+  left: -3px;
+  right: -3px;
+  bottom: -6px;
+  height: 34px;
   pointer-events: none;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
   animation: islandRise calc(700ms * var(--fx-slow, 1)) var(--ik-ease-out) both;
 }
 
-.island svg {
+.beach {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
-  overflow: visible;
+  height: 20px;
 }
 
 .sea {
   fill: #3fa8e0;
-  stroke: #1d5f86;
-  stroke-width: 1.5;
   animation: seaShimmer 2.4s ease-in-out infinite;
 }
 
+.foam {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 0.8;
+  animation: foamDrift 3s linear infinite;
+}
+
 .palm {
-  transform-origin: 66px 7px;
+  position: absolute;
+  bottom: 5px;
+  width: 24px;
+  height: 32px;
+  transform-origin: 45% 100%;
   animation: palmSway 3s ease-in-out infinite;
+}
+.palm svg,
+.hut,
+.parasol,
+.crab {
+  display: block;
+  overflow: visible;
+}
+.palm svg {
+  width: 100%;
+  height: 100%;
+}
+.palmL {
+  left: 0;
+}
+.palmR {
+  right: 0;
+  transform: scaleX(-1);
+  animation-name: palmSwayR;
+  animation-delay: -1.2s;
+}
+
+.hut {
+  position: absolute;
+  right: 26%;
+  bottom: 6px;
+  width: 20px;
+  height: 17px;
+}
+
+.parasol {
+  position: absolute;
+  left: 30%;
+  bottom: 5px;
+  width: 15px;
+  height: 15px;
+}
+
+.crab {
+  position: absolute;
+  left: 46%;
+  bottom: 2px;
+  width: 11px;
+  height: 7px;
+  animation: crabWalk 5s ease-in-out infinite;
 }
 
 @keyframes islandRise {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.6);
+    transform: translateY(12px) scaleY(0.6);
   }
 }
 
@@ -533,9 +591,35 @@
   }
 }
 
+@keyframes foamDrift {
+  to {
+    transform: translateX(-24px);
+  }
+}
+
 @keyframes palmSway {
   50% {
-    transform: rotate(-6deg);
+    transform: rotate(-5deg);
+  }
+}
+@keyframes palmSwayR {
+  0%,
+  100% {
+    transform: scaleX(-1);
+  }
+  50% {
+    transform: scaleX(-1) rotate(-5deg);
+  }
+}
+
+@keyframes crabWalk {
+  0%,
+  100% {
+    transform: translateX(-14px);
+  }
+  45%,
+  55% {
+    transform: translateX(14px) scaleX(-1);
   }
 }
 
@@ -747,6 +831,20 @@ button.slot {
   }
 }
 
+/* (a card's own lasting effect keeps going on its turn, dying or not: the turn glow and the
+   dying pulse would otherwise replace its animation. Fake Death floats on; Golden Baby Oil
+   keeps its gold glow) */
+.current .face.ghost {
+  animation: turnGlow 1.8s ease-in-out infinite, ghostDrift 3.2s ease-in-out infinite;
+}
+.dying .face.ghost {
+  animation: dyingPulse 1.2s ease-in-out infinite, ghostDrift 3.2s ease-in-out infinite;
+}
+.current .face.golden,
+.dying .face.golden {
+  animation: goldGlow 2.4s ease-in-out infinite;
+}
+
 /* (someone we're waiting on: the "Deciding" tag says so) */
 
 .clickable {
@@ -890,9 +988,15 @@ button.slot {
   .tower::after,
   .island,
   .sea,
+  .foam,
+  .crab,
   .palm,
   .ghost,
   .golden,
+  .current .face.ghost,
+  .dying .face.ghost,
+  .current .face.golden,
+  .dying .face.golden,
   .goldSheen::before,
   .goldSheen::after {
     animation: none;

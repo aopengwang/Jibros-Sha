@@ -30,6 +30,7 @@ HONEYPOT_MS = 2000  # jensen.ts: Honeypot, the spy takes three GPUs
 GPU_FLY_MS = 1000  # jensen.ts: Supply Chain came up black, a GPU flies into the deck
 SAFETY_MS = 1800  # claude.ts: Dario's Safety, the pixel buddy jails the target's card
 RESET_MS = 1600  # claude.ts: Token Reset, the buddy smiles under a rain of tokens
+RAM_MS = 1200  # ramSpill.ts: RAM Overflow gains a token, RAM sticks spill off his card
 SPIN_MS = 900  # probSpin.ts: Sam's Probabilistic Model, his picture spinning on the draw pile
 NUKE_RESULT_MS = 2000  # nukeResult.ts: Kim's Nuclear Threat, both suits, the card, who won
 NUKE_STRIKE_MS = 1500  # nukeStrike.ts: it went off, the warhead's flight and the mushroom cloud
@@ -60,6 +61,8 @@ def moment_ms(e: dict[str, Any]) -> int:
     tok = str(e.get("token", ""))
     if t == "token" and e.get("delta", 0) > 0 and (tok in ("slippery", "golden_oil") or tok.startswith("sanction_")):
         return STAMP_MS
+    if t == "token" and e.get("delta", 0) > 0 and tok == "ram":
+        return RAM_MS
     if t == "token" and e.get("delta", 0) != 0 and tok == "asleep":
         return NAP_MS  # Sleepy Joe nods off / wakes up
     if t == "skill":

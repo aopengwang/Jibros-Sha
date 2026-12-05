@@ -15,6 +15,22 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "1.9",
+    date: "2026-12-06",
+    en: [
+      "Jeffery's The Island: a whole beach along the bottom of the away player's card, with palm trees, a hut, a parasol and a crab.",
+      "Sam Altman's RAM Overflow: RAM sticks spill out of the top of his card each time he gains one.",
+      "Bigger whale for Mr. Liang's Distillation and a bigger pixel buddy for Dario; Donald's sanction seal is easier to read.",
+      "Fake Death now floats on your own turn too, and Diddy's golden glow stays on during his turn.",
+    ],
+    zh: [
+      "杰弗里的小岛：离岛角色的卡牌底部出现整片海滩，有棕榈树、小屋、遮阳伞和螃蟹。",
+      "奥特曼的内存溢出：每获得一根内存条，就有内存条从他的卡牌顶部溢出。",
+      "梁武锋蒸馏的鲸鱼与达里奥的像素小伙伴变大了；川建国的制裁印章更清晰易读。",
+      "诈死在自己的回合也会漂浮；滴滴的金光在他的回合也不会消失。",
+    ],
+  },
+  {
     version: "1.8",
     date: "2026-12-05",
     en: ["Mr. Liang's whale and Sam Altman's Probabilistic Model spin now use their real pictures."],

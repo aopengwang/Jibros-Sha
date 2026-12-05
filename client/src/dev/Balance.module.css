@@ -561,6 +561,33 @@
   padding: var(--ik-space-2) var(--ik-space-2) var(--ik-space-3);
 }
 
+/* the power chart (hexagon): recessive grid, labels in text inks */
+.power {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  overflow: visible;
+}
+.powerGrid {
+  fill: none;
+  stroke: var(--ik-gold-line);
+  stroke-width: 1;
+}
+.powerWas {
+  fill: none;
+  stroke: var(--ik-text-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.powerLabel {
+  fill: var(--ik-text);
+  font: 600 11px var(--ik-font-body);
+}
+.powerValue {
+  fill: var(--ik-text-muted);
+  font-weight: 400;
+}
+
 .moreBody h4 {
   margin: 0 0 6px;
   font: 600 var(--ik-text-sm) var(--ik-font-body);

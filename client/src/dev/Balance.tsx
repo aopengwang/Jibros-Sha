@@ -8,7 +8,7 @@ import { heroInfo, heroName, loadContent, roleName, skillTitle, useContent } fro
 import { HeroPoolPicker } from "../components/HeroPool";
 import { Button } from "../ui/Button";
 import s from "./Balance.module.css";
-import { type Report, reportHtml } from "./balanceReport";
+import { POWER, type PowerKey, powerMax as bestOf, type Report, type ReportView, reportHtml } from "./balanceReport";
 
 interface RoleStat {
   games: number;
@@ -26,6 +26,11 @@ interface HeroStat {
   taken: number;
   kills: number;
   healed: number;
+  /** (power chart: harm avoided, cards drawn, cards given, turns taken; per game. 0 in older runs) */
+  avoided?: number;
+  drawn?: number;
+  given?: number;
+  turns?: number;
   survived: number;
   died_turn: number | null;
   skills: Record<string, number>;
@@ -211,6 +216,8 @@ export default function Balance() {
   const [open, setOpen] = useState<string | null>(null);
   const stats = detail?.stats ?? null;
   const before = useMemo(() => new Map((compareDetail?.stats?.heroes ?? []).map((h) => [h.id, h])), [compareDetail]);
+  // the power chart's scale: each stat against the best hero at it in this run
+  const powerMax = useMemo(() => bestOf(stats?.heroes ?? []), [stats]);
   const rows = useMemo(() => {
     if (!stats) return [];
     const roleRate = (h: HeroStat, r: string) => (h.by_role[r]?.games ? h.by_role[r].wins / h.by_role[r].games : -1);
@@ -257,43 +264,65 @@ export default function Balance() {
 
   const sizes = Object.keys(stats?.players ?? detail?.stats?.players ?? {});
 
-  /** Save what's on screen (this run, this table size, the comparison) as one HTML file. */
-  const download = () => {
-    if (!detail || !stats) return;
-    const old = compareDetail?.stats ?? null;
-    const was = new Map((old?.heroes ?? []).map((h) => [h.id, h]));
-    const report: Report = {
-      run: detail.name,
-      started: detail.params.started ?? "",
-      params: detail.params as Record<string, unknown>,
-      tableSize: players ? `${players} players` : "All sizes",
-      compareWith: old ? compareDetail!.name : null,
-      games: stats.games,
-      sides: stats.sides,
-      roles: ROLES.filter((r) => stats.roles[r]).map((r) => ({ id: r, name: roleName(r), rate: stats.roles[r].rate })),
-      players: stats.players,
-      errors: stats.errors,
-      capped: stats.capped,
-      heroes: stats.heroes.map((h) => {
-        const b = was.get(h.id);
-        return {
-          ...h,
-          name: heroName(h.id),
-          kingdom: heroInfo(h.id)?.kingdom ?? "",
-          skills: Object.entries(h.skills).map(([id, n]) => ({ id, title: skillTitle(id), perGame: n, ...(b?.skills[id] !== undefined ? { was: b.skills[id] } : {}) })),
-          ...(b ? { before: b.edge } : {}),
-        };
-      }),
-      generated: new Date().toLocaleString(),
-    };
-    const blob = new Blob([reportHtml(report)], { type: "text/html" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `balance-${detail.name}${players ? `-${players}p` : ""}${old ? `-vs-${compareDetail!.name}` : ""}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  /** Save this run as one HTML file: every table size (a switcher in the file, opening on the one on
+   * screen), with the comparison if one is picked. */
+  const [saving, setSaving] = useState(false);
+  const download = async () => {
+    if (!detail || !stats || saving) return;
+    setSaving(true);
+    try {
+      const keys = ["", ...Object.keys(stats.players ?? {})];
+      const get = (run: string, n: string) =>
+        api<RunDetail>(`/api/balance/runs/${encodeURIComponent(run)}${n ? `?players=${n}` : ""}`)
+          .then((d) => d.stats)
+          .catch(() => null);
+      const cmp = compareDetail?.name ?? null;
+      const views: ReportView[] = [];
+      for (const n of keys) {
+        const [st, old] = await Promise.all([get(detail.name, n), cmp ? get(cmp, n) : Promise.resolve(null)]);
+        if (!st || !st.games) continue;
+        const was = new Map((old?.heroes ?? []).map((h) => [h.id, h]));
+        views.push({
+          key: n || "all",
+          label: n ? `${n} players` : "All sizes",
+          games: st.games,
+          sides: st.sides,
+          roles: ROLES.filter((r) => st.roles[r]).map((r) => ({ id: r, name: roleName(r), rate: st.roles[r].rate })),
+          players: st.players,
+          errors: st.errors,
+          capped: st.capped,
+          heroes: st.heroes.map((h) => {
+            const b = was.get(h.id);
+            return {
+              ...h,
+              name: heroName(h.id),
+              kingdom: heroInfo(h.id)?.kingdom ?? "",
+              skills: Object.entries(h.skills).map(([id, v]) => ({ id, title: skillTitle(id), perGame: v, ...(b?.skills[id] !== undefined ? { was: b.skills[id] } : {}) })),
+              ...(b ? { before: b.edge, beforePower: Object.fromEntries(POWER.map((a) => [a.key, b[a.key] ?? 0])) } : {}),
+            };
+          }),
+        });
+      }
+      const report: Report = {
+        run: detail.name,
+        started: detail.params.started ?? "",
+        params: detail.params as Record<string, unknown>,
+        compareWith: cmp,
+        views,
+        initial: players || "all",
+        generated: new Date().toLocaleString(),
+      };
+      const blob = new Blob([reportHtml(report)], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `balance-${detail.name}${cmp ? `-vs-${cmp}` : ""}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } finally {
+      setSaving(false);
+    }
   };
   const others = runs.filter((r) => r.name !== selected);
 
@@ -452,7 +481,7 @@ export default function Balance() {
                   </select>
                 </label>
                 {stats && (
-                  <Button shape="small" className="balance-download" onClick={download} title="Save this view as one HTML file">
+                  <Button shape="small" className="balance-download" onClick={() => void download()} disabled={saving} title="Save this run as one HTML file (every table size, with the comparison)">
                     Download report
                   </Button>
                 )}
@@ -578,6 +607,11 @@ export default function Balance() {
                                 <td colSpan={99}>
                                   <div className={s.moreBody}>
                                     <div>
+                                      <h4>Power</h4>
+                                      <PowerChart h={h} was={b} max={powerMax} color={`var(--ik-${info?.kingdom ?? "qun"})`} />
+                                      <p className={s.muted}>Each stat per game, against the best hero at it in this run.</p>
+                                    </div>
+                                    <div>
                                       <h4>Skill uses per game</h4>
                                       <ul className={s.skillList}>
                                         {Object.entries(h.skills).map(([id, n]) => {
@@ -636,6 +670,52 @@ export default function Balance() {
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * A hexagonal power chart: one axis per stat, out to the best hero in the run. The hero is the
+ * filled shape; the compared run's numbers (if any), a dashed outline. Hover a corner for its value.
+ */
+function PowerChart({ h, was, max, color }: { h: HeroStat; was?: HeroStat; max: Record<PowerKey, number>; color: string }) {
+  const R = 78;
+  const C = 150; // centre across (the box is 300 wide: room for the labels either side)
+  const CY = 112;
+  const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / POWER.length;
+  const pt = (i: number, r: number) => [C + r * Math.cos(angle(i)), CY + r * Math.sin(angle(i))] as const;
+  const frac = (x: HeroStat, k: PowerKey) => (max[k] > 0 ? Math.min(1, (x[k] ?? 0) / max[k]) : 0);
+  const shape = (x: HeroStat) => POWER.map((a, i) => pt(i, R * frac(x, a.key)).join(",")).join(" ");
+  const ring = (f: number) => POWER.map((_, i) => pt(i, R * f).join(",")).join(" ");
+  return (
+    <svg className={s.power} viewBox="0 0 300 224" role="img" aria-label={`Power: ${POWER.map((a) => `${a.label} ${(h[a.key] ?? 0).toFixed(2)}`).join(", ")}`}>
+      {[0.25, 0.5, 0.75, 1].map((f) => (
+        <polygon key={f} points={ring(f)} className={s.powerGrid} />
+      ))}
+      {POWER.map((a, i) => {
+        const [x, y] = pt(i, R);
+        return <line key={a.key} x1={C} y1={CY} x2={x} y2={y} className={s.powerGrid} />;
+      })}
+      {was && <polygon points={shape(was)} className={s.powerWas} />}
+      <polygon points={shape(h)} fill={color} fillOpacity={0.2} stroke={color} strokeWidth={2} strokeLinejoin="round" />
+      {POWER.map((a, i) => {
+        const [x, y] = pt(i, R * frac(h, a.key));
+        const [lx, ly] = pt(i, R + 16);
+        const v = h[a.key] ?? 0;
+        const tip = `${a.label}: ${v.toFixed(2)} ${a.hint} per game${was ? ` (was ${(was[a.key] ?? 0).toFixed(2)})` : ""}`;
+        return (
+          <g key={a.key}>
+            <circle cx={x} cy={y} r={4} fill={color} stroke="var(--ik-surface, #fff)" strokeWidth={2} />
+            <circle cx={x} cy={y} r={12} fill="transparent">
+              <title>{tip}</title>
+            </circle>
+            <text x={lx} y={ly} textAnchor={Math.abs(lx - C) < 4 ? "middle" : lx > C ? "start" : "end"} dominantBaseline="middle" className={s.powerLabel}>
+              <title>{tip}</title>
+              {a.label} <tspan className={s.powerValue}>{v.toFixed(1)}</tspan>
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 

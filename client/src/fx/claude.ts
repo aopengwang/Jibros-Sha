@@ -118,15 +118,15 @@ export function tokenRain(layer: HTMLElement, seat: number): Promise<void> {
   const root = div(layer, `${s.claude} ${s.happy} claude-fx`);
   root.style.setProperty("--life", `${total}ms`);
   // beside his card (the side with room), standing level with its lower half
-  const right = a.x + a.w / 2 + 50 < layer.offsetWidth;
-  const spot = { x: a.x + (right ? 1 : -1) * (a.w / 2 + 26), y: a.y + a.h * 0.3 };
+  const right = a.x + a.w / 2 + 76 < layer.offsetWidth;
+  const spot = { x: a.x + (right ? 1 : -1) * (a.w / 2 + 38), y: a.y + a.h * 0.3 };
   const bud = div(root, `${s.bud} ${s.budHappy} lil-claude`, LIL_CLAUDE);
   Object.assign(bud.style, { left: `${spot.x}px`, top: `${spot.y}px` });
   // the tokens, falling on it one after another
   for (let i = 0; i < 14; i++) {
     const t = div(root, s.token);
-    const dx = ((i * 37) % 11) * 5 - 25; // spread across it (the same every time)
-    Object.assign(t.style, { left: `${spot.x + dx}px`, top: `${spot.y - 24}px` });
+    const dx = ((i * 37) % 11) * 7 - 35; // spread across it (the same every time)
+    Object.assign(t.style, { left: `${spot.x + dx}px`, top: `${spot.y - 36}px` });
     t.style.setProperty("--delay", `${total * (0.28 + (i % 7) * 0.065 + (i >= 7 ? 0.03 : 0))}ms`);
     t.style.setProperty("--fall", `${total * 0.26}ms`);
   }

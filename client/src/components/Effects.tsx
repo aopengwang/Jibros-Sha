@@ -18,6 +18,7 @@ import { WHALE_SVG, whale, whaleSound } from "../fx/whale";
 import { artUrl } from "../art";
 import { probSpin, probSpinSound } from "../fx/probSpin";
 import { distill, distillSound } from "../fx/distill";
+import { ramSpill, ramSpillSound } from "../fx/ramSpill";
 import { safetyJail, safetySound, tokenRain, tokenResetSound } from "../fx/claude";
 import { gpuFlySound, gpuToDeck, honeypot, honeypotSound, jacket, jacketSound } from "../fx/jensen";
 import { nukeResult, nukeResultSound } from "../fx/nukeResult";
@@ -381,7 +382,9 @@ export function Effects({
       if (e.type === "skill" && (e.skill === "leather_jacket" || e.skill === "honeypot")) mao.push(i);
       // Dario: the pixel buddy jails the target's card (Safety) / smiles under falling tokens
       if (e.type === "skill" && (e.skill === "safety" || e.skill === "token_reset")) mao.push(i);
-      if (e.type === "skill" && e.skill === "probabilistic_model") mao.push(i); // Sam: his picture spins on the deck
+      if (e.type === "skill" && e.skill === "probabilistic_model") mao.push(i);
+      // Sam: RAM Overflow gains a token, RAM sticks spill out of the top of his card
+      if (e.type === "token" && e.token === "ram" && e.delta > 0) mao.push(i); // Sam: his picture spins on the deck
       if (e.type === "nuke_result") mao.push(i); // Kim's Nuclear Threat: both suits, the card, who won
       if (e.type === "swap_places" && Array.isArray(e.order)) mao.push(i); // the seating plan
     }
@@ -494,6 +497,10 @@ export function Effects({
       }
       if (d.type === "skill" && d.skill === "distillation") {
         stage.current!.add({ run: () => distill(el, d.seat, d.of, d.trick), skip: distillSound });
+        continue;
+      }
+      if (d.type === "token" && d.token === "ram") {
+        stage.current!.add({ run: () => ramSpill(el, d.seat, d.count), skip: ramSpillSound });
         continue;
       }
       if (d.type === "skill" && d.skill === "probabilistic_model") {

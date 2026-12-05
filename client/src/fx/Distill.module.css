@@ -11,9 +11,9 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 72px;
-  height: 48px;
-  margin: -24px 0 0 -36px;
+  width: 120px;
+  height: 80px;
+  margin: -40px 0 0 -60px;
   opacity: 0;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
 }
@@ -34,8 +34,8 @@
   position: absolute;
   left: 78%;
   top: 34%;
-  width: 30px;
-  height: 42px;
+  width: 38px;
+  height: 52px;
   display: grid;
   place-items: center;
   padding: 2px;
@@ -49,7 +49,7 @@
 }
 .cardName {
   color: #3a2a12;
-  font: 700 8px / 1.1 var(--ik-font-body, sans-serif);
+  font: 700 9px / 1.1 var(--ik-font-body, sans-serif);
   text-align: center;
   overflow-wrap: anywhere;
 }

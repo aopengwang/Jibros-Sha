@@ -247,22 +247,55 @@ function BeijingWall() {
 }
 
 /**
- * Away on the Island (Jeffery's The Island): a little sandy island with a palm tree sits on
- * the bottom edge of the card, in a ring of sea, while the player is away.
+ * Away on the Island (Jeffery's The Island): a little beach along the card's bottom edge while
+ * the player is away, like What's up Beijing!'s wall: sea lapping at a strip of sand, a palm
+ * tree at each end (swaying), a straw beach hut and a parasol, a crab scuttling along.
  */
+const PALM = (
+  <svg viewBox="0 0 30 40" aria-hidden="true">
+    <path d="M13 40 Q12 26 17 11" fill="none" stroke="#7a5230" strokeWidth="3" strokeLinecap="round" />
+    <path d="M13.4 34 h2.4 M13 28 h2.6 M13.8 22 h2.6 M15 16 h2.4" stroke="#5a3a20" strokeWidth="0.9" />
+    <g fill="#3f9a4a" stroke="#1f4a24" strokeWidth="0.8" strokeLinejoin="round">
+      <path d="M17 11 Q8 3 1 9 Q9 7 17 13 Z" />
+      <path d="M17 11 Q25 1 30 7 Q23 6 17 13 Z" />
+      <path d="M17 11 Q10 13 6 22 Q12 15 17 13 Z" />
+      <path d="M17 11 Q24 13 27 21 Q22 15 17 13 Z" />
+      <path d="M17 11 Q15 2 19 0 Q18 6 18 12 Z" />
+    </g>
+    <circle cx="16" cy="13" r="1.6" fill="#6b4a22" />
+    <circle cx="18.4" cy="13.4" r="1.6" fill="#7a5628" />
+  </svg>
+);
 function IslandAway() {
   return (
     <span className={`${s.island} island-away`} aria-hidden="true">
-      <svg viewBox="0 0 120 40" preserveAspectRatio="xMaxYMax meet">
-        <ellipse className={s.sea} cx="60" cy="33" rx="58" ry="6" />
-        <path d="M30 34 Q60 18 90 34 Z" fill="#e8cf8a" stroke="#5c4630" strokeWidth="1.5" />
-        <path d="M62 30 Q58 16 66 6" fill="none" stroke="#7a5230" strokeWidth="3" strokeLinecap="round" />
-        <g className={s.palm} fill="#3f9a4a" stroke="#1f4a24" strokeWidth="1">
-          <path d="M66 6 Q56 -1 46 6 Q56 4 66 9 Z" />
-          <path d="M66 6 Q76 -2 88 5 Q77 4 67 9 Z" />
-          <path d="M66 6 Q58 10 55 18 Q61 11 67 9 Z" />
-          <path d="M66 6 Q75 10 78 17 Q71 11 66 9 Z" />
-        </g>
+      {/* the sea and the sand (stretched to the card's width) */}
+      <svg className={s.beach} viewBox="0 0 100 24" preserveAspectRatio="none">
+        <path className={s.sea} d="M0 6 Q6 3 12 6 T24 6 T36 6 T48 6 T60 6 T72 6 T84 6 T96 6 T108 6 V24 H0 Z" />
+        <path className={s.foam} d="M0 9 Q6 7 12 9 T24 9 T36 9 T48 9 T60 9 T72 9 T84 9 T96 9 T108 9" />
+        <path d="M0 24 V15 Q14 10 30 13 Q50 9 70 13 Q86 10 100 14 V24 Z" fill="#e8cf8a" stroke="#b8975a" strokeWidth="0.6" />
+      </svg>
+      <span className={`${s.palm} ${s.palmL}`}>{PALM}</span>
+      <span className={`${s.palm} ${s.palmR}`}>{PALM}</span>
+      {/* a straw beach hut */}
+      <svg className={s.hut} viewBox="0 0 24 20" aria-hidden="true">
+        <rect x="5" y="9" width="14" height="11" fill="#c9a06a" stroke="#6b4a22" strokeWidth="0.8" />
+        <rect x="10" y="13" width="4" height="7" fill="#5a3a20" />
+        <path d="M1 10 L12 1 L23 10 Z" fill="#e0c27a" stroke="#8a6a30" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M4 9 L12 2.5 M8 9.5 L13 3 M16 9.5 L12 3 M20 9 L13 2.5" stroke="#b08a40" strokeWidth="0.6" />
+      </svg>
+      {/* a beach parasol */}
+      <svg className={s.parasol} viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M10 6 L10 20" stroke="#6b4a22" strokeWidth="1.2" />
+        <path d="M1 8 Q10 -2 19 8 Z" fill="#e3624b" stroke="#8a2a1c" strokeWidth="0.7" />
+        <path d="M7 8 Q10 0 13 8 Z" fill="#fff6e0" />
+      </svg>
+      {/* a crab, scuttling */}
+      <svg className={s.crab} viewBox="0 0 14 8" aria-hidden="true">
+        <ellipse cx="7" cy="5" rx="4" ry="2.4" fill="#d9483a" />
+        <path d="M3 5 L0.5 3 M11 5 L13.5 3 M4 7 L2.5 8 M10 7 L11.5 8" stroke="#a8301f" strokeWidth="0.9" strokeLinecap="round" />
+        <circle cx="5.6" cy="2.6" r="0.8" fill="#1a1a1a" />
+        <circle cx="8.4" cy="2.6" r="0.8" fill="#1a1a1a" />
       </svg>
     </span>
   );
@@ -453,7 +486,7 @@ export function Plaque({ player: p, name, variant = "seat", isYou, isCurrent, is
       role={p.role}
       judge={p.judge}
       className={
-        [beijing ? s.walled : "", ghost ? `${s.ghost} playing-dead` : "", asleep ? `${s.faceDown} face-down` : "", golden ? `${s.golden} golden` : ""]
+        [beijing || away ? s.walled : "", ghost ? `${s.ghost} playing-dead` : "", asleep ? `${s.faceDown} face-down` : "", golden ? `${s.golden} golden` : ""]
           .join(" ")
           .trim() || undefined
       }

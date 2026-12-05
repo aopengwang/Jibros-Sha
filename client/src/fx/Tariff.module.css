@@ -162,9 +162,10 @@
   justify-content: center;
   border: 4px double var(--ink);
   border-radius: 8px;
-  background: rgba(227, 98, 75, 0.12);
-  box-shadow: 0 0 18px rgba(227, 98, 75, 0.45);
-  color: var(--ink);
+  /* pressed onto a slip of paper, so it reads over any portrait */
+  background: radial-gradient(circle at 50% 40%, rgba(255, 249, 236, 0.96), rgba(240, 224, 194, 0.94));
+  box-shadow: 0 0 0 2px rgba(20, 10, 8, 0.55), 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 18px rgba(227, 98, 75, 0.45);
+  color: #b3261b;
   transform: rotate(-4deg);
   opacity: 0;
   animation: imprint var(--life) ease-out forwards;
@@ -193,7 +194,6 @@
 
 .mark {
   font: calc(var(--w) * 0.4) / 1 var(--ik-font-brush);
-  text-shadow: 0 0 10px rgba(227, 98, 75, 0.5);
 }
 
 .label {

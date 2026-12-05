@@ -127,7 +127,8 @@ def summarise(g, capped: bool) -> dict[str, Any]:
     """Per-seat statistics, read from the game's log."""
     n = len(g.players)
     stat = [
-        {"dealt": 0, "taken": 0, "kills": 0, "healed": 0, "cards_used": 0, "turns": 0, "died_turn": None, "skills": Counter()}
+        {"dealt": 0, "taken": 0, "kills": 0, "healed": 0, "cards_used": 0, "turns": 0, "died_turn": None,
+         "avoided": 0, "drawn": 0, "given": 0, "skills": Counter()}
         for _ in range(n)
     ]
     turn = 0
@@ -152,8 +153,23 @@ def summarise(g, capped: bool) -> dict[str, Any]:
             stat[e["seat"]]["cards_used"] += 1
             if e.get("via"):
                 stat[e["seat"]]["skills"][e["via"]] += 1  # (a conversion skill used to make it)
-        elif t == "respond" and e.get("via"):
-            stat[e["seat"]]["skills"][e["via"]] += 1
+        elif t == "respond":
+            if e.get("via"):
+                stat[e["seat"]]["skills"][e["via"]] += 1
+            if (e.get("card") or {}).get("name") == "dodge":
+                stat[e["seat"]]["avoided"] += 1  # (a Strike or an arrow that missed them)
+        elif t == "judge_result" and e.get("reason") == "eight_trigrams" and e.get("hit"):
+            stat[e["seat"]]["avoided"] += 1  # (dodged by their armor)
+        elif t in ("blocked", "prevented", "reduced"):  # armor / skills stopping harm to them
+            who = e.get("target") if t == "prevented" else e.get("seat")
+            if who is not None:
+                stat[who]["avoided"] += 1
+        elif t == "nullify" and e.get("cancelled") and e.get("seat") == e.get("target") and e.get("target") is not None:
+            stat[e["seat"]]["avoided"] += 1  # (they Nullified a trick aimed at them)
+        elif t == "draw" and e.get("reason") != "deal":
+            stat[e["seat"]]["drawn"] += e.get("count", 0)
+        elif t == "give" and e.get("target") != e.get("seat"):
+            stat[e["seat"]]["given"] += 1
         elif t == "skill":
             stat[e["seat"]]["skills"][e["skill"]] += 1
     side = g.result.side if g.result else "draw"
@@ -210,6 +226,11 @@ def load_records(folder: Path) -> list[dict[str, Any]]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+# Per seat, for the heroes' power charts: dodges and other harm avoided, cards drawn (not the
+# opening hand), cards given to others, turns taken (rounds survived). With kills and healed.
+POWER = ("avoided", "drawn", "given", "turns")
+
+
 def aggregate(records: list[dict[str, Any]], players: int | None = None) -> dict[str, Any]:
     """The statistics of a set of game records (just the `players`-seat games if given).
 
@@ -239,6 +260,7 @@ def aggregate(records: list[dict[str, Any]], players: int | None = None) -> dict
     acc: dict[str, dict[str, Any]] = defaultdict(lambda: {
         "games": 0, "wins": 0, "edge": 0.0, "var": 0.0, "by_role": defaultdict(lambda: {"games": 0, "wins": 0}),
         "dealt": 0, "taken": 0, "kills": 0, "healed": 0, "survived": 0, "died": 0, "died_turn": 0, "skills": Counter(),
+        "avoided": 0, "drawn": 0, "given": 0, "turns": 0,
     })
     for r in played:
         for s in r["seats"]:
@@ -252,6 +274,8 @@ def aggregate(records: list[dict[str, Any]], players: int | None = None) -> dict
             h["by_role"][s["role"]]["wins"] += s["won"]
             for k in ("dealt", "taken", "kills", "healed"):
                 h[k] += s[k]
+            for k in POWER:  # (records from before these were kept count 0)
+                h[k] += s.get(k, 0)
             h["survived"] += s["alive"]
             if s["died_turn"] is not None:
                 h["died"] += 1
@@ -264,7 +288,7 @@ def aggregate(records: list[dict[str, Any]], players: int | None = None) -> dict
             "id": hid, "games": n, "wins": h["wins"], "win_rate": h["wins"] / n,
             "edge": h["edge"] / n, "edge_ci": 1.96 * (h["var"] ** 0.5) / n,
             "by_role": {role: dict(v) for role, v in h["by_role"].items()},
-            **{k: h[k] / n for k in ("dealt", "taken", "kills", "healed")},
+            **{k: h[k] / n for k in ("dealt", "taken", "kills", "healed", *POWER)},
             "survived": h["survived"] / n,
             "died_turn": h["died_turn"] / h["died"] if h["died"] else None,
             # (their own skills only, every one of them, used or not: gear and markers aside)
