@@ -22,7 +22,7 @@ from typing import Any, Protocol
 
 from bots import BOT_LEVELS, make_bot
 from content.heroes import HERO_MAP
-from content.standard import new_game
+from content.standard import CUSTOM_SPEC, new_game
 from engine import REFRESH, ROLE_TABLE, Beat, Game, PlayRequest, Request, Role, Simultaneous
 from engine import sandbox
 from engine.view import log_for, view_for
@@ -171,6 +171,10 @@ class Room:
         # added to the game later start enabled).
         self.disabled_heroes: set[str] = set()
         self.battle = True  # play with the Battle expansion's 52 cards (the host can turn it off)
+        # Our own cards: off unless the host turns them on; then every one not left out
+        # (stored this way round so cards added to the game later start in).
+        self.custom = False
+        self.disabled_cards: set[str] = set()
         # Test room: no draft, the table fills up with bots, and anyone can change heroes,
         # cards and HP mid-game (engine/sandbox.py). Bots sit still unless told to play.
         self.sandbox = False
@@ -250,6 +254,25 @@ class Room:
         if unknown:
             raise RoomError(f"unknown hero {sorted(unknown)[0]!r}")
         self.disabled_heroes = set(disabled)
+
+    def set_custom_cards(self, on: Any, disabled: Any) -> None:
+        """Custom cards on / off (None: unchanged) and which of them are left out (None: unchanged)."""
+        if on is not None:
+            if not isinstance(on, bool):
+                raise RoomError("on must be true or false")
+            self.custom = on
+        if disabled is not None:
+            if not isinstance(disabled, list) or not all(isinstance(c, str) for c in disabled):
+                raise RoomError("disabled cards must be a list of card names")
+            unknown = set(disabled) - set(CUSTOM_SPEC)
+            if unknown:
+                raise RoomError(f"unknown custom card {sorted(unknown)[0]!r}")
+            self.disabled_cards = set(disabled)
+
+    @property
+    def custom_cards(self) -> list[str]:
+        """The custom cards this room's games shuffle in."""
+        return [c for c in CUSTOM_SPEC if c not in self.disabled_cards] if self.custom else []
 
     @property
     def hero_pool(self) -> list[str]:
@@ -338,6 +361,8 @@ class Room:
             "option_limits": {k: list(v) for k, v in OPTION_LIMITS.items()},
             "disabled_heroes": sorted(self.disabled_heroes),
             "battle": self.battle,
+            "custom_cards": self.custom,
+            "disabled_cards": sorted(self.disabled_cards),
             "sandbox": self.sandbox,
             "passive_bots": self.passive_bots,
             "control_bots": self.controller is not None,
@@ -428,6 +453,11 @@ class Room:
             battle = msg.get("battle")
             self._need(isinstance(battle, bool), "battle must be true or false")
             self.battle = battle
+            await self.broadcast_room()
+        elif t == "custom_cards":
+            self._need(host, "only the host can choose the deck")
+            self._need(self.status != "playing", "settings can't change during a game")
+            self.set_custom_cards(msg.get("on"), msg.get("disabled"))
             await self.broadcast_room()
         elif t == "sandbox":
             self._need(host, "only the host can make this a test room")
@@ -520,10 +550,13 @@ class Room:
             rng.shuffle(roles)
             roles.remove(Role.LORD)
             roles.insert(host, Role.LORD)
-            self.game = new_game(n, seed, roles, heroes=rng.sample(pool, n), battle=self.battle)
+            self.game = new_game(n, seed, roles, heroes=rng.sample(pool, n), battle=self.battle, custom_cards=self.custom_cards)
         else:
             # (no pool when every hero is enabled: the draft deals exactly as it always has)
-            self.game = new_game(n, seed, draft=True, hero_pool=pool if self.disabled_heroes else None, battle=self.battle)
+            self.game = new_game(
+                n, seed, draft=True, hero_pool=pool if self.disabled_heroes else None, battle=self.battle,
+                custom_cards=self.custom_cards,
+            )
         self.bots = [make_bot(m.bot_level, seed + i) for i, m in enumerate(self.members)]
         for m in self.members:
             for c in m.conns:

@@ -50,6 +50,14 @@ const GLYPHS: Record<string, ReactElement> = {
   ),
   benevolent_shield: <path d="M22 6 35 11v10c0 9-6 15-13 17-7-2-13-8-13-17V11Z" fill="none" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" opacity=".55" />,
   plus_horse: <path d="M10 30c4-12 10-18 20-18l4 6-6 2 2 10M12 22h8M16 18v8" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />,
+  tesla_roadster: (
+    <>
+      <path d="M5 28c1-4 6-5 11-6l6-5c4-2 10-2 13 0l5 4c3 1 5 3 5 6v2H6Z" fill="none" stroke="var(--ik-vermilion)" strokeWidth="2.4" strokeLinejoin="round" />
+      <circle cx="13" cy="31" r="3.4" fill="none" stroke={INK} strokeWidth="2" opacity=".6" />
+      <circle cx="35" cy="31" r="3.4" fill="none" stroke={INK} strokeWidth="2" opacity=".6" />
+      <path d="M2 14h8M4 19h6" stroke={INK} strokeWidth="1.8" strokeLinecap="round" opacity=".45" />
+    </>
+  ),
   minus_horse: <path d="M10 30c4-12 10-18 20-18l4 6-6 2 2 10M12 22h8" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />,
 };
 

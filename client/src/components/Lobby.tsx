@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { GameSettings } from "./GameSettings";
 import { HeroPool } from "./HeroPool";
+import { CardPool } from "./CardPool";
 import { LangToggle } from "./LangToggle";
 import { DevLogButton, WhatsNew } from "./DevLog";
 import { SettingsButton } from "./Settings";
@@ -318,6 +319,7 @@ export function Lobby({ net }: { net: NetState }) {
           )}
 
           <HeroPool room={room} />
+          <CardPool room={room} />
           <GameSettings room={room} />
 
           {isHost ? (

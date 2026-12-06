@@ -25,8 +25,8 @@ const TABLE_MIN = { w: 1100, h: 640 };
 /**
  * Auto: on a big monitor, grow the table so the window looks like at least a 1440x900 one.
  * On a window too small for the full table (a phone on its side, a small tablet), shrink
- * everything until it fits. Portrait phones (760 wide or less) get their own stacked
- * layouts, which scroll: the table at 75% (three seats to a row instead of two), the
+ * everything until it fits. Portrait phones (760 wide or less) get their own layouts: the
+ * table at 75% (one screen, the seats in a grid four to a row: styles.css .phone), the
  * home and lobby screens at 100% (their forms are made for phones).
  */
 export const PHONE_SCALE = 0.75;

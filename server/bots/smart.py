@@ -61,7 +61,7 @@ EQUIP_VALUE = {
     "eight_trigrams": 7, "benevolent_shield": 6, "silver_lion": 6, "minus_horse": 5, "plus_horse": 5,
     "crossbow": 5, "rattan_armor": 5, "vermilion_fan": 5, "serpent_spear": 4, "dragon_glaive": 4,
     "stone_axe": 4, "piercing_sword": 4, "frost_blade": 4, "ancient_blade": 4, "twin_swords": 3,
-    "halberd": 3, "kirin_bow": 3,
+    "halberd": 3, "kirin_bow": 3, "tesla_roadster": 8,
 }
 HERO_TIER = {
     "guo_jia": 9, "liu_bei": 8, "sun_quan": 8, "zhang_liao": 8, "hua_tuo": 8, "diaochan": 8,

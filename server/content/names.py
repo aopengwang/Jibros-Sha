@@ -28,6 +28,8 @@ CARD_NAMES: dict[str, str] = {
     "wine": "Wine", "fire_attack": "Fire Attack", "iron_chain": "Iron Chain",
     "supply_shortage": "Supply Shortage", "ancient_blade": "Ancient Blade",
     "vermilion_fan": "Vermilion Fan", "silver_lion": "Silver Lion", "rattan_armor": "Rattan Armor",
+    # custom cards
+    "tesla_roadster": "Tesla Roadster",
 }
 
 # How a Strike with a damage nature shows (it's still a "strike" to the rules): face id ->
@@ -123,4 +125,13 @@ def content_info(ruleset: Ruleset, lang: str = "en") -> dict[str, Any]:
         skills.setdefault(s["id"], s)
     # Which roles a game of N players deals (the lobby shows it before you start).
     roles = {str(n): [str(r) for r in table] for n, table in ROLE_TABLE.items()}
-    return {"lang": lang, "cards": cards, "heroes": heroes, "skills": skills, "roles": roles}
+    # Our own cards a room can shuffle in (the lobby's card picker): each copy's suit and rank.
+    from .standard import CUSTOM_SPEC  # (here: standard imports this module's neighbours)
+
+    custom = [
+        {"name": name, "copies": [{"suit": str(suit), "rank": r} for suit, ranks, _ in lines for r in ranks]}
+        for name, lines in CUSTOM_SPEC.items()
+    ]
+    for c in custom:
+        cards[c["name"]]["custom"] = True
+    return {"lang": lang, "cards": cards, "heroes": heroes, "skills": skills, "roles": roles, "custom_cards": custom}

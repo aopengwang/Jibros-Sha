@@ -145,3 +145,44 @@ button.off:focus-visible {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* The custom card picker: each card as it looks in play (every copy, with its suit and rank). */
+.cardGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ik-space-4);
+  margin: var(--ik-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardTile {
+  display: block;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--ik-radius-lg);
+  background: none;
+  font: inherit;
+  color: inherit;
+  transition: transform var(--ik-dur-fast) var(--ik-ease-out), filter var(--ik-dur-fast) var(--ik-ease-out),
+    opacity var(--ik-dur-fast) var(--ik-ease-out);
+}
+
+button.cardTile {
+  cursor: pointer;
+}
+
+button.cardTile:hover,
+button.cardTile:focus-visible {
+  transform: translateY(-3px);
+}
+
+.cardTile:focus-visible {
+  outline: 3px solid var(--ik-gold);
+  outline-offset: 2px;
+}
+
+.cardFaces {
+  display: flex;
+  gap: var(--ik-space-2);
+}

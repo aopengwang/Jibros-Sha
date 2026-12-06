@@ -56,7 +56,7 @@ export const LAYOUT = {
 export const plaqueHeightFor = (w: number): number => Math.ceil(((w - PLAQUE_RAIL_W) * 7) / 5) + PLAQUE_INFO_H;
 
 export interface SizeTier {
-  name: "compact" | "roomy" | "large";
+  name: "short" | "compact" | "roomy" | "large";
   /** hand card size */
   handW: number;
   handH: number;
@@ -87,6 +87,10 @@ function tier(name: SizeTier["name"], selfW: number, rest: Pick<SizeTier, "cente
   return { name, handW, handH: cardHeight(handW), dockH, ...rest };
 }
 
+/** Short windows (a phone on its side, a small laptop): a smaller seat and battlefield, so
+ *  the seats still fit in a row over the battlefield. */
+const SHORT: SizeTier = tier("short", 92, { centerH: 120, playSize: "sm", playW: 64 });
+
 const TIERS: SizeTier[] = [
   tier("compact", 112, { centerH: 126, playSize: "sm", playW: 64 }),
   tier("roomy", 128, { centerH: 160, playSize: "md", playW: 88 }),
@@ -103,10 +107,12 @@ export const PROMPT_RESERVE = 76;
  * Card sizes for a window. Picked from the window size alone (never from what's on the
  * table), so they only change when you resize the window, not while you play. Phones
  * (<= 760 wide) keep the compact size, with hand cards sized for a narrow screen rather
- * than to fill the dock's height (their page scrolls instead).
+ * than to fill the dock's height (their seats sit in a grid: styles.css .phone). Short
+ * windows (a phone on its side) get the short tier, so the seats still fit in a row.
  */
 export function sizeTier(windowW: number, windowH: number): SizeTier {
   if (windowW <= 760) return PHONE;
+  if (windowH < 700) return SHORT;
   if (windowH < 820) return TIERS[0];
   return windowH < 1000 ? TIERS[1] : TIERS[2];
 }

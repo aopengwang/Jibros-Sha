@@ -222,10 +222,11 @@ export function Table({ net }: { net: NetState }) {
   const n = view.players.length;
   const opponents = opponentOrder(view.you, n, view.order);
   // Null until measured, and when the table is too small for the seats-in-a-row layout:
-  // then the stylesheet stacks the seats (as on phones) and the table scrolls inside.
-  // Portrait phones always stack, at any interface size (the phone styles expect it; a
-  // shrunk interface would otherwise measure wide enough for the desktop layout).
+  // then the stylesheet stacks the seats and the table scrolls inside. Portrait phones
+  // always use their own grid (styles.css .phone: one screen, 3 or 4 seats to a row, the
+  // prompt between the table and your hand), at any interface size.
   const phone = win.width <= 760;
+  const phoneCols = Math.min(4, Math.max(3, opponents.length));
   // (your seat matches the others; it may rise out of the dock, whose inside is dockH - 20)
   const layout =
     arena.width > 0 && !phone
@@ -304,9 +305,12 @@ export function Table({ net }: { net: NetState }) {
 
   return (
     <div
-      className={`table-screen ${showLog ? "log-open" : ""}`}
+      className={`table-screen ${showLog ? "log-open" : ""} ${phone ? "phone" : ""}`}
       style={
         {
+          // phones: the seats in a grid, 3 or 4 to a row (styles.css)
+          "--phone-cols": phoneCols,
+          "--phone-rows": Math.ceil(opponents.length / phoneCols),
           "--dock-h": `${tier.dockH}px`,
           "--hand-w": `${tier.handW}px`,
           "--hand-h": `${tier.handH}px`,
@@ -317,8 +321,8 @@ export function Table({ net }: { net: NetState }) {
     >
       <header className="topbar">
         <span className="brand">{t("app.title")}</span>
-        <span className="pill">{t("table.room", { code: room.code })}</span>
-        <span className="pill">{t("table.turn", { n: view.turn })}</span>
+        <span className="pill room-pill">{t("table.room", { code: room.code })}</span>
+        <span className="pill turn-pill">{t("table.turn", { n: view.turn })}</span>
         {view.phase && (
           <span className="pill">{t("table.phase", { name: name(view.current), phase: tMaybe(`phase.${view.phase}`) ?? view.phase })}</span>
         )}

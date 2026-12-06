@@ -54,6 +54,7 @@ class RunBody(BaseModel):
     seed: int = 0
     level: str = "medium"
     battle: bool = False
+    custom_cards: list[str] = []
     max_turns: int = 300
     heroes: list[str] = []
 

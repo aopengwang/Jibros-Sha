@@ -208,6 +208,7 @@ export function reportHtml(r: Report): string {
     r.params.seed !== undefined && `seed ${r.params.seed}`,
     r.params.level && `${r.params.level} bots`,
     r.params.battle && "Battle cards",
+    Array.isArray(r.params.custom_cards) && r.params.custom_cards.length && `custom cards: ${r.params.custom_cards.join(", ")}`,
     Array.isArray(r.params.heroes) && r.params.heroes.length && `${r.params.heroes.length} heroes`,
   ]
     .filter(Boolean)

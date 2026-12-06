@@ -103,6 +103,8 @@ REVEAL_PER_CARD_S = 0.5
 def revealed_cards(e: dict[str, Any]) -> int | None:
     """How many cards log entry `e` shows the whole table (None: it isn't a reveal)."""
     t = e.get("type")
+    if t == "judge_result" and e.get("reason") == "nuclear_threat":
+        return None  # (Kim's Nuclear Threat: its own result panel reveals the card: nuke_result)
     if t in ("show", "judge_result"):  # one card (Fire Attack; a judgment, announced in a panel too)
         return 1
     if t in ("show_hand", "reveal"):  # a hand (What's up Beijing!), the top of the deck (Harvest, DeepSeek)

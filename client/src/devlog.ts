@@ -15,6 +15,22 @@ export interface DevLogEntry {
 
 export const DEVLOG: DevLogEntry[] = [
   {
+    version: "2.0",
+    date: "2026-12-07",
+    en: [
+      "Custom cards: the host can shuffle our own cards into the deck (lobby: Custom cards), and pick which ones from a card picker like the hero list.",
+      "First custom card: the Tesla Roadster (♠K), a -1 horse that cuts your distance to everyone by 99, so you are 1 from every player.",
+      "Phones: the table now fits on one screen. Seats sit four to a row, the prompt sits just above your hand, and a phone on its side gets a smaller table that fits.",
+      "Kim's Nuclear Threat is once per turn again. The result panel now turns the judgment card over itself (no separate judgment flip first), and hearts and diamonds show in red.",
+    ],
+    zh: [
+      "自定义卡牌：房主可以将原创卡牌加入牌堆（大厅：自定义卡牌），并像选择武将一样挑选加入哪些卡牌。",
+      "第一张自定义卡牌：特斯拉跑车（♠K），-1马，你计算与其他角色的距离-99，即与所有角色的距离均为1。",
+      "手机：牌桌现在可以完整显示在一屏内。座位每行四个，提示栏位于手牌上方；横屏时牌桌会缩小以完整显示。",
+      "金三胖的核威慑改回出牌阶段限一次。结果面板直接翻开判定牌（不再先播放普通判定动画），红桃和方块显示为红色。",
+    ],
+  },
+  {
     version: "1.9",
     date: "2026-12-06",
     en: [

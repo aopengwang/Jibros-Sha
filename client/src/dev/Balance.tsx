@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { heroInfo, heroName, loadContent, roleName, skillTitle, useContent } from "../content";
 import { HeroPoolPicker } from "../components/HeroPool";
+import { CardPoolPicker } from "../components/CardPool";
 import { Button } from "../ui/Button";
 import s from "./Balance.module.css";
 import { POWER, type PowerKey, powerMax as bestOf, type Report, type ReportView, reportHtml } from "./balanceReport";
@@ -50,6 +51,7 @@ interface Params {
   seed?: number;
   level?: string;
   battle?: boolean;
+  custom_cards?: string[];
   heroes?: string[];
   started?: string;
 }
@@ -171,6 +173,9 @@ export default function Balance() {
 
   // ---- new run form
   const [form, setForm] = useState({ name: "", games: 2000, players: "4-8", seed: 0, level: "medium", battle: false, maxTurns: 300 });
+  const [custom, setCustom] = useState(false); // our own cards in the deck...
+  const [cardsOff, setCardsOff] = useState<string[]>([]); // ...but these
+  const customList = content.custom_cards ?? [];
   const [pool, setPool] = useState<Set<string> | null>(null); // null: every hero
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -187,6 +192,7 @@ export default function Balance() {
         battle: form.battle,
         max_turns: form.maxTurns,
         heroes: pool ? [...pool] : [],
+        custom_cards: custom ? customList.map((c) => c.name).filter((n) => !cardsOff.includes(n)) : [],
       };
       const { name } = await api<{ name: string }>("/api/balance/runs", { method: "POST", body: JSON.stringify(body) });
       setForm((f) => ({ ...f, name: "" }));
@@ -383,6 +389,9 @@ export default function Balance() {
               </label>
             </div>
             <div className={s.poolBox}>
+              <CardPoolPicker on={custom} disabled={cardsOff} editable onToggle={setCustom} onChange={setCardsOff} />
+            </div>
+            <div className={s.poolBox}>
               <HeroPoolPicker
                 disabled={pool ? allHeroes.filter((h) => !pool.has(h.id)).map((h) => h.id) : []}
                 editable
@@ -415,6 +424,7 @@ export default function Balance() {
                         r.params.seed !== undefined && `seed ${r.params.seed}`,
                         r.params.level && r.params.level !== "medium" && `${r.params.level} bots`,
                         r.params.battle && "Battle cards",
+                        r.params.custom_cards?.length && `custom: ${r.params.custom_cards.join(", ")}`,
                         r.params.heroes?.length && `${r.params.heroes.length} heroes`,
                       ]
                         .filter(Boolean)

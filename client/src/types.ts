@@ -96,6 +96,10 @@ export interface RoomInfo {
   disabled_heroes?: string[];
   /** Playing with the Battle expansion's 52 cards. */
   battle?: boolean;
+  /** Our own cards are shuffled in (those not in disabled_cards). */
+  custom_cards?: boolean;
+  /** Custom cards the host has left out of the deck (names). */
+  disabled_cards?: string[];
   /** Test room: bots fill the table, no draft, and a Test panel changes heroes/cards/HP. */
   sandbox?: boolean;
   /** Test room: bots end their turns and never respond. */
@@ -266,6 +270,13 @@ export interface CardInfo {
   range?: number;
   zh?: string; // Chinese name, sent in both languages (seal / brush characters)
   recast?: boolean; // with no targets, it's recast (discard it, draw 1)
+  custom?: boolean; // one of our own cards (off unless a room / run turns it on)
+}
+
+/** One of our own cards a room can shuffle in, and the suit and rank of each copy. */
+export interface CustomCardInfo {
+  name: string;
+  copies: { suit: Suit; rank: number }[];
 }
 
 export interface HeroInfo {
@@ -287,4 +298,6 @@ export interface Content {
   skills: Record<string, SkillInfo>;
   /** Roles dealt for each player count ("5" -> ["lord", "loyalist", "rebel", "rebel", "spy"]). */
   roles?: Record<string, string[]>;
+  /** Our own cards (the lobby's card picker). */
+  custom_cards?: CustomCardInfo[];
 }

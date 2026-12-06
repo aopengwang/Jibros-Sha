@@ -179,6 +179,12 @@ group("layout", () => {
     expect(sizeTier(1440, 900).name).toBe("roomy");
     expect(sizeTier(1920, 1080).name).toBe("large");
     expect(sizeTier(390, 844).name).toBe("compact"); // phones
+    expect(sizeTier(1406, 650).name).toBe("short"); // a phone on its side (844x390 at 60%)
+    // ...whose seats still fit in a row over the battlefield, 8 players or 4
+    for (const n of [3, 7]) {
+      const tier = sizeTier(1406, 650);
+      expect(tableLayout(n, 1406 - 16, 650 - 48 - tier.dockH, tier.centerH, PROMPT_RESERVE), `${n}`).not.toBeNull();
+    }
     // the bigger tiers still leave room for seats over the big battlefield (48px top bar)
     for (const [w, h] of [[1280, 820], [1440, 900], [1920, 1000], [1920, 1080]]) {
       const tier = sizeTier(w, h);

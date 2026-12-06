@@ -33,7 +33,7 @@ def _free_card(game: Game, name: object, suit: object) -> Card:
             if card.name == name and (want_suit is None or str(card.suit) == want_suit):
                 return card
     if not any(c.name == name for c in game.cards.values()):
-        raise ValueError("that card isn't in this deck (turn on the Battle expansion)")
+        raise ValueError("that card isn't in this deck (turn on the Battle expansion or custom cards)")
     raise ValueError("no such card left in the draw or discard pile")
 
 

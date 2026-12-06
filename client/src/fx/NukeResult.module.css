@@ -150,6 +150,12 @@
   font-size: 11px;
   color: #3a2a12;
 }
+/* hearts and diamonds in red: on the named-suit tokens and the judgment card's face (here,
+   after .front and .suit, so their black can't win) */
+.suit.red,
+.front.red {
+  color: #c4161c;
+}
 
 /* the verdict */
 .verdict {

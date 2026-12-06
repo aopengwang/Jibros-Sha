@@ -381,9 +381,22 @@ class MinusHorse(EquipDef):
     distance_out = -1
 
 
+# ---------------------------------------------------------------- custom cards
+
+
+class TeslaRoadster(EquipDef):
+    """A -1 horse slot card: your distance to other players is -99 (so you are 1 from everyone)."""
+
+    name = "tesla_roadster"
+    slot = EquipSlot.MINUS_HORSE
+    distance_out = -99
+
+
 EQUIPMENT_DEFS: list[EquipDef] = [
     Crossbow(), PiercingSword(), TwinSwords(), FrostBlade(), DragonGlaive(), StoneAxe(),
     SerpentSpear(), Halberd(), KirinBow(), EightTrigrams(), BenevolentShield(), PlusHorse(), MinusHorse(),
     # Battle expansion
     AncientBlade(), VermilionFan(), SilverLion(), RattanArmor(),
+    # custom cards
+    TeslaRoadster(),
 ]

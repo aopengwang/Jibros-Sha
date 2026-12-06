@@ -36,7 +36,7 @@ from typing import Any, Callable
 
 from bots import make_bot
 from content.heroes import HEROES
-from content.standard import new_game
+from content.standard import CUSTOM_SPEC, new_game
 from engine import GameOver
 from engine.requests import Beat, Simultaneous
 
@@ -61,6 +61,7 @@ def play_one(
     force: str | None = None, settings: dict[str, float] | None = None, settings_hero: str | None = None,
     settings_seat: int | None = None, levels: list[str] | None = None,
     wrap: Callable[[int, Any, str], Any] | None = None, others: str | None = None,
+    custom_cards: list[str] | tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Play one game with random heroes and roles; return its record.
 
@@ -69,7 +70,8 @@ def play_one(
     only, if given, else all. `levels`: a bot level per seat (instead of `level` for all).
     `wrap(seat, bot, hero)`: may replace a seat's bot with one that wraps it (the trainer
     watches a seat's decisions this way). `others`: the level of the seats that don't get
-    `settings` (the settings seat is then a medium bot with them: the trainer's league)."""
+    `settings` (the settings seat is then a medium bot with them: the trainer's league).
+    `custom_cards`: our own cards to shuffle into the deck (content/standard.py CUSTOM_SPEC)."""
     rng = random.Random(seed)
     if force:
         heroes = rng.sample([h for h in pool if h != force], players - 1)
@@ -78,7 +80,7 @@ def play_one(
         heroes = rng.sample(pool, players)
     rec: dict[str, Any] = {"seed": seed, "players": players, "heroes": heroes}
     try:
-        g = new_game(players, seed, heroes=heroes, battle=battle)
+        g = new_game(players, seed, heroes=heroes, battle=battle, custom_cards=custom_cards)
         def gets(s: int) -> bool:
             if settings_seat is not None:
                 return s == settings_seat
@@ -189,8 +191,9 @@ def summarise(g, capped: bool) -> dict[str, Any]:
 
 
 def _play_batch(args: tuple) -> list[dict[str, Any]]:
-    seeds, players_for, level, max_turns, pool, battle = args
-    return [play_one(s, players_for[s], level, max_turns, pool, battle) for s in seeds]
+    seeds, players_for, level, max_turns, pool, battle, *rest = args
+    custom = rest[0] if rest else ()
+    return [play_one(s, players_for[s], level, max_turns, pool, battle, custom_cards=custom) for s in seeds]
 
 
 BATCH = 25  # games per task handed to a worker process
@@ -198,17 +201,21 @@ BATCH = 25  # games per task handed to a worker process
 
 def plan(params: dict[str, Any]) -> list[tuple]:
     """A run's games, in batches for the worker processes. `params`: games, players (spec),
-    seed, level, max_turns, heroes (list; empty = every hero), battle."""
+    seed, level, max_turns, heroes (list; empty = every hero), battle, custom_cards (list of our own cards to add)."""
     pool = list(params.get("heroes") or [h.id for h in HEROES])
     counts = parse_players(str(params.get("players", "4-8")))
     if max(counts) > len(pool):
         raise ValueError("the hero pool needs at least one hero per player")
     if min(counts) < 4 or max(counts) > 8:
         raise ValueError("tables have 4 to 8 players")
+    custom = list(params.get("custom_cards") or [])
+    unknown = set(custom) - set(CUSTOM_SPEC)
+    if unknown:
+        raise ValueError(f"unknown custom card {sorted(unknown)[0]!r}")
     seed0 = int(params.get("seed", 0))
     seeds = list(range(seed0, seed0 + int(params.get("games", 1000))))
     players_for = {s: counts[s % len(counts)] for s in seeds}
-    args = (players_for, params.get("level", "medium"), int(params.get("max_turns", 300)), pool, bool(params.get("battle")))
+    args = (players_for, params.get("level", "medium"), int(params.get("max_turns", 300)), pool, bool(params.get("battle")), custom)
     return [(seeds[i:i + BATCH], *args) for i in range(0, len(seeds), BATCH)]
 
 
@@ -347,6 +354,7 @@ def main() -> None:
     ap.add_argument("--max-turns", type=int, default=300)
     ap.add_argument("--heroes", default="", help="comma-separated hero pool (default: every hero)")
     ap.add_argument("--battle", action="store_true", help="add the Battle expansion's cards to the deck")
+    ap.add_argument("--custom", default="", help="comma-separated custom cards to add (e.g. tesla_roadster)")
     ap.add_argument("--out", default="", help="output folder (default: runs/<date-time>)")
     args = ap.parse_args()
 
@@ -354,6 +362,7 @@ def main() -> None:
         "games": args.games, "players": args.players, "seed": args.seed, "level": args.level,
         "max_turns": args.max_turns, "battle": args.battle,
         "heroes": [h.strip() for h in args.heroes.split(",") if h.strip()],
+        "custom_cards": [c.strip() for c in args.custom.split(",") if c.strip()],
     }
     try:
         batches = plan(params)

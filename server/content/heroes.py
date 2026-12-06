@@ -729,13 +729,13 @@ class FalseLetter(ActiveSkill):
 
 
 class NuclearThreat(ActiveSkill):
-    """In your play phase, any number of times: choose another player. You and they each
+    """Once per turn, in your play phase: choose another player. You and they each
     secretly name a suit, then you judge. If exactly one of you named the judgment card's
     suit, it goes off: the other takes 3 damage from them. If you both named it, or neither
     did, nothing happens."""
 
     name = "nuclear_threat"
-    per_turn = None  # (no limit, and it's never used up)
+    per_turn = 1
     min_targets = max_targets = 1
 
     def target_options(self, game, owner):

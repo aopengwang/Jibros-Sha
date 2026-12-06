@@ -5,9 +5,13 @@
 The Battle expansion (军争篇) adds 52 cards, one of each suit and rank (160 in all):
 Fire / Thunder Strikes, Wine, more Dodges, Peaches and Nullifies, Fire Attack, Iron
 Chain, Supply Shortage, and five pieces of equipment.
+
+Custom cards (our own, CUSTOM_SPEC) are off by default; a room or balance run picks which
+of them to shuffle in.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Collection
 
 from engine import Card, CardDef, Game, Role, Ruleset, Suit
@@ -112,10 +116,15 @@ BATTLE_SPEC: list[tuple[str, Suit, list[int], str]] = [
     ("plus_horse", D, [K], "normal"),
 ]
 
+# Our own cards, by card name: (suit, ranks, damage nature) for each copy line.
+CUSTOM_SPEC: dict[str, list[tuple[Suit, list[int], str]]] = {
+    "tesla_roadster": [(S, [K], "normal")],
+}
+
 CARD_DEFS: dict[str, CardDef] = {d.name: d for d in (*BASIC_DEFS, *TRICK_DEFS, *EQUIPMENT_DEFS)}
 
 
-def build_deck(battle: bool = False) -> list[Card]:
+def build_deck(battle: bool = False, custom: Collection[str] = ()) -> list[Card]:
     cards: list[Card] = []
     for name, suit, ranks in DECK_SPEC:
         for rank in ranks:
@@ -124,6 +133,11 @@ def build_deck(battle: bool = False) -> list[Card]:
         for name, suit, ranks, nature in BATTLE_SPEC:
             for rank in ranks:
                 cards.append(Card(id=len(cards), name=name, suit=suit, rank=rank, nature=nature))
+    for name in CUSTOM_SPEC:  # (in CUSTOM_SPEC's order, whatever order `custom` lists them)
+        if name in custom:
+            for suit, ranks, nature in CUSTOM_SPEC[name]:
+                for rank in ranks:
+                    cards.append(Card(id=len(cards), name=name, suit=suit, rank=rank, nature=nature))
     return cards
 
 
@@ -141,9 +155,17 @@ def new_game(
     draft: bool = False,
     hero_pool: Collection[str] | None = None,
     battle: bool = False,
+    custom_cards: Collection[str] = (),
 ) -> Game:
     """`draft=True` for real games (players pick heroes, from `hero_pool` if given);
     `heroes` fixes them by seat (tests); neither gives skill-less 4 HP heroes.
-    `battle=True` adds the Battle expansion's 52 cards to the deck."""
+    `battle=True` adds the Battle expansion's 52 cards to the deck; `custom_cards` adds those
+    of our own cards (CUSTOM_SPEC names)."""
+    unknown = set(custom_cards) - set(CUSTOM_SPEC)
+    if unknown:
+        raise ValueError(f"unknown custom card {sorted(unknown)[0]!r}")
     ruleset = BATTLE if battle else STANDARD
+    if custom_cards:
+        chosen = frozenset(custom_cards)
+        ruleset = replace(ruleset, build_deck=lambda: build_deck(battle=battle, custom=chosen))
     return Game(ruleset, num_players, seed, roles, heroes=heroes, draft=draft, hero_pool=hero_pool)

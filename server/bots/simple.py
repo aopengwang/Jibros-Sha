@@ -33,6 +33,7 @@ EQUIPMENT = [
     "crossbow", "piercing_sword", "twin_swords", "frost_blade", "dragon_glaive", "stone_axe",
     "serpent_spear", "halberd", "kirin_bow", "ancient_blade", "vermilion_fan", "eight_trigrams",
     "benevolent_shield", "silver_lion", "rattan_armor", "plus_horse", "minus_horse",
+    "tesla_roadster",
 ]
 # Cards the bot plays first -> last. Targeted ones need an enemy among candidates.
 PLAY_ORDER = [

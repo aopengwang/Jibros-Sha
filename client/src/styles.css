@@ -551,56 +551,92 @@ select:focus-visible {
   animation: slide-in var(--ik-dur-card) var(--ik-ease-out);
 }
 
-/* the table fills the window: no page scrolling (phones in portrait, below, scroll instead) */
-@media (min-width: 761px) {
-  html.on-table, html.on-table body { overflow: hidden; }
-}
+/* the table fills the window: no page scrolling (on phones too: their table fits one screen) */
+html.on-table, html.on-table body { overflow: hidden; }
 
 /* ---------------------------------------------------------------- phones */
-/* The page scrolls (the seats stack); the prompt bar, plaques and hand keep fixed sizes. */
-@media (max-width: 760px) {
-  .table-screen { height: auto; min-height: 100%; overflow: visible; grid-template-rows: auto auto auto; align-content: start; }
-  .topbar { flex-wrap: wrap; white-space: normal; min-height: 48px; padding: 6px var(--ik-space-3); }
-  .table-main, .arena, .dock { overflow: visible; }
-  .arena.placed, .arena.stacked {
-    padding: var(--ik-space-2);
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: var(--ik-space-2);
-  }
-  .arena.placed::before { display: none; }
-  .arena .seat-slot { position: relative; left: auto; top: auto; width: auto; }
-  .arena.placed .center, .arena.stacked .center {
-    position: static;
-    width: auto;
-    height: auto;
-    grid-column: 1 / -1;
-    flex-direction: column;
-    gap: var(--ik-space-3);
-    padding: var(--ik-space-3);
-  }
-  .plays { border-left: 0; padding-left: 0; border-top: 1px solid var(--ik-gold-line); padding-top: var(--ik-space-3); width: 100%; min-height: 112px; }
-  .log-open .log-panel {
-    position: fixed;
-    inset: 56px 8px auto 8px;
-    height: 60vh;
-    z-index: 30;
-    border: 1px solid var(--ik-gold-line-strong);
-    border-radius: var(--ik-radius-lg);
-    background: var(--ik-float);
-    box-shadow: var(--ik-shadow-modal);
-  }
-  /* (minmax: the column is the screen's width, never the hand's: the hand fits itself to it) */
-  .dock, .dock.with-ticker { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: var(--ik-space-2); }
-  /* the page scrolls here, so the fan's outer cards mustn't widen it */
-  .hand { overflow-x: clip; }
-  .dock-self { width: 180px; }
-  /* the prompt sits in the page, stuck to the bottom of the screen while the seats scroll */
-  .prompt-layer { position: sticky; top: auto; bottom: 8px; padding: 0 8px; }
-  /* the edict can be tall: it sits in the page after the table instead */
-  .prompt-layer.at-center { position: relative; top: auto; bottom: auto; padding: 8px; }
-  .arena.stacked, .arena.placed { padding-bottom: var(--ik-space-2); }
+/* Portrait phones (Table.tsx adds .phone at 760px wide or less; the interface runs at 75%,
+   uiScale.ts): still one screen, top to bottom: a slim top bar, the seats in a grid (3 or 4
+   to a row, --phone-cols), the battlefield, the prompt, then your seat and your hand. If the
+   seats don't all fit, they scroll inside the table; the prompt and your hand never move. */
+.table-screen.phone {
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
+.phone .topbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 48px;
+  gap: 6px;
+  padding: 6px var(--ik-space-2);
+}
+.phone .topbar::-webkit-scrollbar { display: none; }
+/* (the room code is on the lobby screen; the phase pill says whose turn it is) */
+.phone .topbar .brand, .phone .topbar .room-pill, .phone .topbar .turn-pill { display: none; }
+.phone .table-main { display: flex; flex-direction: column; }
+.phone .arena.placed, .phone .arena.stacked {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(var(--phone-cols, 4), minmax(0, 1fr));
+  /* the seats' rows, then the battlefield taking whatever height is left */
+  grid-template-rows: repeat(var(--phone-rows, 2), auto) minmax(132px, 1fr);
+  gap: 8px 6px;
+  padding: 8px;
+}
+.phone .arena.placed::before { display: none; }
+.phone .arena .seat-slot { position: relative; left: auto; top: auto; width: auto; min-width: 0; }
+/* the battlefield: piles on the left, the latest plays beside them, one short row */
+.phone .arena .center {
+  position: static;
+  grid-column: 1 / -1;
+  width: auto;
+  height: auto;
+  gap: var(--ik-space-3);
+  padding: 8px var(--ik-space-3);
+}
+.phone .piles { gap: var(--ik-space-2); }
+.phone .plays { padding-left: var(--ik-space-3); justify-content: flex-start; }
+/* the prompt: in the layout, between the table and your hand (not floating over the seats) */
+.phone .prompt-layer {
+  position: relative;
+  inset: auto;
+  flex: none;
+  padding: 6px 8px 0;
+}
+.phone .prompt-layer > * { max-width: 100%; }
+/* the edict (cards to pick from, a judgment...) still takes the whole table, scrolling if it's tall */
+.phone .prompt-layer.at-center {
+  position: absolute;
+  inset: 0;
+  padding: 8px;
+  overflow-y: auto;
+  align-items: flex-start;
+}
+.phone .prompt-layer.at-center > * { margin: auto 0; }
+.phone .dock, .phone .dock.with-ticker {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: var(--ik-space-2);
+  padding: 8px;
+}
+.phone .dock-self { width: 132px; align-self: end; }
+.phone .hand { padding: 22px 0 0; align-items: flex-end; }
+.phone .log-ticker { display: none; }
+.phone.log-open .log-panel {
+  position: fixed;
+  inset: 56px 8px auto 8px;
+  height: 70vh;
+  z-index: 30;
+  border: 1px solid var(--ik-gold-line-strong);
+  border-radius: var(--ik-radius-lg);
+  background: var(--ik-float);
+  box-shadow: var(--ik-shadow-modal);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

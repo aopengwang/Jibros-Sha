@@ -365,7 +365,8 @@ export function Effects({
     for (let i = start; i < log.length; i++) {
       const e = log[i];
       if (e.type === "death") deaths.push(i);
-      if (e.type === "judge_result") judged.push(i);
+      // (Kim's Nuclear Threat has no judgment flip: its result panel reveals the card, nuke_result)
+      if (e.type === "judge_result" && e.reason !== "nuclear_threat") judged.push(i);
       if (e.type === "token" && String(e.token).startsWith("sanction_") && e.delta > 0) tariffs.push(i);
       // Baby Oil (thrown on purpose, or at whoever hurt Diddy): the player is made Slippery
       if (e.type === "token" && (e.token === "slippery" || e.token === "golden_oil") && e.delta > 0) oils.push(i);
@@ -588,7 +589,7 @@ export function Effects({
         stage.current!.add({ run: () => tariffStamp(el, show), skip: release });
         continue;
       }
-      if (d.type === "judge_result") {
+      if (d.type === "judge_result" && d.reason !== "nuclear_threat") {
         // Copy the card now: the battlefield may have moved on by the time it plays.
         const show = judgeOf(i);
         const face = show.cardEl?.querySelector(".card") ?? null;

@@ -606,6 +606,31 @@ const SCENES: Record<string, ReactElement> = {
       <path d="M30 72c20-2 50-2 80 0" stroke={INK} strokeWidth="1.2" opacity=".35" fill="none" />
     </>
   ),
+  // custom: a red roadster drifting over the curve of the Earth, a spacesuited driver at the wheel
+  tesla_roadster: (
+    <>
+      <rect x="0" y="0" width="120" height="84" fill={INK} opacity=".88" />
+      {[[10, 10], [26, 22], [44, 8], [70, 14], [96, 9], [110, 26], [16, 36], [102, 40], [58, 26]].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r=".9" fill={PAPER} opacity=".8" />
+      ))}
+      <path d="M-10 84c20-18 60-26 140-14v14Z" fill="#3d6fa8" />
+      <path d="M-10 84c20-18 60-26 140-14" stroke="#9cc7ef" strokeWidth="2" fill="none" opacity=".8" />
+      <path d="M10 80c12-6 20-4 30-8s20 0 26-4M70 78c10-4 22-3 34-6" stroke={PAPER} strokeWidth="1.6" fill="none" opacity=".45" strokeLinecap="round" />
+      <g transform="rotate(-8 60 46)">
+        <path d="M6 40h18M2 47h20M8 54h14" stroke={PAPER} strokeWidth="1.4" strokeLinecap="round" opacity=".5" />
+        <path d="M26 54c2-6 9-8 18-9l9-6c6-3 18-3 24 0l9 5c9 1 14 4 15 8l1 4c0 2-1 3-3 3H28c-2 0-3-2-2-5Z" fill={RED} stroke={INK} strokeWidth="1.2" />
+        <path d="M54 45l7-5c4-2 12-2 16 0l5 4Z" fill="#9cc7ef" opacity=".75" />
+        <circle cx="66" cy="37" r="5" fill={PAPER} stroke={INK} strokeWidth="1" />
+        <path d="M63 36h6" stroke={INK} strokeWidth="2" strokeLinecap="round" opacity=".7" />
+        <path d="M64 42h6l-3 4" fill={PAPER} stroke={INK} strokeWidth=".8" />
+        <path d="M86 50h10" stroke={PAPER} strokeWidth="1.2" strokeLinecap="round" opacity=".7" />
+        <circle cx="40" cy="58" r="6" fill={INK} stroke={GOLD} strokeWidth="1.6" />
+        <circle cx="86" cy="58" r="6" fill={INK} stroke={GOLD} strokeWidth="1.6" />
+        <circle cx="40" cy="58" r="1.6" fill={GOLD} />
+        <circle cx="86" cy="58" r="1.6" fill={GOLD} />
+      </g>
+    </>
+  ),
 };
 
 /** Is there a built-in scene for this card? */
